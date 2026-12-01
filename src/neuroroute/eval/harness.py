@@ -69,7 +69,8 @@ async def run_oracle(
     cfg = comp.cfg
     ex = comp.engine.executor
     sem = asyncio.Semaphore(concurrency)
-    done = {(r["id"], r["route"]) for r in read_jsonl(ORACLE)}
+    # Only successful cells count as done; failed ones (rate limits, outages) run again.
+    done = {(r["id"], r["route"]) for r in read_jsonl(ORACLE) if not r.get("error")}
     rows: list[dict] = []
 
     async def one(item: dict, route: str):
@@ -138,7 +139,9 @@ async def run_oracle(
 def _append(rows: list[dict]) -> None:
     if not rows:
         return
-    existing = read_jsonl(ORACLE)
+    # A retried cell replaces its earlier failed row, so each (query, route) appears once.
+    new = {(r["id"], r["route"]) for r in rows}
+    existing = [r for r in read_jsonl(ORACLE) if (r["id"], r["route"]) not in new]
     write_jsonl(ORACLE, existing + rows)
 
 

@@ -133,8 +133,9 @@ def oracle(
     concurrency: int = 4,
     limit: int = 0,
 ):
-    """Every query through every route. Resumable: finished (query, route) pairs are skipped."""
-    comp, replay = _components()
+    """Every query through every route. Resumable: finished (query, route) pairs are skipped
+    and failed ones are retried. No fallback: each label comes from the route's own model."""
+    comp, replay = _components(fallback=False)
     items = dataset.load_queries(None if split == "all" else split)
     if limit:
         items = items[:limit]

@@ -75,6 +75,7 @@ async def build(
     escalate: bool = True,
     web: WebSearch | None = None,
     today: date | None = None,
+    fallback: bool = True,
 ) -> Components:
     cfg = load_config(settings.config_dir)
     groq = GroqProvider(settings.groq_api_key.get_secret_value())
@@ -93,7 +94,12 @@ async def build(
         for name in providers
     }
     gateway = Gateway(
-        cfg, providers, breakers, replay=replay, blocked_tiers=set(settings.chaos_block_tiers)
+        cfg,
+        providers,
+        breakers,
+        replay=replay,
+        blocked_tiers=set(settings.chaos_block_tiers),
+        allow_fallback=fallback,
     )
 
     embedder = Embedder(cfg.routing.retrieval.embed_model)

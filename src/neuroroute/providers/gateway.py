@@ -31,6 +31,7 @@ class Gateway:
         attempts: int = 3,
         backoff_initial: float = 0.5,
         blocked_tiers: set[str] | None = None,
+        allow_fallback: bool = True,
     ):
         self.cfg = cfg
         self.providers = providers
@@ -43,6 +44,9 @@ class Gateway:
         self.backoff_initial = backoff_initial
         # Chaos testing: calls to these tiers fail as if the provider were down.
         self.blocked_tiers = blocked_tiers or set()
+        # The oracle turns this off: a label for "small" must come from the small model, so a
+        # failed call is recorded as an error and retried later, not answered by another tier.
+        self.allow_fallback = allow_fallback
 
     def model_for(self, tier: str):
         return self.cfg.models.models[tier]
@@ -79,7 +83,7 @@ class Gateway:
     ) -> Completion:
         candidates = [tier]
         fb = self.cfg.models.fallbacks.get(tier)
-        if fb and fb != tier:
+        if fb and fb != tier and self.allow_fallback:
             candidates.append(fb)
 
         last: Exception | None = None

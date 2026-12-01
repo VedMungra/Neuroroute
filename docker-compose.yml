@@ -1,0 +1,56 @@
+services:
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://neuroroute:neuroroute@postgres:5432/neuroroute
+      REDIS_URL: redis://redis:6379/0
+      QDRANT_URL: http://qdrant:6333
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+      qdrant: { condition: service_started }
+    ports: ["${API_HOST_PORT:-8000}:8000"]
+    restart: unless-stopped
+
+  web:
+    build: ./web
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    depends_on: [api]
+    ports: ["80:80", "443:443"]
+    volumes:
+      - caddy_data:/data
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    ports: ["${REDIS_HOST_PORT:-6379}:6379"]
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.12.5
+    ports: ["${QDRANT_HOST_PORT:-6333}:6333"]
+    volumes:
+      - qdrant_data:/qdrant/storage
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: neuroroute
+      POSTGRES_PASSWORD: neuroroute
+      POSTGRES_DB: neuroroute
+    ports: ["${POSTGRES_HOST_PORT:-5432}:5432"]
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neuroroute"]
+      interval: 3s
+      retries: 20
+    restart: unless-stopped
+
+volumes:
+  qdrant_data:
+  pg_data:
+  caddy_data:

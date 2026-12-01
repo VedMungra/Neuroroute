@@ -1,0 +1,159 @@
+"""Typed loading of config/models.yaml, routing.yaml and budgets.yaml."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Literal
+
+import yaml
+from pydantic import BaseModel, Field, model_validator
+
+Tier = Literal["small", "large", "top", "verifier"]
+Tool = Literal["none", "math", "rag", "web"]
+
+
+class ModelConfig(BaseModel):
+    provider: Literal["groq", "anthropic"]
+    id: str
+    price_in: float  # USD per 1M input tokens
+    price_out: float  # USD per 1M output tokens
+    timeout_s: float = 30
+    max_tokens: int = 1024
+    effort: str | None = None  # Anthropic output_config.effort
+    extra: dict[str, Any] = Field(default_factory=dict)  # provider-specific kwargs
+
+    def cost(self, tokens_in: int, tokens_out: int) -> float:
+        return (tokens_in * self.price_in + tokens_out * self.price_out) / 1_000_000
+
+
+class AudioConfig(BaseModel):
+    provider: Literal["groq"] = "groq"
+    id: str = "whisper-large-v3-turbo"
+    price_per_hour: float = 0.04
+
+
+class ModelsFile(BaseModel):
+    models: dict[str, ModelConfig]
+    audio: AudioConfig = AudioConfig()
+    fallbacks: dict[str, str] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _check(self) -> ModelsFile:
+        for tier in ("small", "large", "top", "verifier"):
+            if tier not in self.models:
+                raise ValueError(f"models.yaml is missing tier '{tier}'")
+        for src, dst in self.fallbacks.items():
+            if src not in self.models or dst not in self.models:
+                raise ValueError(f"fallback {src}->{dst} names an unknown tier")
+        return self
+
+
+class RouteSpec(BaseModel):
+    tier: Tier
+    tool: Tool
+
+
+class RouterConfig(BaseModel):
+    path: str = "models/router_v1.joblib"
+    tau: float = 0.7
+
+
+class ConfidenceConfig(BaseModel):
+    calibrator_path: str = "models/calibrator_v1.joblib"
+    accept: float = 0.75
+    samples: dict[str, int] = Field(default_factory=lambda: {"small": 3, "large": 1, "top": 1})
+    sample_temperature: float = 0.7
+    borderline: tuple[float, float] = (0.35, 0.85)
+    weights: dict[str, float] = Field(
+        default_factory=lambda: {"agreement": 0.5, "verifier": 0.35, "router": 0.15}
+    )
+
+
+class EscalationConfig(BaseModel):
+    max_rungs: int = 2
+    rung1_tier: Tier = "large"
+    rung2_tier: Tier = "top"
+    rung2_tools: list[Tool] = Field(default_factory=lambda: ["rag", "web"])
+
+
+class RetrievalConfig(BaseModel):
+    collection: str = "squad_passages"
+    top_k: int = 4
+    embed_model: str = "BAAI/bge-small-en-v1.5"
+
+
+class WebConfig(BaseModel):
+    max_results: int = 4
+
+
+class CacheConfig(BaseModel):
+    ttl_s: int = 86400
+
+
+class RoutingFile(BaseModel):
+    routes: dict[str, RouteSpec]
+    fixed_route: str = "large_rag"
+    router: RouterConfig = RouterConfig()
+    confidence: ConfidenceConfig = ConfidenceConfig()
+    escalation: EscalationConfig = EscalationConfig()
+    retrieval: RetrievalConfig = RetrievalConfig()
+    web: WebConfig = WebConfig()
+    cache: CacheConfig = CacheConfig()
+
+    @model_validator(mode="after")
+    def _check(self) -> RoutingFile:
+        if self.fixed_route not in self.routes:
+            raise ValueError(f"fixed_route '{self.fixed_route}' is not a route")
+        return self
+
+
+class PerRequestBudget(BaseModel):
+    max_usd: float = 0.01
+    max_ms: float = 20000
+
+
+class TokenBucketConfig(BaseModel):
+    capacity: int = 60
+    refill_per_s: float = 2.0
+
+
+class FixedEstimate(BaseModel):
+    tokens_in: int = 1400
+    tokens_out: int = 600
+
+
+class BreakerConfig(BaseModel):
+    failure_threshold: int = 3
+    reset_after_s: float = 30
+
+
+class BudgetsFile(BaseModel):
+    per_request: PerRequestBudget = PerRequestBudget()
+    token_bucket: TokenBucketConfig = TokenBucketConfig()
+    fixed_pipeline_estimate: FixedEstimate = FixedEstimate()
+    circuit_breaker: BreakerConfig = BreakerConfig()
+
+
+class AppConfig(BaseModel):
+    models: ModelsFile
+    routing: RoutingFile
+    budgets: BudgetsFile
+
+    @property
+    def route_names(self) -> list[str]:
+        """Routes in cost order, cheapest first (the order in routing.yaml)."""
+        return list(self.routing.routes)
+
+
+def _read(path: Path) -> dict[str, Any]:
+    with path.open(encoding="utf-8") as f:
+        return yaml.safe_load(f) or {}
+
+
+def load_config(config_dir: Path | str = "config") -> AppConfig:
+    d = Path(config_dir)
+    return AppConfig(
+        models=ModelsFile(**_read(d / "models.yaml")),
+        routing=RoutingFile(**_read(d / "routing.yaml")),
+        budgets=BudgetsFile(**_read(d / "budgets.yaml")),
+    )

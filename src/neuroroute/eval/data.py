@@ -1,0 +1,146 @@
+"""Builds the ~330-query set: TriviaQA, GSM8K, SQuAD, your current-events questions and
+audio clips, split 60/20/20 per category. The test split is touched once, on Day 4."""
+
+from __future__ import annotations
+
+import json
+import random
+from pathlib import Path
+
+DATA = Path("data")
+QUERIES = DATA / "queries.jsonl"
+PASSAGES = DATA / "passages.jsonl"
+CURRENT = DATA / "current_events.jsonl"
+AUDIO_MANIFEST = DATA / "audio" / "manifest.jsonl"
+
+COUNTS = {"fact": 80, "math": 100, "doc": 100}
+DISTRACTOR_PASSAGES = 400
+SPLITS = (("train", 0.6), ("val", 0.2), ("test", 0.2))
+
+
+def read_jsonl(path: Path) -> list[dict]:
+    if not path.exists():
+        return []
+    with path.open(encoding="utf-8") as f:
+        return [json.loads(ln) for ln in f if ln.strip() and not ln.lstrip().startswith("//")]
+
+
+def write_jsonl(path: Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as f:
+        for r in rows:
+            f.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+
+def _split(items: list[dict], rng: random.Random) -> None:
+    rng.shuffle(items)
+    n = len(items)
+    a, b = round(n * SPLITS[0][1]), round(n * (SPLITS[0][1] + SPLITS[1][1]))
+    for i, it in enumerate(items):
+        it["split"] = "train" if i < a else "val" if i < b else "test"
+
+
+def build(seed: int = 42) -> dict[str, int]:
+    from datasets import load_dataset
+
+    rng = random.Random(seed)
+    out: list[dict] = []
+
+    tqa = load_dataset("mandarjoshi/trivia_qa", "rc.nocontext", split="validation")
+    idx = rng.sample(range(len(tqa)), COUNTS["fact"])
+    fact = [
+        {
+            "id": f"fact-{i:05d}",
+            "category": "fact",
+            "query": tqa[i]["question"],
+            "gold": sorted(set(tqa[i]["answer"]["aliases"]) | {tqa[i]["answer"]["value"]}),
+            "source": "TriviaQA rc.nocontext validation",
+        }
+        for i in idx
+    ]
+
+    gsm = load_dataset("openai/gsm8k", "main", split="test")
+    idx = rng.sample(range(len(gsm)), COUNTS["math"])
+    math = [
+        {
+            "id": f"math-{i:05d}",
+            "category": "math",
+            "query": gsm[i]["question"],
+            "gold": gsm[i]["answer"].split("####")[-1].strip().replace(",", ""),
+            "source": "GSM8K main test",
+        }
+        for i in idx
+    ]
+
+    squad = load_dataset("rajpurkar/squad", split="validation")
+    by_ctx: dict[str, list[int]] = {}
+    for i, c in enumerate(squad["context"]):
+        by_ctx.setdefault(c, []).append(i)
+    contexts = list(by_ctx)
+    rng.shuffle(contexts)
+    chosen, distract = contexts[: COUNTS["doc"]], contexts[COUNTS["doc"] :][:DISTRACTOR_PASSAGES]
+    passages, doc = [], []
+    for pid, ctx in enumerate(chosen + distract):
+        row = squad[by_ctx[ctx][0]]
+        passages.append({"id": pid, "title": row["title"].replace("_", " "), "text": ctx})
+        if pid < len(chosen):
+            q = squad[rng.choice(by_ctx[ctx])]
+            doc.append(
+                {
+                    "id": f"doc-{q['id']}",
+                    "category": "doc",
+                    "query": q["question"],
+                    "gold": sorted(set(q["answers"]["text"])),
+                    "doc_id": pid,
+                    "source": "SQuAD v1.1 validation",
+                }
+            )
+
+    current = []
+    for i, r in enumerate(read_jsonl(CURRENT)):
+        current.append(
+            {
+                "id": f"current-{i:03d}",
+                "category": "current",
+                "query": r["query"],
+                "gold": r["gold"] if isinstance(r["gold"], list) else [r["gold"]],
+                "as_of": r.get("date"),
+                "source": r.get("source", "hand-written"),
+            }
+        )
+
+    for group in (fact, math, doc, current):
+        _split(group, rng)
+        out += group
+
+    # Audio clips read an existing question aloud: same gold, same split (no leakage).
+    by_id = {q["id"]: q for q in out}
+    for i, a in enumerate(read_jsonl(AUDIO_MANIFEST)):
+        orig = by_id.get(a["orig_id"])
+        if orig is None:
+            continue
+        out.append(
+            {
+                **orig,
+                "id": f"audio-{i:03d}",
+                "category": orig["category"],
+                "audio_path": a["path"],
+                "orig_id": orig["id"],
+                "input": "audio",
+            }
+        )
+
+    write_jsonl(QUERIES, out)
+    write_jsonl(PASSAGES, passages)
+    counts: dict[str, int] = {}
+    for q in out:
+        k = f"{q.get('input', 'text')}:{q['category']}:{q['split']}"
+        counts[k] = counts.get(k, 0) + 1
+    return counts
+
+
+def load_queries(split: str | None = None) -> list[dict]:
+    qs = read_jsonl(QUERIES)
+    if not qs:
+        raise SystemExit("data/queries.jsonl is missing: run `neuroroute-eval build-dataset`")
+    return [q for q in qs if split is None or q["split"] == split]

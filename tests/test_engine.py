@@ -1,0 +1,104 @@
+import itertools
+
+import numpy as np
+import pytest
+
+from neuroroute.confidence import Calibrator, parse_probability, raw_score
+from neuroroute.engine import BadRequest
+from tests.conftest import make_engine
+
+
+async def test_confident_small_answer_returns_without_escalation(cfg, gateway, providers):
+    eng = make_engine(cfg, gateway)
+    res = await eng.answer("What is the capital of France?", "auto")
+    assert res.route == "small" and res.final_route == "small"
+    assert res.escalations == 0 and not res.low_confidence
+    assert not res.used_large
+    assert [s["kind"] for s in res.steps].count("sample") == 2  # 3 samples, first is "route"
+    assert not providers["anthropic"].calls  # agreement 1.0 + p 0.9: no verifier needed
+
+
+async def test_disagreement_escalates_up_the_ladder(cfg, gateway, providers):
+    counter = itertools.count()
+    # small model disagrees with itself; large model is consistent
+    providers["groq"].script = lambda m, msgs, s, t: (
+        f"Answer: {next(counter)}" if m.id == "openai/gpt-oss-20b" else "Answer: Paris"
+    )
+    providers["anthropic"].script = lambda m, msgs, s, t: "0.95"  # verifier
+    eng = make_engine(cfg, gateway, probs=dict.fromkeys(cfg.route_names, 0.6) | {"small": 0.7})
+    res = await eng.answer("Hard question?", "auto")
+    assert res.route == "small"
+    assert res.escalations >= 1
+    assert res.final_route == "large"
+    assert res.answer == "Paris"
+    assert res.used_large
+    assert any(s["kind"] == "escalate" for s in res.steps)
+    assert any(s["kind"] == "verify" for s in res.steps)
+
+
+async def test_budget_stops_escalation(cfg, gateway, providers):
+    counter = itertools.count()
+    providers["groq"].script = lambda m, msgs, s, t: f"Answer: {next(counter)}"
+    providers["anthropic"].script = lambda m, msgs, s, t: "0.1"
+    cfg.budgets.per_request.max_usd = 0.0000001
+    eng = make_engine(cfg, gateway, probs=dict.fromkeys(cfg.route_names, 0.6) | {"small": 0.7})
+    res = await eng.answer("Hard question?", "auto")
+    assert res.escalations == 0
+    assert res.low_confidence
+    assert any(s["kind"] == "budget" for s in res.steps)
+    assert "cost cap" in res.reason
+
+
+async def test_fixed_and_forced_modes(cfg, gateway, providers):
+    eng = make_engine(cfg, gateway)
+    res = await eng.answer("q", "fixed")
+    assert res.route == "large_rag" and res.confidence is None
+    assert any(s["name"] == "retrieval" for s in res.steps)
+    res = await eng.answer("2+2?", "small_math")
+    assert res.route == "small_math"
+    with pytest.raises(BadRequest):
+        await eng.answer("q", "nonsense")
+
+
+async def test_math_route_uses_calculator(cfg, gateway, providers):
+    providers["groq"].script = lambda m, msgs, s, t: "<expr>(48 + 48*3) * 2.5</expr>\nAnswer: 470"
+    eng = make_engine(cfg, gateway)
+    res = await eng.answer("muffins?", "small_math")
+    assert res.answer == "480"  # the calculator overrides the model's arithmetic slip
+    calc = [s for s in res.steps if s["name"] == "calculator"]
+    assert calc and calc[0]["detail"]["value"] == "480"
+
+
+async def test_audio_is_transcribed_then_routed(cfg, gateway):
+    eng = make_engine(cfg, gateway)
+    res = await eng.answer(None, "auto", audio=b"fake-bytes")
+    assert res.transcript == "what is the capital of france"
+    assert res.steps[0]["kind"] == "transcribe"
+
+
+async def test_no_escalation_mode(cfg, gateway, providers):
+    eng = make_engine(cfg, gateway, escalate=False)
+    res = await eng.answer("q", "auto")
+    assert res.confidence is None and res.escalations == 0
+    assert len(providers["groq"].calls) == 1
+
+
+def test_raw_score_and_probability(cfg):
+    c = cfg.routing.confidence
+    assert raw_score(c, 1.0, None, None) == 1.0
+    assert raw_score(c, None, None, None) == 0.5
+    assert 0 < raw_score(c, 0.33, 0.9, 0.7) < 1
+    assert parse_probability("0.85") == 0.85
+    assert parse_probability("I'd say 0.3.") == 0.3
+    assert parse_probability("1") == 1.0
+    assert parse_probability("maybe") is None
+
+
+def test_isotonic_calibrator_is_monotonic():
+    rng = np.random.default_rng(0)
+    raw = rng.uniform(0, 1, 500)
+    y = (rng.uniform(0, 1, 500) < raw**2).astype(float)  # overconfident raw scores
+    cal = Calibrator().fit(raw, y)
+    vals = [cal(x) for x in np.linspace(0, 1, 11)]
+    assert all(a <= b + 1e-9 for a, b in itertools.pairwise(vals))
+    assert cal(0.5) < 0.5

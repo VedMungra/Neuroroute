@@ -1,0 +1,88 @@
+"""Fakes: providers answer from a script, so tests cost nothing and run offline."""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+
+import pytest
+
+from neuroroute.confidence import Calibrator, ConfidenceScorer
+from neuroroute.config import AppConfig, ModelConfig, load_config
+from neuroroute.engine import Engine
+from neuroroute.providers.base import Completion, ProviderError
+from neuroroute.providers.gateway import Gateway
+from neuroroute.routes import Executor
+
+ROOT = Path(__file__).resolve().parents[1]
+
+Script = Callable[[ModelConfig, list[dict], str | None, float | None], str]
+
+
+class FakeProvider:
+    def __init__(self, name: str, script: Script | None = None):
+        self.name = name
+        self.script = script or (lambda m, msgs, sys, t: "Answer: 42")
+        self.calls: list[dict] = []
+        self.fail_with: ProviderError | None = None
+        self.fail_times = 0
+
+    async def complete(self, model, messages, *, system=None, temperature=None, max_tokens=None):
+        self.calls.append(
+            {"model": model.id, "messages": messages, "system": system, "temperature": temperature}
+        )
+        if self.fail_with is not None and (self.fail_times != 0):
+            self.fail_times -= 1
+            raise self.fail_with
+        text = self.script(model, messages, system, temperature)
+        return Completion(text, model.id, self.name, 100, 20, model.cost(100, 20), 50.0)
+
+    async def transcribe(self, audio, filename, cfg):
+        return "what is the capital of france", 0.0001
+
+
+class FakeRetriever:
+    async def search(self, query, k=4):
+        from neuroroute.tools.retrieval import Passage
+
+        return [Passage(1, "Paris is the capital of France.", "France", 0.9)]
+
+    async def healthy(self):
+        return True
+
+
+class FakeWeb:
+    async def search(self, query, max_results=4):
+        from neuroroute.tools.web import WebResult
+
+        return [WebResult("News", "https://example.com", "Today's fact.", "2026-11-29")]
+
+
+class FixedRouter:
+    def __init__(self, probs: dict[str, float]):
+        self.probs = probs
+
+    async def predict(self, query, is_audio=False):
+        return dict(self.probs)
+
+
+@pytest.fixture
+def cfg() -> AppConfig:
+    return load_config(ROOT / "config")
+
+
+@pytest.fixture
+def providers():
+    return {"groq": FakeProvider("groq"), "anthropic": FakeProvider("anthropic")}
+
+
+@pytest.fixture
+def gateway(cfg, providers):
+    return Gateway(cfg, providers, attempts=2, backoff_initial=0.0)
+
+
+def make_engine(cfg, gateway, probs=None, **kw) -> Engine:
+    ex = Executor(cfg, gateway, FakeRetriever(), FakeWeb())
+    scorer = ConfidenceScorer(cfg.routing.confidence, gateway, Calibrator(None))
+    probs = probs or dict.fromkeys(cfg.route_names, 0.9)
+    return Engine(cfg, ex, scorer, FixedRouter(probs), audio=gateway.providers["groq"], **kw)

@@ -1,0 +1,80 @@
+"""API end to end, with fake providers and an SQLite trace store."""
+
+import pytest
+from fastapi.testclient import TestClient
+
+from neuroroute.api.app import create_app
+from neuroroute.budget import MemoryTokenBucket
+from neuroroute.cache import MemoryCache
+from neuroroute.db.store import TraceStore
+from neuroroute.wiring import Components
+from tests.conftest import FakeRetriever, make_engine
+
+
+@pytest.fixture
+def client(cfg, gateway, tmp_path):
+    pytest.importorskip("aiosqlite")
+    store = TraceStore(f"sqlite+aiosqlite:///{tmp_path / 't.db'}")
+    eng = make_engine(cfg, gateway)
+    eng.store, eng.cache, eng.bucket = store, MemoryCache(), MemoryTokenBucket(3, 0.0001)
+    comp = Components(cfg, eng, gateway, FakeRetriever(), store, None, "test", False)
+
+    import asyncio
+
+    asyncio.run(store.init())
+    with TestClient(create_app(comp)) as c:
+        yield c
+
+
+def test_answer_trace_metrics_roundtrip(client):
+    r = client.post("/v1/answer", json={"query": "What is the capital of France?"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["answer"] == "42" and body["route"] == "small"
+    assert r.headers["x-request-id"]
+
+    t = client.get(f"/v1/traces/{body['trace_id']}").json()
+    assert t["steps"] and t["steps"][0]["kind"] == "route"
+    assert client.get("/v1/traces").json()[0]["id"] == body["trace_id"]
+
+    again = client.post("/v1/answer", json={"query": "what is the capital of france"}).json()
+    assert again["cached"] is True
+
+    m = client.get("/v1/metrics").json()
+    assert m["requests"] == 2 and m["cache_hit_rate"] == 0.5
+    assert m["cost_saved_pct"] > 0
+
+
+def test_rate_limit_and_validation(client):
+    assert client.post("/v1/answer", json={"query": "q", "mode": "bad"}).status_code == 400
+    assert client.post("/v1/answer", json={}).status_code == 422
+    codes = [client.post("/v1/answer", json={"query": f"q{i}"}).status_code for i in range(4)]
+    assert 429 in codes
+
+
+def test_audio_upload(client):
+    r = client.post(
+        "/v1/answer", files={"audio": ("q.webm", b"bytes", "audio/webm")}, data={"mode": "auto"}
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["transcript"] == "what is the capital of france"
+
+
+def test_health_and_config(client):
+    h = client.get("/health")
+    assert h.json()["checks"]["database"] is True
+    assert "auto" in client.get("/v1/config").json()["modes"]
+    assert client.get("/v1/traces/nope").status_code == 404
+
+
+def test_failed_requests_are_errors_not_savings(client, providers):
+    from neuroroute.providers.base import ProviderError
+
+    for p in providers.values():
+        p.fail_with = ProviderError("down", provider=p.name, retryable=False)
+        p.fail_times = -1
+    r = client.post("/v1/answer", json={"query": "anything"})
+    assert r.status_code == 503
+    m = client.get("/v1/metrics").json()
+    assert m["requests"] == 1 and m["answered"] == 0 and m["errors"] == 1
+    assert "cost_saved_pct" not in m

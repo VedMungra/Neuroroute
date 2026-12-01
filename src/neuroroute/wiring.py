@@ -1,0 +1,140 @@
+"""Builds an Engine from settings and config. Shared by the API and the eval harness."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from pathlib import Path
+
+from redis.asyncio import Redis
+
+from neuroroute.budget import MemoryTokenBucket, RedisTokenBucket, TokenBucket
+from neuroroute.cache import MemoryCache, NoCache, RedisCache, ResponseCache
+from neuroroute.confidence import Calibrator, ConfidenceScorer
+from neuroroute.config import AppConfig, load_config
+from neuroroute.db.store import NullStore, Store, TraceStore
+from neuroroute.engine import Engine
+from neuroroute.logs import log
+from neuroroute.providers.anthropic_provider import AnthropicProvider
+from neuroroute.providers.breaker import Breaker, MemoryBreaker, RedisBreaker
+from neuroroute.providers.gateway import Gateway
+from neuroroute.providers.groq_provider import GroqProvider
+from neuroroute.providers.replay import ReplayCache
+from neuroroute.router.features import FeatureBuilder
+from neuroroute.router.model import HeuristicRouter, LearnedRouter, Router, RouterBundle
+from neuroroute.routes import Executor
+from neuroroute.settings import Settings
+from neuroroute.tools.retrieval import Embedder, Retriever
+from neuroroute.tools.web import WebSearch
+
+
+@dataclass
+class Components:
+    cfg: AppConfig
+    engine: Engine
+    gateway: Gateway
+    retriever: Retriever | None
+    store: Store
+    redis: Redis | None
+    router_kind: str
+    calibrated: bool
+
+
+async def connect_redis(url: str | None) -> Redis | None:
+    if not url:
+        return None
+    r = Redis.from_url(url, decode_responses=True)
+    try:
+        await r.ping()
+        return r
+    except Exception as e:
+        log.warning("redis_unavailable_using_memory", error=str(e))
+        return None
+
+
+def load_router(
+    cfg: AppConfig, embedder: Embedder | None, path: str | Path | None = None
+) -> tuple[Router, str]:
+    p = Path(path or cfg.routing.router.path)
+    if p.exists():
+        bundle = RouterBundle.load(p)
+        feats = FeatureBuilder(embedder if bundle.uses_embedding else None)
+        return LearnedRouter(bundle, feats), bundle.kind
+    log.warning("router_not_trained_using_heuristic", path=str(p))
+    return HeuristicRouter(cfg.route_names), "heuristic"
+
+
+async def build(
+    settings: Settings,
+    *,
+    for_eval: bool = False,
+    replay: ReplayCache | None = None,
+    router: Router | None = None,
+    tau: float | None = None,
+    escalate: bool = True,
+    web: WebSearch | None = None,
+) -> Components:
+    cfg = load_config(settings.config_dir)
+    groq = GroqProvider(settings.groq_api_key.get_secret_value())
+    anth = AnthropicProvider(settings.anthropic_api_key.get_secret_value())
+    providers = {"groq": groq, "anthropic": anth}
+
+    redis = None if for_eval else await connect_redis(settings.redis_url)
+    bc = cfg.budgets.circuit_breaker
+    breakers: dict[str, Breaker] = {
+        name: (
+            RedisBreaker(redis, name, bc.failure_threshold, bc.reset_after_s)
+            if redis
+            else MemoryBreaker(bc.failure_threshold, bc.reset_after_s)
+        )
+        for name in providers
+    }
+    gateway = Gateway(
+        cfg, providers, breakers, replay=replay, blocked_tiers=set(settings.chaos_block_tiers)
+    )
+
+    embedder = Embedder(cfg.routing.retrieval.embed_model)
+    retriever = Retriever(settings.qdrant_url, cfg.routing.retrieval.collection, embedder)
+    web = web or WebSearch(settings.tavily_api_key.get_secret_value())
+    executor = Executor(cfg, gateway, retriever, web)
+
+    calibrator = Calibrator.load(cfg.routing.confidence.calibrator_path)
+    scorer = ConfidenceScorer(cfg.routing.confidence, gateway, calibrator)
+    if router is None:
+        router, router_kind = load_router(cfg, embedder)
+    else:
+        router_kind = "custom"
+
+    store: Store
+    cache: ResponseCache
+    bucket: TokenBucket | None
+    if for_eval:
+        store, cache, bucket = NullStore(), NoCache(), None
+    else:
+        ts = TraceStore(settings.database_url)
+        await ts.init()
+        store = ts
+        cache = (
+            RedisCache(redis, cfg.routing.cache.ttl_s)
+            if redis
+            else MemoryCache(cfg.routing.cache.ttl_s)
+        )
+        tb = cfg.budgets.token_bucket
+        bucket = (
+            RedisTokenBucket(redis, tb.capacity, tb.refill_per_s)
+            if redis
+            else MemoryTokenBucket(tb.capacity, tb.refill_per_s)
+        )
+
+    engine = Engine(
+        cfg,
+        executor,
+        scorer,
+        router,
+        cache=cache,
+        bucket=bucket,
+        store=store,
+        audio=groq,
+        tau=tau,
+        escalate=escalate,
+    )
+    return Components(cfg, engine, gateway, retriever, store, redis, router_kind, calibrator.fitted)

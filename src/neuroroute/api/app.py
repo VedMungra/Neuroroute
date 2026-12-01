@@ -1,0 +1,180 @@
+"""HTTP API. Stateless: all shared state (budget bucket, cache, breaker) lives in Redis,
+so any number of replicas can run behind the proxy."""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import uuid
+from contextlib import asynccontextmanager
+
+import structlog
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from neuroroute import __version__
+from neuroroute.api.schemas import AnswerRequest, AnswerResponse
+from neuroroute.db.store import TraceStore, trace_to_dict
+from neuroroute.engine import BadRequest, RateLimited
+from neuroroute.logs import configure_logging, log
+from neuroroute.providers.base import ProviderError
+from neuroroute.providers.gateway import AllProvidersFailed
+from neuroroute.settings import get_settings
+from neuroroute.wiring import Components, build
+
+MAX_AUDIO_BYTES = 15 * 1024 * 1024
+
+
+def create_app(components: Components | None = None) -> FastAPI:
+    settings = get_settings()
+
+    @asynccontextmanager
+    async def lifespan(app: FastAPI):
+        configure_logging(settings.log_level)
+        app.state.c = components or await build(settings)
+        log.info("startup", router=app.state.c.router_kind, calibrated=app.state.c.calibrated)
+        # Load the embedding model now, in the background, so the first retrieval or
+        # learned-router request does not pay for it (or for its first download).
+        warm = None
+        if components is None and app.state.c.retriever is not None:
+            emb = app.state.c.retriever.embedder
+            warm = asyncio.create_task(asyncio.to_thread(lambda: emb._model))
+        yield
+        if warm is not None and not warm.done():
+            warm.cancel()
+        if app.state.c.redis is not None:
+            await app.state.c.redis.aclose()
+
+    app = FastAPI(title="NeuroRoute", version=__version__, lifespan=lifespan)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_methods=["GET", "POST"],
+        allow_headers=["*"],
+    )
+
+    @app.middleware("http")
+    async def request_id(request: Request, call_next):
+        rid = request.headers.get("x-request-id") or str(uuid.uuid4())
+        structlog.contextvars.bind_contextvars(request_id=rid)
+        try:
+            response = await call_next(request)
+        finally:
+            structlog.contextvars.clear_contextvars()
+        response.headers["x-request-id"] = rid
+        return response
+
+    def c(request: Request) -> Components:
+        return request.app.state.c
+
+    def store(request: Request) -> TraceStore:
+        s = c(request).store
+        if not isinstance(s, TraceStore):
+            raise HTTPException(503, "trace storage is not configured")
+        return s
+
+    @app.post("/v1/answer", response_model=AnswerResponse)
+    async def answer(request: Request):
+        """JSON {query, mode}, or multipart with an `audio` file and optional `query`, `mode`."""
+        ctype = request.headers.get("content-type", "")
+        audio = None
+        filename = "audio.webm"
+        if ctype.startswith("multipart/form-data"):
+            form = await request.form()
+            query = (form.get("query") or "").strip() or None
+            mode = form.get("mode") or "auto"
+            f = form.get("audio")
+            if f is not None and hasattr(f, "read"):
+                audio = await f.read()
+                filename = f.filename or filename
+                if len(audio) > MAX_AUDIO_BYTES:
+                    raise HTTPException(413, "audio file is larger than 15 MB")
+        else:
+            try:
+                body = AnswerRequest(**json.loads(await request.body() or b"{}"))
+            except Exception as e:
+                raise HTTPException(422, f"invalid body: {e}") from e
+            query, mode = body.query, body.mode
+        try:
+            res = await c(request).engine.answer(query, mode, audio=audio, filename=filename)
+        except BadRequest as e:
+            raise HTTPException(400, str(e)) from e
+        except RateLimited as e:
+            raise HTTPException(429, str(e)) from e
+        except AllProvidersFailed as e:
+            raise HTTPException(503, "every model provider is unavailable") from e
+        except ProviderError as e:  # e.g. transcription, which has no fallback provider
+            raise HTTPException(503, f"provider error: {e}") from e
+        return res.to_dict()
+
+    @app.get("/v1/traces")
+    async def traces(request: Request, limit: int = 50):
+        rows = await store(request).recent(min(max(limit, 1), 500))
+        return [trace_to_dict(r, with_steps=False) for r in rows]
+
+    @app.get("/v1/traces/{trace_id}")
+    async def trace(request: Request, trace_id: str):
+        row = await store(request).get(trace_id)
+        if row is None:
+            raise HTTPException(404, "trace not found")
+        return trace_to_dict(row)
+
+    @app.get("/v1/metrics")
+    async def metrics(request: Request):
+        m = await store(request).metrics()
+        bench = _load_benchmark(settings.results_path)
+        if bench:
+            m["benchmark_headline"] = bench.get("headline")
+        return m
+
+    @app.get("/v1/benchmark")
+    async def benchmark():
+        bench = _load_benchmark(settings.results_path)
+        if bench is None:
+            raise HTTPException(404, "no benchmark yet: run `neuroroute-eval benchmark`")
+        return bench
+
+    @app.get("/v1/config")
+    async def config(request: Request):
+        cfg = c(request).cfg
+        return {
+            "modes": c(request).engine.modes,
+            "routes": {k: v.model_dump() for k, v in cfg.routing.routes.items()},
+            "tau": c(request).engine.tau,
+            "accept": cfg.routing.confidence.accept,
+            "router": c(request).router_kind,
+            "calibrated": c(request).calibrated,
+            "models": {
+                k: {"id": v.id, "provider": v.provider} for k, v in cfg.models.models.items()
+            },
+        }
+
+    @app.get("/health")
+    async def health(request: Request):
+        comp = c(request)
+        checks = {
+            "redis": bool(comp.redis is not None and await comp.redis.ping()),
+            "database": await comp.store.healthy() if isinstance(comp.store, TraceStore) else False,
+            "qdrant": await comp.retriever.healthy() if comp.retriever else False,
+            "router": comp.router_kind,
+            "calibrated": comp.calibrated,
+            "breakers": {name: await b.state() for name, b in comp.gateway.breakers.items()},
+        }
+        ok = checks["database"]
+        return JSONResponse(
+            {"status": "ok" if ok else "degraded", "checks": checks}, status_code=200 if ok else 503
+        )
+
+    return app
+
+
+def _load_benchmark(path):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+
+
+app = create_app()

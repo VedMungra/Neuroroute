@@ -1,0 +1,5 @@
+// Copy to data/current_events.jsonl and write 30 questions with dated gold answers.
+// One JSON object per line. Lines starting with // are ignored. "gold" may be a list of aliases.
+// Pick facts that are settled by a dated event, and keep the source you checked.
+{"query": "Who won the 2026 FIFA World Cup final?", "gold": ["<fill in>"], "date": "2026-07-19", "source": "<url you checked>"}
+{"query": "Which city was announced as host of <event> in <month> 2026?", "gold": ["<fill in>"], "date": "2026-11-01", "source": "<url>"}

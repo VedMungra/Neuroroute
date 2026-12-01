@@ -1,0 +1,218 @@
+"""Routes are plans: a model tier plus the tools that feed it. The executor runs a plan,
+taking one or more samples, and returns an Attempt."""
+
+from __future__ import annotations
+
+import asyncio
+import time
+from dataclasses import dataclass, field
+
+from neuroroute.answers import majority, parse_answer
+from neuroroute.config import AppConfig
+from neuroroute.providers.gateway import Gateway
+from neuroroute.tools.calculator import CalcError, evaluate, extract_expression, format_number
+from neuroroute.tools.retrieval import Retriever
+from neuroroute.tools.web import WebSearch
+from neuroroute.trace import Step, Trace
+
+SYSTEM = (
+    "You answer questions precisely. Reason briefly, then end with one line in the form "
+    "'Answer: <short answer>'. The short answer is a few words or a number, no explanation."
+)
+SYSTEM_CONTEXT = (
+    SYSTEM + " Use the context when it is relevant. If it does not contain the answer, answer "
+    "from your own knowledge."
+)
+SYSTEM_MATH = (
+    "You solve arithmetic word problems with a calculator. Write ONE arithmetic expression that "
+    "computes the final answer, using only numbers, + - * / // % ** and parentheses, between "
+    "<expr> and </expr>. Then end with 'Answer: <number>'."
+)
+
+
+@dataclass(frozen=True)
+class Plan:
+    name: str
+    tier: str
+    tools: tuple[str, ...] = ()
+
+    @property
+    def uses_large_model(self) -> bool:
+        return self.tier in ("large", "top")
+
+
+@dataclass
+class Attempt:
+    plan: Plan
+    rung: int
+    answer: str
+    samples: list[str]
+    agreement: float | None  # None when only one sample was taken
+    sources: list[dict] = field(default_factory=list)
+    cost_usd: float = 0.0
+    error: str | None = None
+
+
+def plan_for_route(cfg: AppConfig, route: str) -> Plan:
+    spec = cfg.routing.routes[route]
+    return Plan(route, spec.tier, () if spec.tool == "none" else (spec.tool,))
+
+
+class Executor:
+    def __init__(
+        self, cfg: AppConfig, gateway: Gateway, retriever: Retriever | None, web: WebSearch | None
+    ):
+        self.cfg = cfg
+        self.gw = gateway
+        self.retriever = retriever
+        self.web = web
+
+    # -- context -----------------------------------------------------------------------
+    async def _context(self, plan: Plan, query: str, trace: Trace, rung: int):
+        blocks: list[str] = []
+        sources: list[dict] = []
+        if "rag" in plan.tools and self.retriever is not None:
+            t0 = time.perf_counter()
+            try:
+                hits = await self.retriever.search(query, self.cfg.routing.retrieval.top_k)
+                for h in hits:
+                    blocks.append(f"[doc {h.id}] {h.title}\n{h.text}")
+                    sources.append(
+                        {
+                            "type": "doc",
+                            "id": h.id,
+                            "title": h.title,
+                            "score": round(h.score, 3),
+                            "text": h.text[:400],
+                        }
+                    )
+                detail = {"hits": len(hits)}
+            except Exception as e:  # retrieval down: answer without it, and say so
+                detail = {"error": str(e)[:200]}
+            trace.add(
+                Step(
+                    kind="tool",
+                    name="retrieval",
+                    rung=rung,
+                    latency_ms=(time.perf_counter() - t0) * 1000,
+                    detail=detail,
+                )
+            )
+        if "web" in plan.tools and self.web is not None:
+            t0 = time.perf_counter()
+            try:
+                res = await self.web.search(query, self.cfg.routing.web.max_results)
+                for r in res:
+                    date = f" ({r.published})" if r.published else ""
+                    blocks.append(f"[web] {r.title}{date} {r.url}\n{r.content}")
+                    sources.append(
+                        {"type": "web", "title": r.title, "url": r.url, "text": r.content[:400]}
+                    )
+                detail = {"results": len(res)}
+            except Exception as e:
+                detail = {"error": str(e)[:200]}
+            trace.add(
+                Step(
+                    kind="tool",
+                    name="web_search",
+                    rung=rung,
+                    latency_ms=(time.perf_counter() - t0) * 1000,
+                    detail=detail,
+                )
+            )
+        return "\n\n".join(blocks), sources
+
+    # -- one sample --------------------------------------------------------------------
+    async def _sample(
+        self, plan: Plan, query: str, context: str, trace: Trace, rung: int, idx: int
+    ) -> str:
+        temperature = 0.0 if idx == 0 else self.cfg.routing.confidence.sample_temperature
+        kind = "route" if idx == 0 else "sample"
+        if "math" in plan.tools:
+            c = await self.gw.complete(
+                plan.tier,
+                [{"role": "user", "content": query}],
+                system=SYSTEM_MATH,
+                temperature=temperature,
+                sample_idx=idx,
+                trace=trace,
+                kind=kind,
+                name=plan.name,
+                rung=rung,
+            )
+            expr = extract_expression(c.text)
+            if expr:
+                t0 = time.perf_counter()
+                try:
+                    value = format_number(evaluate(expr))
+                    trace.add(
+                        Step(
+                            kind="tool",
+                            name="calculator",
+                            rung=rung,
+                            latency_ms=(time.perf_counter() - t0) * 1000,
+                            detail={"expr": expr, "value": value},
+                        )
+                    )
+                    return value
+                except CalcError as e:
+                    trace.add(
+                        Step(
+                            kind="tool",
+                            name="calculator",
+                            rung=rung,
+                            detail={"expr": expr, "error": str(e)},
+                        )
+                    )
+            return parse_answer(c.text)
+
+        if context:
+            content = f"Context:\n{context}\n\nQuestion: {query}"
+            system = SYSTEM_CONTEXT
+        else:
+            content, system = query, SYSTEM
+        c = await self.gw.complete(
+            plan.tier,
+            [{"role": "user", "content": content}],
+            system=system,
+            temperature=temperature,
+            sample_idx=idx,
+            trace=trace,
+            kind=kind,
+            name=plan.name,
+            rung=rung,
+        )
+        return parse_answer(c.text)
+
+    # -- run a plan --------------------------------------------------------------------
+    async def run(
+        self, plan: Plan, query: str, trace: Trace, rung: int = 0, samples: int = 1
+    ) -> Attempt:
+        cost_before = trace.cost_usd
+        context, sources = await self._context(plan, query, trace, rung)
+        results = await asyncio.gather(
+            *[self._sample(plan, query, context, trace, rung, i) for i in range(samples)],
+            return_exceptions=True,
+        )
+        answers = [r for r in results if isinstance(r, str)]
+        errors = [r for r in results if isinstance(r, BaseException)]
+        if not answers:
+            raise errors[0]
+        answer, agree = majority(answers)
+        return Attempt(
+            plan=plan,
+            rung=rung,
+            answer=answer,
+            samples=answers,
+            agreement=agree if len(answers) > 1 else None,
+            sources=sources,
+            cost_usd=trace.cost_usd - cost_before,
+            error=str(errors[0])[:200] if errors else None,
+        )
+
+    def estimate_cost(self, plan: Plan, samples: int = 1) -> float:
+        """Rough pre-call estimate, used to decide whether a rung fits the budget."""
+        m = self.gw.model_for(plan.tier)
+        tokens_in = 300 + (900 if {"rag", "web"} & set(plan.tools) else 0)
+        tokens_out = int(m.max_tokens * 0.35)
+        return m.cost(tokens_in, tokens_out) * samples

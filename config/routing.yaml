@@ -1,0 +1,48 @@
+# Routes in order of expected cost (cheapest first). The policy picks the cheapest
+# route whose predicted success is at least tau.
+routes:
+  small:       { tier: small, tool: none }
+  small_math:  { tier: small, tool: math }
+  small_rag:   { tier: small, tool: rag }
+  small_web:   { tier: small, tool: web }
+  large:       { tier: large, tool: none }
+  large_rag:   { tier: large, tool: rag }
+
+# The fixed pipeline every result is compared against.
+fixed_route: large_rag
+
+router:
+  path: models/router_v1.joblib
+  tau: 0.70            # minimum predicted success for the cheapest route
+
+confidence:
+  calibrator_path: models/calibrator_v1.joblib
+  accept: 0.75         # calibrated confidence needed to return without escalating
+  samples:             # self-consistency samples per tier (1 = no sampling)
+    small: 3
+    large: 1
+    top: 1
+  sample_temperature: 0.7
+  borderline: [0.35, 0.85]   # raw scores in this band get the verifier
+  weights:                   # raw = weighted mean of available signals
+    agreement: 0.5
+    verifier: 0.35
+    router: 0.15
+
+escalation:
+  max_rungs: 2
+  # rung 1: same tool, large model; rung 2: top model with retrieval + web together
+  rung1_tier: large
+  rung2_tier: top
+  rung2_tools: [rag, web]
+
+retrieval:
+  collection: squad_passages
+  top_k: 4
+  embed_model: BAAI/bge-small-en-v1.5
+
+web:
+  max_results: 4
+
+cache:
+  ttl_s: 86400

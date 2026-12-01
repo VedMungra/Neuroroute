@@ -1,0 +1,53 @@
+import type { Answer, AppConfig, Benchmark, Metrics, TraceSummary } from "./types";
+
+const BASE = import.meta.env.VITE_API_BASE ?? "";
+
+async function req<T>(path: string, init?: RequestInit): Promise<T> {
+  const r = await fetch(BASE + path, init);
+  if (!r.ok) {
+    let msg = `${r.status} ${r.statusText}`;
+    try {
+      const body = await r.json();
+      if (body?.detail) msg = typeof body.detail === "string" ? body.detail : JSON.stringify(body.detail);
+    } catch {
+      /* not JSON */
+    }
+    throw new ApiError(msg, r.status);
+  }
+  return r.json() as Promise<T>;
+}
+
+export class ApiError extends Error {
+  constructor(message: string, public status: number) {
+    super(message);
+  }
+}
+
+export const api = {
+  answer: (query: string, mode: string) =>
+    req<Answer>("/v1/answer", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, mode }),
+    }),
+  answerAudio: (audio: Blob, mode: string, query?: string) => {
+    const fd = new FormData();
+    fd.append("audio", audio, "question.webm");
+    fd.append("mode", mode);
+    if (query) fd.append("query", query);
+    return req<Answer>("/v1/answer", { method: "POST", body: fd });
+  },
+  traces: (limit = 50) => req<TraceSummary[]>(`/v1/traces?limit=${limit}`),
+  trace: (id: string) => req<TraceSummary>(`/v1/traces/${id}`),
+  metrics: () => req<Metrics>("/v1/metrics"),
+  benchmark: () => req<Benchmark>("/v1/benchmark"),
+  config: () => req<AppConfig>("/v1/config"),
+};
+
+export const usd = (x: number | undefined | null, digits = 5) =>
+  x == null ? "–" : `$${x.toFixed(digits)}`;
+export const inr = (x: number | undefined | null) => (x == null ? "–" : `₹${(x * 95).toFixed(3)}`);
+export const ms = (x: number | undefined | null) =>
+  x == null ? "–" : x >= 1000 ? `${(x / 1000).toFixed(2)} s` : `${Math.round(x)} ms`;
+export const pct = (x: number | undefined | null, digits = 0) =>
+  x == null ? "–" : `${(100 * x).toFixed(digits)}%`;

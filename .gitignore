@@ -1,0 +1,25 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+build/
+
+# data and artefacts that are rebuilt by the eval CLI
+data/raw/
+data/replay.sqlite*
+data/audio/*.m4a
+data/audio/*.wav
+data/audio/*.mp3
+models/*.joblib
+.fastembed_cache/
+
+web/node_modules/
+web/dist/
+dev.db
+
+# local editor and assistant settings
+.claude/

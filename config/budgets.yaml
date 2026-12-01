@@ -1,0 +1,16 @@
+per_request:
+  max_usd: 0.01        # hard cap per request across all rungs
+  max_ms: 20000        # wall-clock cap; no new rung starts past this
+
+token_bucket:          # shared across API replicas through Redis
+  capacity: 60         # burst size, in requests
+  refill_per_s: 2.0    # sustained requests per second
+
+# Used by /v1/metrics to estimate what the fixed pipeline would have cost.
+fixed_pipeline_estimate:
+  tokens_in: 1400
+  tokens_out: 600
+
+circuit_breaker:
+  failure_threshold: 3   # consecutive failures before a provider is opened
+  reset_after_s: 30      # half-open probe after this long

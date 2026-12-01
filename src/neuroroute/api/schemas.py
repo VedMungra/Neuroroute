@@ -1,0 +1,45 @@
+from __future__ import annotations
+
+from typing import Any
+
+from pydantic import BaseModel, Field
+
+
+class AnswerRequest(BaseModel):
+    query: str = Field(min_length=1, max_length=4000)
+    mode: str = "auto"  # auto | fixed | <route name>
+
+
+class StepOut(BaseModel):
+    kind: str
+    name: str
+    model: str | None = None
+    provider: str | None = None
+    rung: int = 0
+    tokens_in: int = 0
+    tokens_out: int = 0
+    cost_usd: float = 0.0
+    latency_ms: float = 0.0
+    detail: dict[str, Any] = {}
+
+
+class AnswerResponse(BaseModel):
+    trace_id: str
+    query: str
+    answer: str
+    mode: str
+    route: str | None
+    final_route: str | None
+    confidence: float | None
+    low_confidence: bool
+    escalations: int
+    cost_usd: float
+    latency_ms: float
+    reason: str
+    cached: bool
+    fallback: bool
+    used_large: bool
+    transcript: str | None = None
+    router_probs: dict[str, float] | None = None
+    sources: list[dict[str, Any]] = []
+    steps: list[StepOut] = []

@@ -1,0 +1,4 @@
+// Copy to data/audio/manifest.jsonl after recording. One line per clip:
+// "orig_id" is the id of the question you read aloud, from data/queries.jsonl.
+// Run build-dataset once without audio to get ids, record, then run it again.
+{"orig_id": "fact-01234", "path": "data/audio/fact-01234.m4a"}

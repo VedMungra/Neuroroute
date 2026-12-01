@@ -1,0 +1,53 @@
+# Architecture
+
+NeuroRoute answers each query on the cheapest route the router trusts, checks its confidence
+after the answer, and escalates one rung at a time only when needed, within a per-request
+budget.
+
+```mermaid
+flowchart TD
+    Q[Request: text or audio] --> A{Audio?}
+    A -- yes --> W[Whisper transcribes] --> L
+    A -- no --> L{Token bucket<br/>Redis}
+    L -- over limit --> X[429]
+    L -- ok --> C{Response cache}
+    C -- hit --> OUT[Answer + trace]
+    C -- miss --> R[Router: P success per route<br/>embedding + signals]
+    R --> P[Policy: cheapest route with p ≥ τ]
+    P --> E0[Rung 0: chosen route<br/>3 samples on the small model]
+    E0 --> S[Confidence: agreement<br/>+ verifier in borderline band<br/>→ isotonic calibration]
+    S -- "≥ accept" --> OUT
+    S -- "< accept" --> B{Budget left?}
+    B -- no --> LOW[Best answer so far,<br/>flagged low confidence] --> OUT
+    B -- yes --> E1[Rung 1: same tool, large model]
+    E1 --> S
+    B -- "yes, after rung 1" --> E2[Rung 2: Claude Haiku 5.5<br/>with retrieval + web]
+    E2 --> S
+
+    subgraph Every model call
+      G[Gateway: retries with backoff → circuit breaker → fallback Groq ⇄ Anthropic]
+    end
+```
+
+## Components
+
+| Part | File | What it does |
+| --- | --- | --- |
+| Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per provider, cross-provider fallback, replay, a trace step per call |
+| Adapters | `providers/groq_provider.py`, `providers/anthropic_provider.py` | Thin wrappers on the official SDKs; token and cost accounting |
+| Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel |
+| Router | `src/neuroroute/router/` | Per-route classifiers (logistic regression or XGBoost) on bge-small embeddings + signals |
+| Policy | `router/policy.py` | Cheapest route with predicted success ≥ τ, else the highest |
+| Confidence | `src/neuroroute/confidence.py` | Self-consistency agreement, verifier only in the borderline band, isotonic calibration |
+| Ladder | `src/neuroroute/escalation.py` | Up to two rungs: large model with the same tool, then Haiku with retrieval + web |
+| Budget | `src/neuroroute/budget.py` | Per-request cost and latency caps; Redis token bucket shared by all replicas |
+| Engine | `src/neuroroute/engine.py` | One request start to finish; writes the trace |
+| API | `src/neuroroute/api/app.py` | FastAPI; stateless; request ID in every log line |
+| Eval | `src/neuroroute/eval/` | Dataset build, oracle run, training, calibration, τ tuning, benchmark, stats |
+
+## Why it scales
+
+The API holds no state. The token bucket, response cache and circuit-breaker state live in
+Redis, so replicas can be added behind Caddy without coordination. Traces go to Postgres.
+Provider outages are absorbed by the breaker and the cross-provider fallback; the chaos test
+(`neuroroute-eval chaos`, or `CHAOS_BLOCK_TIERS=large` on the API) shows it.

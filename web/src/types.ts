@@ -1,0 +1,110 @@
+export interface Step {
+  idx?: number;
+  kind: string;
+  name: string;
+  model: string | null;
+  provider: string | null;
+  rung: number;
+  tokens_in: number;
+  tokens_out: number;
+  cost_usd: number;
+  latency_ms: number;
+  detail: Record<string, unknown> | null;
+}
+
+export interface Source {
+  type: "doc" | "web";
+  title: string;
+  url?: string;
+  text: string;
+  score?: number;
+}
+
+export interface Answer {
+  trace_id: string;
+  query: string;
+  answer: string;
+  mode: string;
+  route: string | null;
+  final_route: string | null;
+  confidence: number | null;
+  low_confidence: boolean;
+  escalations: number;
+  cost_usd: number;
+  latency_ms: number;
+  reason: string;
+  cached: boolean;
+  fallback: boolean;
+  used_large: boolean;
+  transcript?: string | null;
+  router_probs?: Record<string, number> | null;
+  sources: Source[];
+  steps: Step[];
+}
+
+export interface TraceSummary extends Omit<Answer, "trace_id" | "steps" | "transcript"> {
+  id: string;
+  created_at: string;
+  input_kind: string;
+  baseline_cost_usd: number;
+  status: string;
+  steps?: Step[];
+}
+
+export interface Metrics {
+  requests: number;
+  answered?: number;
+  errors?: number;
+  error_rate?: number;
+  cost_usd?: number;
+  baseline_cost_usd?: number;
+  cost_saved_usd?: number;
+  cost_saved_pct?: number | null;
+  avg_cost_usd?: number;
+  p50_ms?: number;
+  p95_ms?: number;
+  escalation_rate?: number;
+  large_avoided_rate?: number;
+  cache_hit_rate?: number;
+  low_confidence_rate?: number;
+  route_mix?: Record<string, number>;
+  fallbacks_by_provider?: Record<string, number>;
+  benchmark_headline?: string;
+}
+
+export interface StrategySummary {
+  n: number;
+  accuracy: number;
+  per_category: Record<string, number>;
+  avg_cost_usd: number;
+  p50_ms: number;
+  p95_ms: number;
+  large_calls_rate: number;
+  escalation_rate: number;
+}
+
+export interface Benchmark {
+  date: string;
+  n_test: number;
+  tau: number;
+  accept: number;
+  headline: string;
+  strategies: Record<string, StrategySummary>;
+  significance: {
+    mcnemar: { p_value: number; a_only_correct: number; b_only_correct: number };
+    cost_saving: { saving_pct: number; ci95: [number, number] };
+    p95_latency: { reduction_pct: number; ci95: [number, number] };
+  };
+  calibration: { ece: number; bins: { confidence: number; accuracy: number; n: number }[] };
+  route_mix: Record<string, number>;
+  sweep: (StrategySummary & { tau: number })[];
+}
+
+export interface AppConfig {
+  modes: string[];
+  tau: number;
+  accept: number;
+  router: string;
+  calibrated: boolean;
+  models: Record<string, { id: string; provider: string }>;
+}

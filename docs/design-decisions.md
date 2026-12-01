@@ -1,0 +1,43 @@
+# Design decisions
+
+## 1. Router labels come from an oracle run
+
+Every training query went through every route offline (`neuroroute-eval oracle`). For each
+(query, route) the label is 1 if that route's answer was correct. One classifier per route
+predicts that probability; the policy picks the cheapest route at or above τ. The cheapest
+correct route per query is the oracle, an upper bound on any router.
+
+A classifier, not an LLM, makes the decision: it runs in milliseconds, costs nothing, gives the
+same answer every time and can be retrained when prices or models change.
+
+## 2. Confidence is checked after the answer, and calibrated
+
+The small model is sampled three times; agreement between samples is the first signal. When the
+combined score falls in the borderline band, Claude Haiku 5.5 at low effort is asked for the
+probability that the answer is correct. A different model family gives a more independent
+second opinion than the same model checking itself. The weighted score is mapped to a
+probability with isotonic regression fitted on the validation split, so "0.8 confident" means
+right about 80% of the time (see the reliability diagram in `results.md`).
+
+## 3. Budget and reliability
+
+Each request has a cost cap and a latency cap; a rung starts only if its estimated cost fits.
+When the budget runs out, the best answer so far is returned with `low_confidence: true`. A
+Redis token bucket limits total load across replicas. Every model call has a timeout, retries
+with exponential backoff on retryable errors (429, 5xx, timeouts), and a circuit breaker per
+provider that sends calls to the other provider (Groq ⇄ Anthropic) while it is open.
+
+## 4. The baseline is fixed and honest
+
+The fixed pipeline sends everything to the large model with retrieval. Both run on the same
+untouched test split. τ is chosen on validation as the cheapest value whose accuracy stays
+within one point of the fixed pipeline. A McNemar test checks the accuracy difference, and a
+paired bootstrap gives a 95% interval on the cost saving. A τ sweep draws the full
+cost-accuracy curve, so the trade-off is visible, not just one point on it.
+
+## Things deliberately left out
+
+- **LiteLLM**: its PyPI package was compromised twice in 2026. Two thin adapters on the official
+  SDKs are about 100 lines each, and dependencies are hash-locked with `uv`.
+- **LangGraph**: the routing logic is the project; plain Python is easier to read and explain.
+- **Celery, Kubernetes**: nothing needs a queue; the API is stateless and scales horizontally.

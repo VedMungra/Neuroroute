@@ -1,0 +1,47 @@
+"""Environment settings. Bad or missing config fails at startup, not mid-request."""
+
+from functools import lru_cache
+from pathlib import Path
+from typing import Annotated
+
+from pydantic import Field, SecretStr, field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
+
+# Lists come from env as comma-separated text ("a,b") or JSON ('["a","b"]').
+CsvList = Annotated[list[str], NoDecode]
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    groq_api_key: SecretStr = SecretStr("")
+    anthropic_api_key: SecretStr = SecretStr("")
+    tavily_api_key: SecretStr = SecretStr("")
+
+    database_url: str = "postgresql+asyncpg://neuroroute:neuroroute@localhost:5432/neuroroute"
+    redis_url: str | None = "redis://localhost:6379/0"
+    qdrant_url: str = "http://localhost:6333"
+
+    config_dir: Path = Path("config")
+    log_level: str = "INFO"
+    cors_origins: CsvList = Field(default_factory=lambda: ["http://localhost:5173"])
+    results_path: Path = Path("docs/results.json")
+    # Chaos test: model tiers to treat as down, e.g. CHAOS_BLOCK_TIERS=large
+    chaos_block_tiers: CsvList = Field(default_factory=list)
+
+    @field_validator("cors_origins", "chaos_block_tiers", mode="before")
+    @classmethod
+    def _split(cls, v):
+        if isinstance(v, str):
+            v = v.strip()
+            if v.startswith("["):
+                import json
+
+                return json.loads(v)
+            return [x.strip() for x in v.split(",") if x.strip()]
+        return v
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

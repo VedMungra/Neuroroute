@@ -1,0 +1,51 @@
+# Model IDs and prices change. Confirm them on Groq's models and deprecations pages
+# and Anthropic's pricing page on Day 1, then edit here only.
+# Prices are USD per 1M tokens.
+models:
+  small:
+    provider: groq
+    id: openai/gpt-oss-20b
+    price_in: 0.075
+    price_out: 0.30
+    timeout_s: 20
+    max_tokens: 1024
+    extra:
+      reasoning_effort: low
+  large:
+    provider: groq
+    id: openai/gpt-oss-120b
+    price_in: 0.15
+    price_out: 0.60
+    timeout_s: 40
+    max_tokens: 2048
+    extra:
+      reasoning_effort: medium
+  top:
+    provider: anthropic
+    id: claude-haiku-5-5
+    price_in: 0.10
+    price_out: 0.50
+    timeout_s: 60
+    max_tokens: 4096
+    effort: medium
+  verifier:
+    provider: anthropic
+    id: claude-haiku-5-5
+    price_in: 0.10
+    price_out: 0.50
+    timeout_s: 30
+    max_tokens: 1024
+    effort: low
+
+audio:
+  provider: groq
+  id: whisper-large-v3-turbo
+  price_per_hour: 0.04
+
+# When a provider's circuit breaker is open, a tier is served by this tier instead.
+# Groq -> Anthropic and back, so one provider outage never takes the API down.
+fallbacks:
+  small: top
+  large: top
+  top: large
+  verifier: large

@@ -1196,7 +1196,7 @@ requires-dist = [
     { name = "pydantic-settings", specifier = ">=2.6" },
     { name = "python-multipart", specifier = ">=0.0.12" },
     { name = "pyyaml", specifier = ">=6.0" },
-    { name = "qdrant-client", specifier = ">=1.12" },
+    { name = "qdrant-client", specifier = ">=1.20" },
     { name = "redis", specifier = ">=5.2" },
     { name = "scikit-learn", specifier = ">=1.5" },
     { name = "scipy", marker = "extra == 'eval'", specifier = ">=1.14" },

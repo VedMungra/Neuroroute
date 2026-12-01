@@ -29,7 +29,7 @@ services:
     restart: unless-stopped
 
   qdrant:
-    image: qdrant/qdrant:v1.12.5
+    image: qdrant/qdrant:v1.20.3
     ports: ["${QDRANT_HOST_PORT:-6333}:6333"]
     volumes:
       - qdrant_data:/qdrant/storage

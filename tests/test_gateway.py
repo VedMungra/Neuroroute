@@ -22,7 +22,7 @@ async def test_falls_back_to_other_provider(gateway, providers):
     providers["groq"].fail_times = -1  # always
     trace = Trace("q", "auto")
     c = await gateway.complete("large", MSG, trace=trace)
-    assert c.provider == "anthropic"
+    assert c.provider == "openrouter"
     kinds = [s.kind for s in trace.steps]
     assert kinds == ["fallback", "route"]
     assert trace.steps[-1].detail["fallback_from"] == "large"
@@ -48,7 +48,7 @@ async def test_chaos_block(cfg, providers):
     gw = Gateway(cfg, providers, blocked_tiers={"large"})
     trace = Trace("q", "auto")
     c = await gw.complete("large", MSG, trace=trace)
-    assert c.provider == "anthropic" and not providers["groq"].calls
+    assert c.provider == "openrouter" and not providers["groq"].calls
     assert trace.steps[0].detail["reason"] == "blocked (chaos test)"
 
 

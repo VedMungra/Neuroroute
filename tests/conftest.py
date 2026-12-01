@@ -73,7 +73,11 @@ def cfg() -> AppConfig:
 
 @pytest.fixture
 def providers():
-    return {"groq": FakeProvider("groq"), "anthropic": FakeProvider("anthropic")}
+    return {
+        "groq": FakeProvider("groq"),
+        "openrouter": FakeProvider("openrouter"),
+        "anthropic": FakeProvider("anthropic"),
+    }
 
 
 @pytest.fixture

@@ -1,5 +1,6 @@
 # Model IDs and prices change. Confirm them on Groq's models and deprecations pages
-# and Anthropic's pricing page on Day 1, then edit here only.
+# and OpenRouter's models page, then edit here only.
+# Providers: groq, openrouter, anthropic (direct, optional: needs ANTHROPIC_API_KEY).
 # Prices are USD per 1M tokens.
 models:
   small:
@@ -21,16 +22,16 @@ models:
     extra:
       reasoning_effort: medium
   top:
-    provider: anthropic
-    id: claude-haiku-5-5
+    provider: openrouter
+    id: anthropic/claude-haiku-5.5
     price_in: 0.10
     price_out: 0.50
     timeout_s: 60
     max_tokens: 4096
     effort: medium
   verifier:
-    provider: anthropic
-    id: claude-haiku-5-5
+    provider: openrouter
+    id: anthropic/claude-haiku-5.5
     price_in: 0.10
     price_out: 0.50
     timeout_s: 30
@@ -43,7 +44,7 @@ audio:
   price_per_hour: 0.04
 
 # When a provider's circuit breaker is open, a tier is served by this tier instead.
-# Groq -> Anthropic and back, so one provider outage never takes the API down.
+# Groq -> OpenRouter and back, so one provider outage never takes the API down.
 fallbacks:
   small: top
   large: top

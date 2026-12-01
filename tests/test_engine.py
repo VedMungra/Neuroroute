@@ -15,7 +15,7 @@ async def test_confident_small_answer_returns_without_escalation(cfg, gateway, p
     assert res.escalations == 0 and not res.low_confidence
     assert not res.used_large
     assert [s["kind"] for s in res.steps].count("sample") == 2  # 3 samples, first is "route"
-    assert not providers["anthropic"].calls  # agreement 1.0 + p 0.9: no verifier needed
+    assert not providers["openrouter"].calls  # agreement 1.0 + p 0.9: no verifier needed
 
 
 async def test_disagreement_escalates_up_the_ladder(cfg, gateway, providers):
@@ -24,7 +24,7 @@ async def test_disagreement_escalates_up_the_ladder(cfg, gateway, providers):
     providers["groq"].script = lambda m, msgs, s, t: (
         f"Answer: {next(counter)}" if m.id == "openai/gpt-oss-20b" else "Answer: Paris"
     )
-    providers["anthropic"].script = lambda m, msgs, s, t: "0.95"  # verifier
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.95"  # verifier
     eng = make_engine(cfg, gateway, probs=dict.fromkeys(cfg.route_names, 0.6) | {"small": 0.7})
     res = await eng.answer("Hard question?", "auto")
     assert res.route == "small"
@@ -39,7 +39,7 @@ async def test_disagreement_escalates_up_the_ladder(cfg, gateway, providers):
 async def test_budget_stops_escalation(cfg, gateway, providers):
     counter = itertools.count()
     providers["groq"].script = lambda m, msgs, s, t: f"Answer: {next(counter)}"
-    providers["anthropic"].script = lambda m, msgs, s, t: "0.1"
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.1"
     cfg.budgets.per_request.max_usd = 0.0000001
     eng = make_engine(cfg, gateway, probs=dict.fromkeys(cfg.route_names, 0.6) | {"small": 0.7})
     res = await eng.answer("Hard question?", "auto")

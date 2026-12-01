@@ -21,11 +21,11 @@ flowchart TD
     B -- no --> LOW[Best answer so far,<br/>flagged low confidence] --> OUT
     B -- yes --> E1[Rung 1: same tool, large model]
     E1 --> S
-    B -- "yes, after rung 1" --> E2[Rung 2: Claude Haiku 5.5<br/>with retrieval + web]
+    B -- "yes, after rung 1" --> E2[Rung 2: Claude Haiku 5.5 via OpenRouter<br/>with retrieval + web]
     E2 --> S
 
     subgraph Every model call
-      G[Gateway: retries with backoff → circuit breaker → fallback Groq ⇄ Anthropic]
+      G[Gateway: retries with backoff → circuit breaker → fallback Groq ⇄ OpenRouter]
     end
 ```
 
@@ -34,7 +34,7 @@ flowchart TD
 | Part | File | What it does |
 | --- | --- | --- |
 | Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per provider, cross-provider fallback, replay, a trace step per call |
-| Adapters | `providers/groq_provider.py`, `providers/anthropic_provider.py` | Thin wrappers on the official SDKs; token and cost accounting |
+| Adapters | `providers/groq_provider.py`, `providers/openrouter_provider.py`, `providers/anthropic_provider.py` (optional) | Thin wrappers: Groq SDK, OpenRouter over httpx, Anthropic SDK; token and cost accounting |
 | Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel |
 | Router | `src/neuroroute/router/` | Per-route classifiers (logistic regression or XGBoost) on bge-small embeddings + signals |
 | Policy | `router/policy.py` | Cheapest route with predicted success ≥ τ, else the highest |

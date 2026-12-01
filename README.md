@@ -43,10 +43,10 @@ flowchart LR
 | `large` | openai/gpt-oss-120b (Groq) | Hard reasoning |
 | `large_rag` | 120B + Qdrant retrieval | Hard document question; also the fixed baseline |
 
-Escalation: rung 1 is the same tool on the large model; rung 2 is Claude Haiku 5.5 (a different
+Escalation: rung 1 is the same tool on the large model; rung 2 is Claude Haiku 5.5 through OpenRouter (a different
 provider) with retrieval and web context together. Audio is an input step: Whisper transcribes
 it, then routing continues as text. Every model call goes through a gateway with retries, a
-circuit breaker per provider and a Groq ⇄ Anthropic fallback.
+circuit breaker per provider and a Groq ⇄ OpenRouter fallback.
 
 More: [docs/architecture.md](docs/architecture.md) ·
 [docs/design-decisions.md](docs/design-decisions.md)
@@ -56,7 +56,7 @@ More: [docs/architecture.md](docs/architecture.md) ·
 Needs Docker, [uv](https://docs.astral.sh/uv/) and Node 22+.
 
 ```bash
-cp .env.example .env          # add GROQ_API_KEY, ANTHROPIC_API_KEY, TAVILY_API_KEY
+cp .env.example .env          # add GROQ_API_KEY, OPENROUTER_API_KEY, TAVILY_API_KEY
 docker compose up -d --build  # API, Redis, Qdrant, Postgres, dashboard behind Caddy
 ```
 
@@ -126,7 +126,8 @@ router-only ablation (no confidence check or escalation), and the oracle upper b
 ## Configuration
 
 - `config/models.yaml`: model IDs, prices (USD per 1M tokens), timeouts, fallbacks. Confirm IDs
-  and prices on Groq's models and deprecations pages and Anthropic's pricing page before a run.
+  and prices on Groq's models and deprecations pages and OpenRouter's models page before a run.
+  A tier can also use `provider: anthropic` with an `ANTHROPIC_API_KEY` for direct access.
 - `config/routing.yaml`: routes, τ, confidence weights and band, escalation ladder.
 - `config/budgets.yaml`: per-request caps, token bucket, circuit breaker.
 
@@ -136,7 +137,7 @@ router-only ablation (no confidence check or escalation), and the oracle upper b
 uv run ruff check . && uv run pytest -q
 ```
 
-Provider calls are mocked (respx for Groq, a mock transport for Anthropic), so tests are free
+Provider calls are mocked (respx for Groq and OpenRouter, a mock transport for Anthropic), so tests are free
 and offline. CI runs lint, tests, the dashboard build and the Docker build on every push, with
 actions pinned to commit SHAs.
 
@@ -145,7 +146,7 @@ actions pinned to commit SHAs.
 | Item | Use | Licence or terms |
 | --- | --- | --- |
 | openai/gpt-oss-20b, openai/gpt-oss-120b via Groq | Small and large rungs | Apache 2.0 weights; Groq API terms |
-| claude-haiku-5-5 via Anthropic | Top rung, verifier, fallback | Anthropic API terms |
+| anthropic/claude-haiku-5.5 via OpenRouter | Top rung, verifier, fallback | OpenRouter and Anthropic terms |
 | whisper-large-v3-turbo via Groq | Audio transcription | MIT weights; Groq API terms |
 | BAAI/bge-small-en-v1.5 via fastembed | Embeddings for retrieval and router features | MIT |
 | TriviaQA | Fact questions | Check the dataset card (listed as Apache 2.0) |
@@ -154,7 +155,7 @@ actions pinned to commit SHAs.
 
 ## Disclosures
 
-- Third-party libraries: FastAPI, Uvicorn, Pydantic, structlog, the Groq and Anthropic SDKs,
+- Third-party libraries: FastAPI, Uvicorn, Pydantic, structlog, the Groq and Anthropic SDKs, httpx (OpenRouter API),
   tenacity, qdrant-client, fastembed, scikit-learn, XGBoost, NumPy, pandas, joblib, redis-py,
   SQLAlchemy, asyncpg, Alembic, Typer, Hugging Face datasets, statsmodels, SciPy, matplotlib,
   React, Vite, Tailwind CSS, Recharts, Caddy. Versions are pinned in `uv.lock` and

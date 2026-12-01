@@ -13,8 +13,8 @@ same answer every time and can be retrained when prices or models change.
 ## 2. Confidence is checked after the answer, and calibrated
 
 The small model is sampled three times; agreement between samples is the first signal. When the
-combined score falls in the borderline band, Claude Haiku 5.5 at low effort is asked for the
-probability that the answer is correct. A different model family gives a more independent
+combined score falls in the borderline band, Claude Haiku 5.5 (through OpenRouter) at low effort
+is asked for the probability that the answer is correct. A different model family gives a more independent
 second opinion than the same model checking itself. The weighted score is mapped to a
 probability with isotonic regression fitted on the validation split, so "0.8 confident" means
 right about 80% of the time (see the reliability diagram in `results.md`).
@@ -25,7 +25,8 @@ Each request has a cost cap and a latency cap; a rung starts only if its estimat
 When the budget runs out, the best answer so far is returned with `low_confidence: true`. A
 Redis token bucket limits total load across replicas. Every model call has a timeout, retries
 with exponential backoff on retryable errors (429, 5xx, timeouts), and a circuit breaker per
-provider that sends calls to the other provider (Groq ⇄ Anthropic) while it is open.
+provider that sends calls to the other provider (Groq ⇄ OpenRouter) while it is open.
+OpenRouter only carries the requests; every routing decision is NeuroRoute's own.
 
 ## 4. The baseline is fixed and honest
 
@@ -37,7 +38,8 @@ cost-accuracy curve, so the trade-off is visible, not just one point on it.
 
 ## Things deliberately left out
 
-- **LiteLLM**: its PyPI package was compromised twice in 2026. Two thin adapters on the official
-  SDKs are about 100 lines each, and dependencies are hash-locked with `uv`.
+- **LiteLLM**: its PyPI package was compromised twice in 2026. The adapters are about 100 lines
+  each (the official Groq and Anthropic SDKs, and plain httpx for OpenRouter), and dependencies
+  are hash-locked with `uv`.
 - **LangGraph**: the routing logic is the project; plain Python is easier to read and explain.
 - **Celery, Kubernetes**: nothing needs a queue; the API is stateless and scales horizontally.

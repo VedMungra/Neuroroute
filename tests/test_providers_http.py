@@ -102,3 +102,95 @@ async def test_anthropic_bad_request_not_retryable(cfg):
             cfg.models.models["top"], [{"role": "user", "content": "q"}]
         )
     assert not e.value.retryable and e.value.status == 400
+
+
+OR_URL = "https://openrouter.ai/api/v1/chat/completions"
+
+
+def _or_ok(text: str, cost: float | None = None) -> dict:
+    usage = {"prompt_tokens": 500, "completion_tokens": 40, "total_tokens": 540}
+    if cost is not None:
+        usage["cost"] = cost
+    return {
+        "id": "gen-1",
+        "model": "anthropic/claude-haiku-5.5",
+        "choices": [
+            {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": text}}
+        ],
+        "usage": usage,
+    }
+
+
+@respx.mock
+async def test_openrouter_completion_effort_and_billed_cost(cfg):
+    from neuroroute.providers.openrouter_provider import OpenRouterProvider
+
+    respx.post(OR_URL).mock(return_value=httpx.Response(200, json=_or_ok("0.9", cost=0.00007)))
+    c = await OpenRouterProvider("sk-or-test").complete(
+        cfg.models.models["verifier"],
+        [{"role": "user", "content": "q"}],
+        system="s",
+        temperature=0.7,
+    )
+    assert c.text == "0.9" and c.provider == "openrouter"
+    assert c.cost_usd == pytest.approx(0.00007)  # OpenRouter's billed cost wins
+    req = respx.calls.last.request
+    body = req.content.replace(b" ", b"")
+    assert req.headers["authorization"] == "Bearer sk-or-test"
+    assert b'"reasoning":{"effort":"low"}' in body
+    assert b'"model":"anthropic/claude-haiku-5.5"' in body
+    assert b"temperature" not in body  # Claude rejects non-default sampling
+
+
+@respx.mock
+async def test_openrouter_cost_falls_back_to_price_table(cfg):
+    from neuroroute.providers.openrouter_provider import OpenRouterProvider
+
+    respx.post(OR_URL).mock(return_value=httpx.Response(200, json=_or_ok("Answer: 4")))
+    c = await OpenRouterProvider("k").complete(
+        cfg.models.models["top"], [{"role": "user", "content": "q"}]
+    )
+    assert c.cost_usd == pytest.approx((500 * 0.10 + 40 * 0.50) / 1e6)
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    ("status", "retryable"), [(429, True), (502, True), (402, False), (401, False)]
+)
+async def test_openrouter_error_mapping(cfg, status, retryable):
+    from neuroroute.providers.openrouter_provider import OpenRouterProvider
+
+    respx.post(OR_URL).mock(
+        return_value=httpx.Response(status, json={"error": {"message": "nope", "code": status}})
+    )
+    with pytest.raises(ProviderError) as e:
+        await OpenRouterProvider("k").complete(
+            cfg.models.models["top"], [{"role": "user", "content": "q"}]
+        )
+    assert e.value.retryable is retryable and e.value.status == status
+
+
+@respx.mock
+async def test_openrouter_upstream_error_in_200_is_retryable(cfg):
+    from neuroroute.providers.openrouter_provider import OpenRouterProvider
+
+    respx.post(OR_URL).mock(
+        return_value=httpx.Response(200, json={"error": {"message": "upstream timeout"}})
+    )
+    with pytest.raises(ProviderError) as e:
+        await OpenRouterProvider("k").complete(
+            cfg.models.models["top"], [{"role": "user", "content": "q"}]
+        )
+    assert e.value.retryable
+
+
+async def test_openrouter_without_key_fails_locally(cfg):
+    from neuroroute.providers.openrouter_provider import OpenRouterProvider
+
+    with respx.mock(assert_all_called=False) as router:
+        route = router.post(OR_URL)
+        with pytest.raises(ProviderError, match="OPENROUTER_API_KEY"):
+            await OpenRouterProvider("").complete(
+                cfg.models.models["top"], [{"role": "user", "content": "q"}]
+            )
+        assert not route.called

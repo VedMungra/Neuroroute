@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     groq_api_key: SecretStr = SecretStr("")
-    anthropic_api_key: SecretStr = SecretStr("")
+    anthropic_api_key: SecretStr = SecretStr("")  # optional: direct Anthropic access
+    openrouter_api_key: SecretStr = SecretStr("")
     tavily_api_key: SecretStr = SecretStr("")
 
     database_url: str = "postgresql+asyncpg://neuroroute:neuroroute@localhost:5432/neuroroute"

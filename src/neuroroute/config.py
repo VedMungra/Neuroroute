@@ -13,13 +13,13 @@ Tool = Literal["none", "math", "rag", "web"]
 
 
 class ModelConfig(BaseModel):
-    provider: Literal["groq", "anthropic"]
+    provider: Literal["groq", "anthropic", "openrouter"]
     id: str
     price_in: float  # USD per 1M input tokens
     price_out: float  # USD per 1M output tokens
     timeout_s: float = 30
     max_tokens: int = 1024
-    effort: str | None = None  # Anthropic output_config.effort
+    effort: str | None = None  # reasoning effort (Anthropic / OpenRouter)
     extra: dict[str, Any] = Field(default_factory=dict)  # provider-specific kwargs
 
     def cost(self, tokens_in: int, tokens_out: int) -> float:

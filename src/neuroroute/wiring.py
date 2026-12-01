@@ -18,6 +18,7 @@ from neuroroute.providers.anthropic_provider import AnthropicProvider
 from neuroroute.providers.breaker import Breaker, MemoryBreaker, RedisBreaker
 from neuroroute.providers.gateway import Gateway
 from neuroroute.providers.groq_provider import GroqProvider
+from neuroroute.providers.openrouter_provider import OpenRouterProvider
 from neuroroute.providers.replay import ReplayCache
 from neuroroute.router.features import FeatureBuilder
 from neuroroute.router.model import HeuristicRouter, LearnedRouter, Router, RouterBundle
@@ -76,7 +77,8 @@ async def build(
     cfg = load_config(settings.config_dir)
     groq = GroqProvider(settings.groq_api_key.get_secret_value())
     anth = AnthropicProvider(settings.anthropic_api_key.get_secret_value())
-    providers = {"groq": groq, "anthropic": anth}
+    openrouter = OpenRouterProvider(settings.openrouter_api_key.get_secret_value())
+    providers = {"groq": groq, "anthropic": anth, "openrouter": openrouter}
 
     redis = None if for_eval else await connect_redis(settings.redis_url)
     bc = cfg.budgets.circuit_breaker

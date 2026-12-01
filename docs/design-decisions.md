@@ -37,7 +37,17 @@ recency words ("latest", "this year", "2026") search news from the past year fir
 back to the open web when that finds nothing. The eval pins "today" in
 `data/eval_date.txt` so replayed prompts stay identical across days.
 
-## 5. The baseline is fixed and honest
+## 5. Document answers: overlap or a short answer containing the gold
+
+SQuAD gold answers are short spans; the models answer in short sentences. Token F1 alone
+marked "He reneged on the surrender terms." wrong for the gold "reneged" (F1 0.33), which
+would have taught the router that retrieval with the small model never works. A document
+answer now also counts when it contains a gold span whole and is at most 10 words; the cap
+stops a long list of guesses from passing. This rule was fixed after an 8-question trial on
+the training split and before the full oracle run; no test answers had been seen.
+`neuroroute-eval rescore` re-applies the scorers to saved answers without new model calls.
+
+## 6. The baseline is fixed and honest
 
 The fixed pipeline sends everything to the large model with retrieval. Both run on the same
 untouched test split. τ is chosen on validation as the cheapest value whose accuracy stays

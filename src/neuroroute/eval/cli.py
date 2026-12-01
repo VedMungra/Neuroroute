@@ -146,6 +146,15 @@ def oracle(
 
 
 @app.command()
+def rescore():
+    """Re-score saved oracle answers with the current scorers. No model calls."""
+    from neuroroute.eval.harness import rescore_oracle
+
+    changed, total = rescore_oracle()
+    typer.echo(f"rescored {total} oracle rows; {changed} changed")
+
+
+@app.command()
 def summary():
     """Accuracy, cost and latency per route and category, from the oracle run."""
     rows = dataset.read_jsonl(ORACLE)

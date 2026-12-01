@@ -7,6 +7,10 @@ from collections import Counter
 from neuroroute.answers import extract_number, normalize
 
 DOC_F1_THRESHOLD = 0.67
+# A document answer that contains a gold span whole also counts when it stays this short:
+# "He reneged on the surrender terms." for gold "reneged" has token F1 0.33 but is right.
+# The cap stops a long list of guesses from passing because one of them matches.
+DOC_CONTAINS_MAX_WORDS = 10
 
 
 def exact_match(pred: str, golds: list[str]) -> bool:
@@ -26,6 +30,14 @@ def lenient_match(pred: str, golds: list[str]) -> bool:
         if gn and f" {gn} " in f" {p} " and len(pw) <= len(gn.split()) + 3:
             return True
     return False
+
+
+def contains_gold(pred: str, golds: list[str], max_words: int) -> bool:
+    """A gold span appears whole in a prediction of at most max_words words."""
+    p = normalize(pred)
+    if not p or len(p.split()) > max_words:
+        return False
+    return any(normalize(g) and f" {normalize(g)} " in f" {p} " for g in golds)
 
 
 def token_f1(pred: str, gold: str) -> float:
@@ -58,7 +70,13 @@ def score(category: str, pred: str, gold) -> dict:
     if category == "doc":
         f1 = max((token_f1(pred, g) for g in golds), default=0.0)
         em = exact_match(pred, golds)
-        return {"correct": em or f1 >= DOC_F1_THRESHOLD, "em": em, "f1": round(f1, 3)}
+        contains = contains_gold(pred, golds, DOC_CONTAINS_MAX_WORDS)
+        return {
+            "correct": em or f1 >= DOC_F1_THRESHOLD or contains,
+            "em": em,
+            "f1": round(f1, 3),
+            "contains": contains,
+        }
     if category == "current":
         p = f" {normalize(pred)} "
         return {"correct": any(f" {normalize(g)} " in p for g in golds if g)}

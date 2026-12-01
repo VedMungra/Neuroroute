@@ -65,3 +65,42 @@ async def test_gateway_without_fallback_raises(cfg):
     else:
         raise AssertionError("expected the call to fail without fallback")
     assert p["openrouter"].calls == []
+
+
+def test_rescore_updates_labels_from_saved_answers(tmp_path, monkeypatch):
+    from neuroroute.eval.data import write_jsonl
+
+    monkeypatch.setattr(harness, "ORACLE", tmp_path / "oracle.jsonl")
+    monkeypatch.setattr(harness, "QUERIES", tmp_path / "queries.jsonl")
+    write_jsonl(
+        harness.QUERIES,
+        [{"id": "doc-000", "category": "doc", "split": "train", "query": "q", "gold": ["reneged"]}],
+    )
+    row = {"id": "doc-000", "route": "small_rag", "category": "doc", "split": "train"}
+    write_jsonl(
+        harness.ORACLE,
+        [
+            # Scored wrong under the old F1-only rule; right under the current scorer.
+            {
+                **row,
+                "answer": "He reneged on them.",
+                "majority": "He reneged on them.",
+                "correct": False,
+                "correct_majority": False,
+            },
+            {
+                **row,
+                "route": "large",
+                "answer": "He spared the city.",
+                "majority": "x",
+                "correct": False,
+                "correct_majority": False,
+            },
+            {**row, "route": "small", "error": "429", "correct": False, "correct_majority": False},
+        ],
+    )
+    changed, total = harness.rescore_oracle()
+    rows = {r["route"]: r for r in read_jsonl(harness.ORACLE)}
+    assert (changed, total) == (1, 3)
+    assert rows["small_rag"]["correct"] and rows["small_rag"]["correct_majority"]
+    assert not rows["large"]["correct"] and not rows["small"]["correct"]

@@ -36,6 +36,18 @@ def test_doc_scoring():
     assert not score("doc", "Carolina", ["Denver Broncos"])["correct"]
 
 
+def test_doc_short_sentence_containing_gold_is_correct():
+    gold = ["executed every soldier", "reneged"]
+    s = score("doc", "He reneged on the surrender terms.", gold)
+    assert s["correct"] and s["contains"] and s["f1"] < 0.67  # F1 alone would miss it
+    assert score("doc", "He reneged on them.", gold)["correct"]
+    # Too long: a list of guesses that happens to include the gold does not pass.
+    long = "He reneged on promises, burned the city, spared artisans and took many captives away"
+    assert not score("doc", long, gold)["correct"]
+    # The gold must appear whole, not as part of another word.
+    assert not score("doc", "He renegotiated.", gold)["correct"]
+
+
 def test_current_scoring():
     assert score("current", "Max Verstappen won it", ["Max Verstappen"])["correct"]
     assert not score("current", "Lando", ["Max Verstappen"])["correct"]

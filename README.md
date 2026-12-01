@@ -117,7 +117,7 @@ parallel, rungs in sequence).
 | --- | --- | --- | --- |
 | Simple facts | TriviaQA (rc.nocontext, validation) | 80 | Exact match on aliases; a short answer containing an alias also counts |
 | Math word problems | GSM8K (main, test) | 100 | Numeric match on the final answer |
-| Document questions | SQuAD v1.1 (validation), passages in Qdrant with 400 distractors | 100 | Normalised exact match or token F1 ≥ 0.67 |
+| Document questions | SQuAD v1.1 (validation), passages in Qdrant with 400 distractors | 100 | Normalised exact match, token F1 ≥ 0.67, or a gold span inside an answer of at most 10 words |
 | Current events | Hand-written, dated gold answers (`data/current_events.jsonl`) | 30 | Key fact contained in the answer, then checked by hand |
 | Audio | 20 of the questions above, read aloud | 20 | Same scorer as the original question |
 

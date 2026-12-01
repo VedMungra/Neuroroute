@@ -8,7 +8,7 @@ import hashlib
 from collections import defaultdict
 from pathlib import Path
 
-from neuroroute.eval.data import DATA, read_jsonl, write_jsonl
+from neuroroute.eval.data import DATA, QUERIES, read_jsonl, write_jsonl
 from neuroroute.eval.scorers import score
 from neuroroute.providers.replay import ReplayCache
 from neuroroute.routes import plan_for_route
@@ -134,6 +134,27 @@ async def run_oracle(
     await asyncio.gather(*[one(it, r) for it in items for r in cfg.route_names])
     _append(rows[len(rows) - len(rows) % 20 :])
     return read_jsonl(ORACLE)
+
+
+def rescore_oracle() -> tuple[int, int]:
+    """Recompute correct / correct_majority from the saved answers (after a scorer change).
+    Returns (rows whose label changed, rows scored)."""
+    gold = {q["id"]: q for q in read_jsonl(QUERIES)}
+    rows = read_jsonl(ORACLE)
+    changed = 0
+    for r in rows:
+        if r.get("error") or r["id"] not in gold:
+            continue
+        q = gold[r["id"]]
+        new = (
+            score(q["category"], r["answer"], q["gold"])["correct"],
+            score(q["category"], r["majority"], q["gold"])["correct"],
+        )
+        if new != (r["correct"], r["correct_majority"]):
+            changed += 1
+        r["correct"], r["correct_majority"] = new
+    write_jsonl(ORACLE, rows)
+    return changed, len(rows)
 
 
 def _append(rows: list[dict]) -> None:

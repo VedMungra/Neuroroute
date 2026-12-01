@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import date
 from pathlib import Path
 
 from redis.asyncio import Redis
@@ -73,6 +74,7 @@ async def build(
     tau: float | None = None,
     escalate: bool = True,
     web: WebSearch | None = None,
+    today: date | None = None,
 ) -> Components:
     cfg = load_config(settings.config_dir)
     groq = GroqProvider(settings.groq_api_key.get_secret_value())
@@ -97,7 +99,8 @@ async def build(
     embedder = Embedder(cfg.routing.retrieval.embed_model)
     retriever = Retriever(settings.qdrant_url, cfg.routing.retrieval.collection, embedder)
     web = web or WebSearch(settings.tavily_api_key.get_secret_value())
-    executor = Executor(cfg, gateway, retriever, web)
+    pinned = today or settings.answer_date
+    executor = Executor(cfg, gateway, retriever, web, (lambda: pinned) if pinned else date.today)
 
     calibrator = Calibrator.load(cfg.routing.confidence.calibrator_path)
     scorer = ConfidenceScorer(cfg.routing.confidence, gateway, calibrator)

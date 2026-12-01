@@ -5,11 +5,14 @@ from __future__ import annotations
 
 import asyncio
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
+from datetime import date
 
 from neuroroute.answers import majority, parse_answer
 from neuroroute.config import AppConfig
 from neuroroute.providers.gateway import Gateway
+from neuroroute.router.features import is_time_sensitive
 from neuroroute.tools.calculator import CalcError, evaluate, extract_expression, format_number
 from neuroroute.tools.retrieval import Retriever
 from neuroroute.tools.web import WebSearch
@@ -22,6 +25,12 @@ SYSTEM = (
 SYSTEM_CONTEXT = (
     SYSTEM + " Use the context when it is relevant. If it does not contain the answer, answer "
     "from your own knowledge."
+)
+# Web context carries the date: without it the model takes "most recent" to mean the latest
+# event it knows from training, even when the sources describe a newer one.
+SYSTEM_WEB = (
+    SYSTEM_CONTEXT + " Today's date is {today}. For questions about the latest or most recent "
+    "event, trust the newest dated source over older ones and over your own knowledge."
 )
 SYSTEM_MATH = (
     "You solve arithmetic word problems with a calculator. Write ONE arithmetic expression that "
@@ -60,12 +69,18 @@ def plan_for_route(cfg: AppConfig, route: str) -> Plan:
 
 class Executor:
     def __init__(
-        self, cfg: AppConfig, gateway: Gateway, retriever: Retriever | None, web: WebSearch | None
+        self,
+        cfg: AppConfig,
+        gateway: Gateway,
+        retriever: Retriever | None,
+        web: WebSearch | None,
+        today: Callable[[], date] = date.today,
     ):
         self.cfg = cfg
         self.gw = gateway
         self.retriever = retriever
         self.web = web
+        self.today = today  # eval pins this so replayed prompts stay identical
 
     # -- context -----------------------------------------------------------------------
     async def _context(self, plan: Plan, query: str, trace: Trace, rung: int):
@@ -101,14 +116,23 @@ class Executor:
         if "web" in plan.tools and self.web is not None:
             t0 = time.perf_counter()
             try:
-                res = await self.web.search(query, self.cfg.routing.web.max_results)
+                recent = is_time_sensitive(query) and self.cfg.routing.web.recent_window
+                res = await self.web.search(
+                    query, self.cfg.routing.web.max_results, recent_window=recent or None
+                )
                 for r in res:
                     date = f" ({r.published})" if r.published else ""
                     blocks.append(f"[web] {r.title}{date} {r.url}\n{r.content}")
                     sources.append(
-                        {"type": "web", "title": r.title, "url": r.url, "text": r.content[:400]}
+                        {
+                            "type": "web",
+                            "title": r.title,
+                            "url": r.url,
+                            "published": r.published,
+                            "text": r.content[:400],
+                        }
                     )
-                detail = {"results": len(res)}
+                detail = {"results": len(res), "recent_window": recent or None}
             except Exception as e:
                 detail = {"error": str(e)[:200]}
             trace.add(
@@ -168,7 +192,10 @@ class Executor:
 
         if context:
             content = f"Context:\n{context}\n\nQuestion: {query}"
-            system = SYSTEM_CONTEXT
+            if "web" in plan.tools:
+                system = SYSTEM_WEB.format(today=self.today().isoformat())
+            else:
+                system = SYSTEM_CONTEXT
         else:
             content, system = query, SYSTEM
         c = await self.gw.complete(

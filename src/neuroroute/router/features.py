@@ -13,6 +13,13 @@ _TIME_WORDS = re.compile(
     r"current(ly)?|now|recent(ly)?|so far|as of|20(2[5-9]|3\d)|breaking|newest|just)\b",
     re.I,
 )
+
+
+def is_time_sensitive(query: str) -> bool:
+    """True when the question asks about recent events ("latest", "this year", "2026")."""
+    return bool(_TIME_WORDS.search(query))
+
+
 _DOC_CUES = re.compile(
     r"\b(according to|the (passage|document|text|article|context)|in the (text|passage)|"
     r"mentioned|described|stated)\b",

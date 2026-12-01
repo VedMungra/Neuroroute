@@ -1,5 +1,6 @@
 """Environment settings. Bad or missing config fails at startup, not mid-request."""
 
+from datetime import date
 from functools import lru_cache
 from pathlib import Path
 from typing import Annotated
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
     results_path: Path = Path("docs/results.json")
     # Chaos test: model tiers to treat as down, e.g. CHAOS_BLOCK_TIERS=large
     chaos_block_tiers: CsvList = Field(default_factory=list)
+    # The date web prompts call "today" (YYYY-MM-DD). Unset: the real date. The eval pins it.
+    answer_date: date | None = None
 
     @field_validator("cors_origins", "chaos_block_tiers", mode="before")
     @classmethod

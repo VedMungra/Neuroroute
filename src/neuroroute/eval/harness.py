@@ -26,12 +26,15 @@ class CachedWebSearch(WebSearch):
         self.inner = inner
         self.replay = replay
 
-    async def search(self, query: str, max_results: int = 4) -> list[WebResult]:
-        key = "web:" + hashlib.sha256(f"{max_results}|{query}".encode()).hexdigest()
+    async def search(
+        self, query: str, max_results: int = 4, recent_window: str | None = None
+    ) -> list[WebResult]:
+        raw = f"{max_results}|{query}" + (f"|{recent_window}" if recent_window else "")
+        key = "web:" + hashlib.sha256(raw.encode()).hexdigest()
         hit = self.replay.get_json(key)
         if hit is not None:
             return [WebResult(**r) for r in hit]
-        res = await self.inner.search(query, max_results)
+        res = await self.inner.search(query, max_results, recent_window)
         self.replay.put_json(key, [r.__dict__ for r in res])
         return res
 

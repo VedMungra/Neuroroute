@@ -47,6 +47,9 @@ for _stream in (sys.stdout, sys.stderr):
 
 app = typer.Typer(no_args_is_help=True, help=__doc__)
 REPLAY = Path("data/replay.sqlite")
+# The date web prompts call "today" during eval. Written on first use and kept, so every
+# command (oracle, benchmark, ...) builds the same prompts and replays the same calls.
+EVAL_DATE = Path("data/eval_date.txt")
 KNN_PATH = Path("models/knn_router.joblib")
 
 # One event loop for the whole command. HTTP clients bind their connection pools to the loop
@@ -58,11 +61,25 @@ def _run(coro):
     return _LOOP.run_until_complete(coro)
 
 
+def _eval_date() -> date:
+    s = get_settings()
+    if s.answer_date:
+        return s.answer_date
+    if EVAL_DATE.exists():
+        return date.fromisoformat(EVAL_DATE.read_text().strip())
+    today = date.today()
+    EVAL_DATE.parent.mkdir(parents=True, exist_ok=True)
+    EVAL_DATE.write_text(today.isoformat() + "\n")
+    typer.echo(f"Eval date pinned to {today} in {EVAL_DATE}")
+    return today
+
+
 def _components(**kw):
     s = get_settings()
     replay = ReplayCache(REPLAY)
     web = CachedWebSearch(WebSearch(s.tavily_api_key.get_secret_value()), replay)
-    return _run(build(s, for_eval=True, replay=replay, web=web, **kw)), replay
+    comps = build(s, for_eval=True, replay=replay, web=web, today=_eval_date(), **kw)
+    return _run(comps), replay
 
 
 def _progress(total: int):
@@ -336,6 +353,7 @@ def benchmark(concurrency: int = 4, sweep: bool = True):
     )
     results = {
         "date": date.today().isoformat(),
+        "answer_date": _eval_date().isoformat(),
         "n_test": n,
         "tau": tau,
         "accept": cfg.routing.confidence.accept,

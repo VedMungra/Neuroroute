@@ -28,7 +28,16 @@ with exponential backoff on retryable errors (429, 5xx, timeouts), and a circuit
 provider that sends calls to the other provider (Groq ⇄ OpenRouter) while it is open.
 OpenRouter only carries the requests; every routing decision is NeuroRoute's own.
 
-## 4. The baseline is fixed and honest
+## 4. Current events need today's date
+
+A plain web search for "who won the most recent World Cup" in December 2026 returned four
+pages about the 2022 final, and the model, which did not know the date, answered "Argentina,
+2022" with 0.96 confidence. Now every web prompt states today's date, and questions with
+recency words ("latest", "this year", "2026") search news from the past year first, falling
+back to the open web when that finds nothing. The eval pins "today" in
+`data/eval_date.txt` so replayed prompts stay identical across days.
+
+## 5. The baseline is fixed and honest
 
 The fixed pipeline sends everything to the large model with retrieval. Both run on the same
 untouched test split. τ is chosen on validation as the cheapest value whose accuracy stays

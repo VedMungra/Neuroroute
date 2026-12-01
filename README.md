@@ -109,7 +109,8 @@ uv run locust -f locustfile.py --host http://localhost:8000 --headless -u 20 -r 
 ```
 
 Every model and web call is saved in `data/replay.sqlite`, so reruns are free and give the same
-numbers. Latency in the benchmark is rebuilt from each call's recorded latency (samples in
+numbers. The date web prompts call "today" is pinned in `data/eval_date.txt` on the first run
+(or set `ANSWER_DATE`). Latency in the benchmark is rebuilt from each call's recorded latency (samples in
 parallel, rungs in sequence).
 
 | Category | Source | Count | Scoring |

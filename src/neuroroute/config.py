@@ -84,6 +84,9 @@ class RetrievalConfig(BaseModel):
 
 class WebConfig(BaseModel):
     max_results: int = 4
+    # Time-sensitive questions search news from this window first ("day", "week", "month",
+    # "year"); None searches the open web only.
+    recent_window: Literal["day", "week", "month", "year"] | None = "year"
 
 
 class CacheConfig(BaseModel):

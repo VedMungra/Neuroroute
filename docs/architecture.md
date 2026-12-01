@@ -35,7 +35,7 @@ flowchart TD
 | --- | --- | --- |
 | Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per provider, cross-provider fallback, replay, a trace step per call |
 | Adapters | `providers/groq_provider.py`, `providers/openrouter_provider.py`, `providers/anthropic_provider.py` (optional) | Thin wrappers: Groq SDK, OpenRouter over httpx, Anthropic SDK; token and cost accounting |
-| Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel |
+| Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel. Web prompts carry today's date; recent-events questions search the past year's news first |
 | Router | `src/neuroroute/router/` | Per-route classifiers (logistic regression or XGBoost) on bge-small embeddings + signals |
 | Policy | `router/policy.py` | Cheapest route with predicted success ≥ τ, else the highest |
 | Confidence | `src/neuroroute/confidence.py` | Self-consistency agreement, verifier only in the borderline band, isotonic calibration |

@@ -43,6 +43,9 @@ retrieval:
 
 web:
   max_results: 4
+  # Questions about recent events ("latest", "this year", "2026") search news from this
+  # window first, so old "who won the last..." pages don't crowd out the new answer.
+  recent_window: year
 
 cache:
   ttl_s: 86400

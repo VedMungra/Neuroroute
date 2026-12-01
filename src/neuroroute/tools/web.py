@@ -22,18 +22,25 @@ class WebSearch:
         self.api_key = api_key
         self.client = client or httpx.AsyncClient(timeout=timeout)
 
-    async def search(self, query: str, max_results: int = 4) -> list[WebResult]:
+    async def search(
+        self, query: str, max_results: int = 4, recent_window: str | None = None
+    ) -> list[WebResult]:
+        """recent_window ("day" ... "year") searches news from that window first. Open-web
+        results for "who won the latest X" are often old explainers; news results carry a
+        publish date. Falls back to the open web if the news search finds nothing."""
         if not self.api_key:
             raise RuntimeError("TAVILY_API_KEY is not set")
+        if recent_window:
+            res = await self._post(query, max_results, topic="news", time_range=recent_window)
+            if res:
+                return res
+        return await self._post(query, max_results, topic="general")
+
+    async def _post(self, query: str, max_results: int, **opts: str) -> list[WebResult]:
         r = await self.client.post(
             TAVILY_URL,
             headers={"Authorization": f"Bearer {self.api_key}"},
-            json={
-                "query": query,
-                "max_results": max_results,
-                "search_depth": "basic",
-                "topic": "general",
-            },
+            json={"query": query, "max_results": max_results, "search_depth": "basic", **opts},
         )
         r.raise_for_status()
         return [

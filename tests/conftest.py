@@ -52,9 +52,13 @@ class FakeRetriever:
 
 
 class FakeWeb:
-    async def search(self, query, max_results=4):
+    def __init__(self):
+        self.calls: list[dict] = []
+
+    async def search(self, query, max_results=4, recent_window=None):
         from neuroroute.tools.web import WebResult
 
+        self.calls.append({"query": query, "recent_window": recent_window})
         return [WebResult("News", "https://example.com", "Today's fact.", "2026-11-29")]
 
 

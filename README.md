@@ -129,6 +129,10 @@ router-only ablation (no confidence check or escalation), and the oracle upper b
 - `config/models.yaml`: model IDs, prices (USD per 1M tokens), timeouts, fallbacks. Confirm IDs
   and prices on Groq's models and deprecations pages and OpenRouter's models page before a run.
   A tier can also use `provider: anthropic` with an `ANTHROPIC_API_KEY` for direct access.
+  The 20B and 120B models currently run on Groq but are called through OpenRouter, pinned to
+  its Groq endpoint, because Groq's free tier (1,000 requests a day per model) is too small for
+  the oracle. With a paid Groq account, the commented `provider: groq` entries switch them back.
+  `GROQ_API_KEY` is still used for Whisper audio transcription.
 - `config/routing.yaml`: routes, τ, confidence weights and band, escalation ladder.
 - `config/budgets.yaml`: per-request caps, token bucket, circuit breaker.
 

@@ -2,25 +2,35 @@
 # and OpenRouter's models page, then edit here only.
 # Providers: groq, openrouter, anthropic (direct, optional: needs ANTHROPIC_API_KEY).
 # Prices are USD per 1M tokens.
+#
+# small and large run on Groq's hardware but are called through OpenRouter, pinned to its
+# Groq endpoint: Groq's free tier (1,000 requests/day per model) is too small for the oracle.
+# With a paid Groq account, switch back to direct calls (cheaper, one less hop):
+#   small: {provider: groq, id: openai/gpt-oss-20b, price_in: 0.075, price_out: 0.30,
+#           timeout_s: 20, max_tokens: 1024, extra: {reasoning_effort: low}}
+#   large: {provider: groq, id: openai/gpt-oss-120b, price_in: 0.15, price_out: 0.60,
+#           timeout_s: 40, max_tokens: 2048, extra: {reasoning_effort: medium}}
 models:
   small:
-    provider: groq
+    provider: openrouter
     id: openai/gpt-oss-20b
-    price_in: 0.075
-    price_out: 0.30
+    price_in: 0.17          # OpenRouter's price for its Groq endpoint
+    price_out: 0.36
     timeout_s: 20
     max_tokens: 1024
+    effort: low
     extra:
-      reasoning_effort: low
+      provider: { order: [groq], allow_fallbacks: false }
   large:
-    provider: groq
+    provider: openrouter
     id: openai/gpt-oss-120b
-    price_in: 0.15
-    price_out: 0.60
+    price_in: 0.33
+    price_out: 0.71
     timeout_s: 40
     max_tokens: 2048
+    effort: medium
     extra:
-      reasoning_effort: medium
+      provider: { order: [groq], allow_fallbacks: false }
   top:
     provider: openrouter
     id: anthropic/claude-haiku-5.5
@@ -44,7 +54,8 @@ audio:
   price_per_hour: 0.04
 
 # When a provider's circuit breaker is open, a tier is served by this tier instead.
-# Groq -> OpenRouter and back, so one provider outage never takes the API down.
+# With direct Groq calls this crosses providers (Groq <-> OpenRouter); while small and large
+# go through OpenRouter it still switches model and upstream host (Groq <-> Anthropic).
 fallbacks:
   small: top
   large: top

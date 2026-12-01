@@ -72,7 +72,20 @@ class FixedRouter:
 
 @pytest.fixture
 def cfg() -> AppConfig:
-    return load_config(ROOT / "config")
+    """The real config, with small and large on Groq direct. Tests cover the two-provider
+    setup (Groq + OpenRouter) whichever way config/models.yaml currently routes them."""
+    c = load_config(ROOT / "config")
+    for tier, effort in (("small", "low"), ("large", "medium")):
+        c.models.models[tier] = c.models.models[tier].model_copy(
+            update={
+                "provider": "groq",
+                "price_in": 0.075 if tier == "small" else 0.15,
+                "price_out": 0.30 if tier == "small" else 0.60,
+                "effort": None,
+                "extra": {"reasoning_effort": effort},
+            }
+        )
+    return c
 
 
 @pytest.fixture

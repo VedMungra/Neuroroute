@@ -194,3 +194,17 @@ async def test_openrouter_without_key_fails_locally(cfg):
                 cfg.models.models["top"], [{"role": "user", "content": "q"}]
             )
         assert not route.called
+
+
+def test_shipped_config_pins_openrouter_models_to_groq():
+    """When small/large go through OpenRouter, they must stay on Groq's hardware."""
+    from neuroroute.config import load_config
+
+    from .conftest import ROOT
+
+    models = load_config(ROOT / "config").models.models
+    for tier in ("small", "large"):
+        m = models[tier]
+        if m.provider == "openrouter":
+            assert m.extra["provider"] == {"order": ["groq"], "allow_fallbacks": False}
+            assert m.effort and "reasoning_effort" not in m.extra

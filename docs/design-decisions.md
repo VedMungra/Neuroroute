@@ -16,19 +16,31 @@ The small model is sampled three times; agreement between samples is the first s
 combined score falls in the borderline band, Claude Haiku 5.5 (through OpenRouter) at low effort
 is asked for the probability that the answer is correct. A different model family gives a more independent
 second opinion than the same model checking itself. The weighted score is mapped to a
-probability with isotonic regression fitted on the validation split, so "0.8 confident" means
-right about 80% of the time (see the reliability diagram in `results.md`).
+probability with isotonic regression, so "0.8 confident" means right about 80% of the time
+(see the reliability diagram in `results.md`). The calibrator is fitted on all 310
+development questions × 6 routes; the router signal inside the score is the out-of-fold
+probability from cross-validation (section 3), because a router scoring questions it was
+trained on looks more certain than it will be on new ones.
 
 ## 3. Check only when the router is unsure
 
 Checking every answer made NeuroRoute more accurate than the fixed pipeline on validation
 (90.3% vs 82.3%) but 31% more expensive: the two extra samples alone were 42% of the cost,
 while escalation was rare (6 of 62 questions). The router already gives a probability of
-success, so when it is at least `skip_above` (0.90) for the chosen route NeuroRoute takes one
+success, so when it is at least `skip_above` for the chosen route NeuroRoute takes one
 answer and returns it. Below that, the full check runs: samples, verifier in the borderline
-band, escalation. On validation, 52 of 62 questions took the one-answer path and accuracy
-stayed at 90.3%, while cost fell to $0.000247 per question, 35% below the fixed pipeline.
-0.90 was chosen on validation with a margin above τ (0.85); the test split checks it.
+band, escalation.
+
+The first version chose the router (XGBoost), τ (0.85) and `skip_above` (0.90) on the 62
+validation questions, and lost on the first test split: 79.0% against 82.3% for the fixed
+pipeline at almost the same cost (section 8). 62 questions were too few to choose three
+settings. Now all three come from 5-fold cross-validation on the 310 development questions
+(`neuroroute-eval cv`, `docs/cv.md`), where every question is scored by a router that never
+saw it. The kNN router had the lowest out-of-fold Brier score (0.150, against 0.164 for
+XGBoost and 0.205 for logistic regression). τ = 0.80 is the cheapest threshold whose accuracy
+stays within one point of the fixed pipeline: 79.7% against 79.0%, at $0.000164 against
+$0.000373 per question. `skip_above` equals τ, so the router's pick is trusted whenever some
+route reaches τ, and the checks run on the 12% of questions where none does.
 
 ## 4. Budget and reliability
 
@@ -61,10 +73,23 @@ the training split and before the full oracle run; no test answers had been seen
 ## 7. The baseline is fixed and honest
 
 The fixed pipeline sends everything to the large model with retrieval. Both run on the same
-untouched test split. τ is chosen on validation as the cheapest value whose accuracy stays
+fresh test split. τ is chosen by cross-validation as the cheapest value whose accuracy stays
 within one point of the fixed pipeline. A McNemar test checks the accuracy difference, and a
 paired bootstrap gives a 95% interval on the cost saving. A τ sweep draws the full
 cost-accuracy curve, so the trade-off is visible, not just one point on it.
+
+## 8. A fresh test set after the first one was seen
+
+The first test split (62 questions) was run once, with the first design; that result is kept
+unchanged in `results_first_test.md` (NeuroRoute 79.0% at $0.000356 per question, fixed
+pipeline 82.3% at $0.000371, McNemar p = 0.79). The design changed after that run, so those
+62 questions are no longer a fair test: they joined the development questions used for
+cross-validation. The final numbers come from a second test split built afterwards
+(`neuroroute-eval build-fresh`): 40 TriviaQA, 50 GSM8K and 50 SQuAD questions the first build
+did not use (their 50 SQuAD passages are added to the index), and 18 new current-events
+questions. The design was frozen in a commit before any model answered these questions:
+`config/` holds the settings, and `models/frozen.sha256` holds the hashes of the trained
+router and calibrator (`sha256sum -c models/frozen.sha256` checks them).
 
 ## Things deliberately left out
 
@@ -73,3 +98,5 @@ cost-accuracy curve, so the trade-off is visible, not just one point on it.
   are hash-locked with `uv`.
 - **LangGraph**: the routing logic is the project; plain Python is easier to read and explain.
 - **Celery, Kubernetes**: nothing needs a queue; the API is stateless and scales horizontally.
+- **A retrieval-score feature for the router**: tried in cross-validation; document accuracy
+  moved from 68% to 69%, not worth an index search before every routing decision.

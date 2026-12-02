@@ -1,0 +1,447 @@
+{
+  "date": "2026-12-02",
+  "answer_date": "2026-12-02",
+  "n_test": 62,
+  "tau": 0.85,
+  "accept": 0.75,
+  "headline": "At accuracy statistically indistinguishable from the fixed pipeline (-3.2 points, McNemar p = 0.79), NeuroRoute cut cost by 4% but raised p95 latency by 400%.",
+  "strategies": {
+    "always_small": {
+      "n": 62,
+      "accuracy": 0.532258064516129,
+      "per_category": {
+        "current": 0.0,
+        "doc": 0.05,
+        "fact": 0.875,
+        "math": 0.9
+      },
+      "avg_cost_usd": 5.057951612903226e-05,
+      "p50_ms": 562.4054499785416,
+      "p95_ms": 924.678135014255,
+      "large_calls_rate": 0.0,
+      "escalation_rate": 0.0,
+      "errors": 0
+    },
+    "fixed": {
+      "n": 62,
+      "accuracy": 0.8225806451612904,
+      "per_category": {
+        "current": 0.0,
+        "doc": 0.75,
+        "fact": 1.0,
+        "math": 1.0
+      },
+      "avg_cost_usd": 0.0003711014516129032,
+      "p50_ms": 594.1885500214994,
+      "p95_ms": 1968.4231350373004,
+      "large_calls_rate": 1.0,
+      "escalation_rate": 0.0,
+      "errors": 0
+    },
+    "neuroroute": {
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.55,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0003562122580645161,
+      "p50_ms": 681.4914000278804,
+      "p95_ms": 9837.820550054294,
+      "large_calls_rate": 0.27419354838709675,
+      "escalation_rate": 0.08064516129032258,
+      "errors": 0
+    },
+    "neuroroute_no_escalation": {
+      "n": 62,
+      "accuracy": 0.7741935483870968,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.00017789064516129032,
+      "p50_ms": 613.4763500012923,
+      "p95_ms": 1363.0814550357159,
+      "large_calls_rate": 0.20967741935483872,
+      "escalation_rate": 0.0,
+      "errors": 0
+    },
+    "knn": {
+      "n": 62,
+      "accuracy": 0.8225806451612904,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.7,
+        "fact": 0.875,
+        "math": 0.85
+      },
+      "avg_cost_usd": 0.000183685,
+      "p50_ms": 564.1859000024851,
+      "p95_ms": 1179.1200799809292,
+      "large_calls_rate": 0.3225806451612903,
+      "escalation_rate": 0.0,
+      "errors": 0
+    },
+    "oracle": {
+      "n": 62,
+      "accuracy": 0.9354838709677419,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.8,
+        "fact": 1.0,
+        "math": 1.0
+      },
+      "avg_cost_usd": 0.00010634241935483873,
+      "p50_ms": 608.6016500194091,
+      "p95_ms": 3014.0985100180824,
+      "large_calls_rate": 0.04838709677419355,
+      "escalation_rate": 0.0,
+      "errors": 0
+    }
+  },
+  "significance": {
+    "mcnemar": {
+      "table": [
+        [
+          43,
+          6
+        ],
+        [
+          8,
+          5
+        ]
+      ],
+      "statistic": 6.0,
+      "p_value": 0.79052734375,
+      "a_only_correct": 6,
+      "b_only_correct": 8
+    },
+    "cost_saving": {
+      "saving_pct": 4.012162572707478,
+      "ci95": [
+        -37.71388103970974,
+        36.53998572725527
+      ]
+    },
+    "p95_latency": {
+      "reduction_pct": -399.78179868668695,
+      "ci95": [
+        -993.1459756592947,
+        30.13253021475172
+      ]
+    }
+  },
+  "calibration": {
+    "ece": 0.1433437611858508,
+    "bins": [
+      {
+        "bin": [
+          0.2,
+          0.30000000000000004
+        ],
+        "n": 1,
+        "confidence": 0.20833333333333334,
+        "accuracy": 0.0
+      },
+      {
+        "bin": [
+          0.5,
+          0.6000000000000001
+        ],
+        "n": 1,
+        "confidence": 0.5555555555555556,
+        "accuracy": 0.0
+      },
+      {
+        "bin": [
+          0.7000000000000001,
+          0.8
+        ],
+        "n": 2,
+        "confidence": 0.7407407407407407,
+        "accuracy": 0.5
+      },
+      {
+        "bin": [
+          0.8,
+          0.9
+        ],
+        "n": 2,
+        "confidence": 0.8888888888888888,
+        "accuracy": 1.0
+      },
+      {
+        "bin": [
+          0.9,
+          1.0
+        ],
+        "n": 56,
+        "confidence": 0.953923582159467,
+        "accuracy": 0.8214285714285714
+      }
+    ]
+  },
+  "route_mix": {
+    "small": 0.3387096774193548,
+    "small_web": 0.25806451612903225,
+    "large_rag": 0.20967741935483872,
+    "small_rag": 0.12903225806451613,
+    "small_math": 0.03225806451612903,
+    "large": 0.016129032258064516,
+    "top_rag_web": 0.016129032258064516
+  },
+  "sweep": [
+    {
+      "tau": 0.3,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0005328275806451611,
+      "p50_ms": 781.7207999760285,
+      "p95_ms": 13625.819935064646,
+      "large_calls_rate": 0.27419354838709675,
+      "escalation_rate": 0.27419354838709675,
+      "errors": 0
+    },
+    {
+      "tau": 0.35,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0005162798387096773,
+      "p50_ms": 761.0425499733537,
+      "p95_ms": 13631.431695006904,
+      "large_calls_rate": 0.27419354838709675,
+      "escalation_rate": 0.25806451612903225,
+      "errors": 0
+    },
+    {
+      "tau": 0.4,
+      "n": 62,
+      "accuracy": 0.8064516129032258,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.55,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0004997246774193548,
+      "p50_ms": 751.0053000296466,
+      "p95_ms": 13629.201995045878,
+      "large_calls_rate": 0.24193548387096775,
+      "escalation_rate": 0.22580645161290322,
+      "errors": 0
+    },
+    {
+      "tau": 0.45,
+      "n": 62,
+      "accuracy": 0.8064516129032258,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.55,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.000505193870967742,
+      "p50_ms": 752.8197999927215,
+      "p95_ms": 13631.167945079505,
+      "large_calls_rate": 0.24193548387096775,
+      "escalation_rate": 0.22580645161290322,
+      "errors": 0
+    },
+    {
+      "tau": 0.5,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.00047559951612903225,
+      "p50_ms": 752.8197999927215,
+      "p95_ms": 13567.6679900469,
+      "large_calls_rate": 0.22580645161290322,
+      "escalation_rate": 0.20967741935483872,
+      "errors": 0
+    },
+    {
+      "tau": 0.55,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.00043390258064516135,
+      "p50_ms": 744.1531999793369,
+      "p95_ms": 13255.064125001076,
+      "large_calls_rate": 0.1774193548387097,
+      "escalation_rate": 0.16129032258064516,
+      "errors": 0
+    },
+    {
+      "tau": 0.6,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0004423533870967742,
+      "p50_ms": 749.4524999929126,
+      "p95_ms": 14766.092700051366,
+      "large_calls_rate": 0.16129032258064516,
+      "escalation_rate": 0.14516129032258066,
+      "errors": 0
+    },
+    {
+      "tau": 0.65,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0004423533870967742,
+      "p50_ms": 744.7015999641735,
+      "p95_ms": 14763.529220095359,
+      "large_calls_rate": 0.16129032258064516,
+      "escalation_rate": 0.14516129032258066,
+      "errors": 0
+    },
+    {
+      "tau": 0.7,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.55,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.00042657903225806456,
+      "p50_ms": 741.9991999631748,
+      "p95_ms": 14760.255825039338,
+      "large_calls_rate": 0.1935483870967742,
+      "escalation_rate": 0.12903225806451613,
+      "errors": 0
+    },
+    {
+      "tau": 0.75,
+      "n": 62,
+      "accuracy": 0.7741935483870968,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.5,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.00042613274193548393,
+      "p50_ms": 745.0684499635827,
+      "p95_ms": 14251.347045067796,
+      "large_calls_rate": 0.20967741935483872,
+      "escalation_rate": 0.12903225806451613,
+      "errors": 0
+    },
+    {
+      "tau": 0.8,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.55,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0004173296774193548,
+      "p50_ms": 737.2059999906924,
+      "p95_ms": 14417.810469944374,
+      "large_calls_rate": 0.27419354838709675,
+      "escalation_rate": 0.11290322580645161,
+      "errors": 0
+    },
+    {
+      "tau": 0.85,
+      "n": 62,
+      "accuracy": 0.7903225806451613,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.55,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0003562122580645161,
+      "p50_ms": 683.0220499832649,
+      "p95_ms": 9849.27043002679,
+      "large_calls_rate": 0.27419354838709675,
+      "escalation_rate": 0.08064516129032258,
+      "errors": 0
+    },
+    {
+      "tau": 0.9,
+      "n": 62,
+      "accuracy": 0.8064516129032258,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.6,
+        "fact": 0.8125,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0003030101612903226,
+      "p50_ms": 622.4473500042222,
+      "p95_ms": 5514.722104932282,
+      "large_calls_rate": 0.3064516129032258,
+      "escalation_rate": 0.06451612903225806,
+      "errors": 0
+    },
+    {
+      "tau": 0.95,
+      "n": 62,
+      "accuracy": 0.8548387096774194,
+      "per_category": {
+        "current": 1.0,
+        "doc": 0.7,
+        "fact": 0.875,
+        "math": 0.95
+      },
+      "avg_cost_usd": 0.0003179151612903226,
+      "p50_ms": 608.2786499755457,
+      "p95_ms": 5525.372580054665,
+      "large_calls_rate": 0.3870967741935484,
+      "escalation_rate": 0.06451612903225806,
+      "errors": 0
+    }
+  ],
+  "models": {
+    "small": "openai/gpt-oss-20b",
+    "large": "openai/gpt-oss-120b",
+    "top": "anthropic/claude-haiku-5.5",
+    "verifier": "anthropic/claude-haiku-5.5"
+  },
+  "replay": {
+    "hits": 330,
+    "misses": 22
+  }
+}

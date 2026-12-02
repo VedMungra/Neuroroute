@@ -91,6 +91,22 @@ questions. The design was frozen in a commit before any model answered these que
 `config/` holds the settings, and `models/frozen.sha256` holds the hashes of the trained
 router and calibrator (`sha256sum -c models/frozen.sha256` checks them).
 
+## 9. What the fresh test showed
+
+Cross-validation predicted the router alone at 79.7% and $0.000164 per question; on the fresh
+split it reached 84.8% at $0.000166, against 75.3% at $0.000380 for the fixed pipeline. The
+prediction held. Most routes did slightly better on the fresh questions than on development
+ones, while the fixed pipeline did worse on document questions (72% against 81%).
+
+Two readings temper the headline. Most of the 9.5-point gain is current events, which the
+fixed pipeline cannot answer without web search; on the other 140 questions the two are level
+within noise, and NeuroRoute is 38% cheaper. And the confidence checks earned nothing here:
+they ran on the questions where no route reached τ, escalated 4, changed no answer, and added
+46% to the cost. On development data the checks had helped (section 3), but on fresh data the
+router alone is the better trade. The frozen design is reported as it was; changing it now would
+mean choosing on the test set. The evidence points to `skip_above` below τ, or no checks at all
+in `auto` mode, as the next change, to be chosen by cross-validation and tested on new questions.
+
 ## Things deliberately left out
 
 - **LiteLLM**: its PyPI package was compromised twice in 2026. The adapters are about 100 lines

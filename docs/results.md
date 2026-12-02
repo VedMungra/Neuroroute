@@ -1,47 +1,63 @@
 # Results
 
-Held-out test split, 62 queries, run on 2026-12-02. τ = 0.85, accept = 0.75. Latency is end-to-end, rebuilt from the recorded latency of each call.
+Held-out fresh test split, 158 queries, run on 2026-12-02. τ = 0.80, accept = 0.75. Latency is end-to-end, rebuilt from the recorded latency of each call.
 
-**At accuracy statistically indistinguishable from the fixed pipeline (-3.2 points, McNemar p = 0.79), NeuroRoute cut cost by 4% but raised p95 latency by 400%.**
+**Against the fixed pipeline, NeuroRoute was 9.5 points more accurate (McNemar p = 0.006) and 36% cheaper (95% CI 16% to 52%); p95 latency showed no clear change (95% CI -206% to 39% reduction).**
 
 | Strategy | Accuracy | Avg cost per query | p50 latency | p95 latency | Large-model calls |
 | --- | --- | --- | --- | --- | --- |
-| Always small (gpt-oss-20b) | 53.2% | $0.000051 (₹0.0048) | 562 ms | 925 ms | 0% |
-| Always large + RAG (fixed pipeline) | 82.3% | $0.000371 (₹0.0353) | 594 ms | 1968 ms | 100% |
-| kNN router | 82.3% | $0.000184 (₹0.0175) | 564 ms | 1179 ms | 32% |
-| NeuroRoute, router only (ablation) | 77.4% | $0.000178 (₹0.0169) | 613 ms | 1363 ms | 21% |
-| NeuroRoute | 79.0% | $0.000356 (₹0.0338) | 681 ms | 9838 ms | 27% |
-| Oracle (upper bound) | 93.5% | $0.000106 (₹0.0101) | 609 ms | 3014 ms | 5% |
+| Always small (gpt-oss-20b) | 57.6% | $0.000047 (₹0.0044) | 578 ms | 908 ms | 0% |
+| Always large + RAG (fixed pipeline) | 75.3% | $0.000380 (₹0.0361) | 571 ms | 1835 ms | 100% |
+| NeuroRoute, router only (ablation) | 84.8% | $0.000166 (₹0.0158) | 593 ms | 1157 ms | 18% |
+| NeuroRoute | 84.8% | $0.000242 (₹0.0230) | 607 ms | 1675 ms | 20% |
+| Oracle (upper bound) | 92.4% | $0.000094 (₹0.0090) | 604 ms | 3265 ms | 1% |
 
 ## Significance
 
-- McNemar exact test, NeuroRoute vs fixed pipeline: p = 0.791 (NeuroRoute only right: 6, fixed only right: 8).
-- Cost saving vs fixed pipeline: 4.0% (bootstrap 95% CI -37.7% to 36.5%).
-- p95 latency reduction: -399.8% (95% CI -993.1% to 30.1%).
-- Expected calibration error: 0.143.
+- McNemar exact test, NeuroRoute vs fixed pipeline: p = 0.006 (NeuroRoute only right: 21, fixed only right: 6).
+- Cost saving vs fixed pipeline: 36.3% (bootstrap 95% CI 16.4% to 51.8%).
+- p95 latency reduction: 8.8% (95% CI -205.7% to 38.7%).
+- Expected calibration error: 0.044.
+
+## Without current events
+
+The fixed pipeline has no web search, so it cannot answer current-events questions. Leaving those out (140 questions):
+
+| Strategy | Accuracy | Avg cost per query |
+| --- | --- | --- |
+| Always small (gpt-oss-20b) | 63.6% | $0.000047 |
+| Always large + RAG (fixed pipeline) | 84.3% | $0.000374 |
+| NeuroRoute, router only (ablation) | 82.9% | $0.000158 |
+| NeuroRoute | 82.9% | $0.000233 |
+| Oracle (upper bound) | 91.4% | $0.000079 |
+
+- McNemar exact test, NeuroRoute vs fixed pipeline: p = 0.754 (NeuroRoute only right: 4, fixed only right: 6).
+- Cost saving vs fixed pipeline: 37.6% (bootstrap 95% CI 14.9% to 55.5%).
+
+## What the confidence checks added
+
+Full NeuroRoute against the router-only ablation on the same 158 questions: the checks turned 0 wrong answers right and 0 right answers wrong, 4 questions escalated, and the cost rose by 46%.
 
 ## Per category accuracy
 
 | Strategy | current | doc | fact | math |
 | --- | --- | --- | --- | --- |
-| Always small (gpt-oss-20b) | 0% | 5% | 88% | 90% |
-| Always large + RAG (fixed pipeline) | 0% | 75% | 100% | 100% |
-| kNN router | 100% | 70% | 88% | 85% |
-| NeuroRoute, router only (ablation) | 100% | 50% | 81% | 95% |
-| NeuroRoute | 100% | 55% | 81% | 95% |
-| Oracle (upper bound) | 100% | 80% | 100% | 100% |
+| Always small (gpt-oss-20b) | 11% | 20% | 78% | 96% |
+| Always large + RAG (fixed pipeline) | 6% | 72% | 82% | 98% |
+| NeuroRoute, router only (ablation) | 100% | 70% | 82% | 96% |
+| NeuroRoute | 100% | 70% | 82% | 96% |
+| Oracle (upper bound) | 100% | 82% | 95% | 98% |
 
 ## Route mix (NeuroRoute, final route)
 
 | Route | Share |
 | --- | --- |
-| small | 34% |
-| small_web | 26% |
-| large_rag | 21% |
-| small_rag | 13% |
-| small_math | 3% |
-| large | 2% |
-| top_rag_web | 2% |
+| small | 36% |
+| small_rag | 24% |
+| small_web | 20% |
+| large_rag | 18% |
+| large | 1% |
+| small_math | 1% |
 
 ## Figures
 

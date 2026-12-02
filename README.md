@@ -12,11 +12,28 @@ specialist (a stronger model), and billing (the budget) stops over-treatment.
 
 ## Results
 
-Filled by `neuroroute-eval benchmark` on the held-out test split. Full table, significance
-tests and figures: [docs/results.md](docs/results.md).
+On a fresh test split of 158 questions that no part of the design saw (40 TriviaQA, 50 GSM8K,
+50 SQuAD, 18 current events). The design was frozen in a commit before any model answered
+them. Full table, significance tests and figures: [docs/results.md](docs/results.md).
 
-> At accuracy statistically indistinguishable from the fixed pipeline, NeuroRoute cut cost by
-> X% and p95 latency by Y%. *(placeholder until the benchmark runs)*
+| Strategy | Accuracy | Avg cost per query | p95 latency |
+| --- | --- | --- | --- |
+| Fixed pipeline (large model + RAG) | 75.3% | $0.000380 | 1.8 s |
+| **NeuroRoute** | **84.8%** | **$0.000242** | 1.7 s |
+| NeuroRoute, router only (ablation) | 84.8% | $0.000166 | 1.2 s |
+| Oracle: cheapest correct route (upper bound) | 92.4% | $0.000094 | – |
+
+- NeuroRoute was **9.5 points more accurate** than the fixed pipeline (McNemar p = 0.006) and
+  **36% cheaper** (95% CI 16% to 52%). p95 latency showed no clear change.
+- Most of the accuracy gain is current events (100% against 6%): the router sends them to web
+  search, which the fixed pipeline does not have. Without them (140 questions) NeuroRoute is as
+  accurate within noise (82.9% against 84.3%, p = 0.75) and 38% cheaper (95% CI 15% to 56%).
+- The confidence checks and escalation changed no answer on this split and added 46% to the
+  cost: the router alone was as accurate at 56% below the fixed pipeline. See
+  [design-decisions.md](docs/design-decisions.md), section 9.
+- Calibration error (ECE) of the reported confidence: 0.044.
+- An earlier design lost on the first test split (79.0% against 82.3%); that run is kept in
+  [docs/results_first_test.md](docs/results_first_test.md).
 
 ![Cost vs accuracy](docs/figures/cost_accuracy.png)
 
@@ -25,9 +42,9 @@ tests and figures: [docs/results.md](docs/results.md).
 ```mermaid
 flowchart LR
     Q[Query or audio] --> R[Router<br/>P success per route]
-    R --> P[Cheapest route<br/>with p ≥ τ]
-    P -- "router p ≥ 0.90" --> ONE[One answer,<br/>no checks] --> OUT
-    P -- "router less sure" --> A[Answer<br/>3 samples]
+    R --> P{Any route<br/>with p ≥ τ?}
+    P -- "yes: cheapest such route" --> ONE[One answer,<br/>no checks] --> OUT
+    P -- "no: most likely route" --> A[Answer<br/>3 samples on small]
     A --> C{Calibrated<br/>confidence ≥ accept?}
     C -- yes --> OUT[Answer + trace]
     C -- no, budget left --> E[Escalate one rung<br/>large model → Haiku 5.5 + RAG + web]
@@ -93,19 +110,25 @@ cd web && npm install && npm run dev    # http://localhost:5173
 
 ## Evaluation protocol
 
-About 330 labelled queries in five categories, split 60/20/20 per category. The test split is
-used once.
+Development: 310 labelled questions. Every design choice (router type, τ, when to check,
+calibration) is made on them by 5-fold cross-validation. Test: a fresh split of 158 questions,
+built after the design was frozen and used once. The first build's own test split was used
+once by an earlier design and then became development data (design decisions, section 8).
 
 ```bash
-uv run neuroroute-eval build-dataset   # TriviaQA, GSM8K, SQuAD + data/current_events.jsonl + audio
-uv run neuroroute-eval index           # SQuAD passages -> Qdrant
-uv run neuroroute-eval oracle          # every query x every route (resumable, replay-cached)
-uv run neuroroute-eval summary         # accuracy, cost, latency per route x category
-uv run neuroroute-eval train           # logistic regression vs XGBoost vs kNN, on validation
-uv run neuroroute-eval calibrate       # isotonic calibration on validation
-uv run neuroroute-eval tune            # choose τ on validation, write it to config/routing.yaml
-uv run neuroroute-eval benchmark       # every strategy once on test + stats + figures
-uv run neuroroute-eval chaos           # block the large model, check the fallback
+uv run neuroroute-eval build-dataset          # TriviaQA, GSM8K, SQuAD + data/current_events.jsonl + audio
+uv run neuroroute-eval index                  # SQuAD passages -> Qdrant
+uv run neuroroute-eval oracle --split dev     # every query x every route (resumable, replay-cached)
+uv run neuroroute-eval summary                # accuracy, cost, latency per route x category
+uv run neuroroute-eval cv                     # 5-fold CV: router type, τ, skip_above -> config/routing.yaml
+uv run neuroroute-eval train --pool dev       # fit the chosen router on all development questions
+uv run neuroroute-eval calibrate --pool dev   # isotonic calibration, out-of-fold router p
+uv run neuroroute-eval build-fresh            # fresh test split + data/current_events_fresh.jsonl
+uv run neuroroute-eval index                  # again, for the fresh split's passages
+uv run neuroroute-eval oracle --split fresh
+uv run neuroroute-eval benchmark --split fresh  # every strategy once + stats + figures
+uv run neuroroute-eval report                 # rebuild docs/results.md from saved rows, no model calls
+uv run neuroroute-eval chaos                  # block the large model, check the fallback
 uv run locust -f locustfile.py --host http://localhost:8000 --headless -u 20 -r 5 -t 2m
 ```
 
@@ -114,12 +137,12 @@ numbers. The date web prompts call "today" is pinned in `data/eval_date.txt` on 
 (or set `ANSWER_DATE`). Latency in the benchmark is rebuilt from each call's recorded latency (samples in
 parallel, rungs in sequence).
 
-| Category | Source | Count | Scoring |
+| Category | Source | Development + fresh test | Scoring |
 | --- | --- | --- | --- |
-| Simple facts | TriviaQA (rc.nocontext, validation) | 80 | Exact match on aliases; a short answer containing an alias also counts |
-| Math word problems | GSM8K (main, test) | 100 | Numeric match on the final answer |
-| Document questions | SQuAD v1.1 (validation), passages in Qdrant with 400 distractors | 100 | Normalised exact match, token F1 ≥ 0.67, or a gold span inside an answer of at most 10 words |
-| Current events | Hand-written, dated gold answers (`data/current_events.jsonl`) | 30 | Key fact contained in the answer, then checked by hand |
+| Simple facts | TriviaQA (rc.nocontext, validation) | 80 + 40 | Exact match on aliases; a short answer containing an alias also counts |
+| Math word problems | GSM8K (main, test) | 100 + 50 | Numeric match on the final answer |
+| Document questions | SQuAD v1.1 (validation), passages in Qdrant with 400 distractors | 100 + 50 | Normalised exact match, token F1 ≥ 0.67, or a gold span inside an answer of at most 10 words |
+| Current events | Hand-written, dated gold answers with sources (`data/current_events.jsonl`, `data/current_events_fresh.jsonl`) | 30 + 18 | Key fact contained in the answer, then checked by hand |
 | Audio | 20 of the questions above, read aloud | 20 | Same scorer as the original question |
 
 Baselines: always-small, always-large-plus-RAG (the fixed pipeline), a kNN router, a

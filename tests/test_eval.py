@@ -98,3 +98,60 @@ def test_pick_tau_takes_cheapest_within_slack_of_fixed():
     # τ 0.5 sends all to small (75%: too low); τ 0.7 sends the unsure one to large_rag (100%)
     assert tau == 0.7 and sim["accuracy"] == 1.0 and sim["avg_cost_usd"] == (3 + 10) / 4
     assert len(curve) == 3
+
+
+def test_breakdown_leaves_out_current_events_and_counts_check_effects():
+    from neuroroute.eval.report import _breakdown_lines, breakdown
+
+    def row(strategy, i, cat, correct, cost, esc=0):
+        return {
+            "strategy": strategy,
+            "id": i,
+            "category": cat,
+            "correct": correct,
+            "cost_usd": cost,
+            "escalations": esc,
+        }
+
+    rows = [
+        row("fixed", "c1", "current", False, 4.0),
+        row("neuroroute", "c1", "current", True, 2.0),
+        row("neuroroute_no_escalation", "c1", "current", True, 1.0),
+        row("fixed", "f1", "fact", True, 4.0),
+        row("neuroroute", "f1", "fact", True, 2.0, esc=1),
+        row("neuroroute_no_escalation", "f1", "fact", False, 1.0),
+        row("fixed", "m1", "math", True, 4.0),
+        row("neuroroute", "m1", "math", False, 1.0),
+        row("neuroroute_no_escalation", "m1", "math", True, 1.0),
+    ]
+    b = breakdown(rows)
+    w = b["without_current"]
+    assert w["n"] == 2
+    assert w["strategies"]["fixed"]["accuracy"] == 1.0
+    assert w["strategies"]["neuroroute"]["accuracy"] == 0.5
+    assert w["cost_saving"]["saving_pct"] == 62.5  # (2 + 1) vs (4 + 4)
+    c = b["checks"]
+    assert (c["n"], c["fixed_by_checks"], c["broken_by_checks"], c["escalated"]) == (3, 1, 1, 1)
+    assert c["extra_cost_pct"] == 100 * (5 / 3 - 1)
+    text = "\n".join(_breakdown_lines(b))
+    assert "## Without current events" in text and "## What the confidence checks added" in text
+
+
+def test_headline_claims_only_what_the_tests_support():
+    from neuroroute.eval.report import headline
+
+    def res(p, save, save_ci, red, red_ci):
+        return {
+            "strategies": {"neuroroute": {"accuracy": 0.85}, "fixed": {"accuracy": 0.75}},
+            "significance": {
+                "mcnemar": {"p_value": p},
+                "cost_saving": {"saving_pct": save, "ci95": save_ci},
+                "p95_latency": {"reduction_pct": red, "ci95": red_ci},
+            },
+        }
+
+    h = headline(res(0.006, 36, [16, 52], 9, [-206, 39]))
+    assert "10.0 points more accurate" in h and "36% cheaper" in h
+    assert "no clear change" in h
+    h = headline(res(0.4, 5, [-3, 12], 20, [5, 30]))
+    assert "within noise" in h and "not clearly cheaper" in h and "fell by 20%" in h

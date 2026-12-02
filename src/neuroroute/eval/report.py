@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import numpy as np
+
 DOCS = Path("docs")
 FIG = DOCS / "figures"
 INR_PER_USD = 95
@@ -111,6 +113,118 @@ def plot_reliability(bins: list[dict], ece: float, path: Path, label: str = "tes
     plt.close(fig)
 
 
+def headline(results: dict) -> str:
+    """One sentence that claims only what the tests support: an accuracy difference only when
+    McNemar p < 0.05, a cost or latency change only when its 95% interval excludes zero."""
+    s, sig = results["strategies"], results["significance"]
+    d = 100 * (s["neuroroute"]["accuracy"] - s["fixed"]["accuracy"])
+    p = sig["mcnemar"]["p_value"]
+    if p < 0.05:
+        acc = f"{abs(d):.1f} points {'more' if d > 0 else 'less'} accurate (McNemar p = {p:.3f})"
+    else:
+        acc = f"as accurate within noise ({d:+.1f} points, McNemar p = {p:.2f})"
+    save, (lo, hi) = sig["cost_saving"]["saving_pct"], sig["cost_saving"]["ci95"]
+    ci = f"95% CI {lo:.0f}% to {hi:.0f}%"
+    if lo > 0:
+        cost = f"{save:.0f}% cheaper ({ci})"
+    elif hi < 0:
+        cost = f"{-save:.0f}% more expensive ({ci} saving)"
+    else:
+        cost = f"not clearly cheaper ({save:.0f}% saving, {ci})"
+    red, (lo, hi) = sig["p95_latency"]["reduction_pct"], sig["p95_latency"]["ci95"]
+    ci = f"95% CI {lo:.0f}% to {hi:.0f}% reduction"
+    if lo > 0:
+        lat = f"p95 latency fell by {red:.0f}% ({ci})"
+    elif hi < 0:
+        lat = f"p95 latency rose by {-red:.0f}% ({ci})"
+    else:
+        lat = f"p95 latency showed no clear change ({ci})"
+    return f"Against the fixed pipeline, NeuroRoute was {acc} and {cost}; {lat}."
+
+
+def breakdown(rows: list[dict]) -> dict:
+    """Two more readings of the per-question benchmark rows. The fixed pipeline has no web
+    search, so current events alone move the headline; the first reading leaves them out.
+    The second compares full NeuroRoute with the router-only ablation: what did the
+    confidence checks and escalation change?"""
+    from neuroroute.eval import stats
+
+    by: dict[str, dict[str, dict]] = {}
+    for r in rows:
+        by.setdefault(r["strategy"], {})[r["id"]] = r
+    nr, fx = by["neuroroute"], by["fixed"]
+    sel = [i for i in fx if fx[i]["category"] != "current" and i in nr]
+
+    def summ(name: str) -> dict:
+        rs = [by[name][i] for i in sel if i in by[name]]
+        return {
+            "accuracy": float(np.mean([r["correct"] for r in rs])),
+            "avg_cost_usd": float(np.mean([r["cost_usd"] for r in rs])),
+        }
+
+    out: dict = {
+        "without_current": {
+            "n": len(sel),
+            "strategies": {k: summ(k) for k in LABELS if k in by},
+            "mcnemar": stats.mcnemar_test(
+                [nr[i]["correct"] for i in sel], [fx[i]["correct"] for i in sel]
+            ),
+            "cost_saving": stats.bootstrap_saving(
+                [nr[i]["cost_usd"] for i in sel], [fx[i]["cost_usd"] for i in sel]
+            ),
+        }
+    }
+    ro = by.get("neuroroute_no_escalation")
+    if ro:
+        ids = [i for i in nr if i in ro]
+        cost_nr = sum(nr[i]["cost_usd"] for i in ids)
+        cost_ro = sum(ro[i]["cost_usd"] for i in ids)
+        out["checks"] = {
+            "n": len(ids),
+            "fixed_by_checks": sum(nr[i]["correct"] and not ro[i]["correct"] for i in ids),
+            "broken_by_checks": sum(ro[i]["correct"] and not nr[i]["correct"] for i in ids),
+            "escalated": sum((nr[i].get("escalations") or 0) > 0 for i in ids),
+            "extra_cost_pct": 100 * (cost_nr / cost_ro - 1) if cost_ro else 0.0,
+        }
+    return out
+
+
+def _breakdown_lines(b: dict) -> list[str]:
+    w = b["without_current"]
+    lines = [
+        "",
+        "## Without current events",
+        "",
+        "The fixed pipeline has no web search, so it cannot answer current-events questions. "
+        f"Leaving those out ({w['n']} questions):",
+        "",
+        "| Strategy | Accuracy | Avg cost per query |",
+        "| --- | --- | --- |",
+        *[
+            f"| {LABELS[k]} | {100 * s['accuracy']:.1f}% | ${s['avg_cost_usd']:.6f} |"
+            for k, s in w["strategies"].items()
+        ],
+        "",
+        f"- McNemar exact test, NeuroRoute vs fixed pipeline: p = {w['mcnemar']['p_value']:.3f} "
+        f"(NeuroRoute only right: {w['mcnemar']['a_only_correct']}, fixed only right: "
+        f"{w['mcnemar']['b_only_correct']}).",
+        f"- Cost saving vs fixed pipeline: {w['cost_saving']['saving_pct']:.1f}% (bootstrap 95% CI "
+        f"{w['cost_saving']['ci95'][0]:.1f}% to {w['cost_saving']['ci95'][1]:.1f}%).",
+    ]
+    c = b.get("checks")
+    if c:
+        lines += [
+            "",
+            "## What the confidence checks added",
+            "",
+            f"Full NeuroRoute against the router-only ablation on the same {c['n']} questions: "
+            f"the checks turned {c['fixed_by_checks']} wrong answers right and "
+            f"{c['broken_by_checks']} right answers wrong, {c['escalated']} questions escalated, "
+            f"and the cost rose by {c['extra_cost_pct']:.0f}%.",
+        ]
+    return lines
+
+
 def _fmt_row(name: str, s: dict) -> str:
     return (
         f"| {name} | {100 * s['accuracy']:.1f}% | ${s['avg_cost_usd']:.6f} "
@@ -154,6 +268,7 @@ def write(results: dict) -> None:
         f"- p95 latency reduction: {sig['p95_latency']['reduction_pct']:.1f}% "
         f"(95% CI {sig['p95_latency']['ci95'][0]:.1f}% to {sig['p95_latency']['ci95'][1]:.1f}%).",
         f"- Expected calibration error: {results['calibration']['ece']:.3f}.",
+        *(_breakdown_lines(results["breakdown"]) if results.get("breakdown") else []),
         "",
         "## Per category accuracy",
         "",

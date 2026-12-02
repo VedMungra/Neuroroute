@@ -497,22 +497,6 @@ def benchmark(
         [r["confidence"] for r in with_conf], [r["correct"] for r in with_conf]
     )
     mix = Counter(r.get("final_route") for r in nr)
-    d_acc = 100 * (summ["neuroroute"]["accuracy"] - summ["fixed"]["accuracy"])
-    same = sig["mcnemar"]["p_value"] >= 0.05
-    save, lat = sig["cost_saving"]["saving_pct"], sig["p95_latency"]["reduction_pct"]
-    cost_txt = f"cut cost by {save:.0f}%" if save >= 0 else f"raised cost by {-save:.0f}%"
-    lat_txt = f"p95 latency by {lat:.0f}%" if lat >= 0 else f"raised p95 latency by {-lat:.0f}%"
-    if save >= 0 and lat < 0:
-        lat_txt = "but " + lat_txt
-    elif save >= 0:
-        lat_txt = "and " + lat_txt
-    else:
-        lat_txt = ("and " if lat < 0 else "and cut ") + lat_txt.replace("raised ", "")
-    headline = (
-        f"At accuracy {'statistically indistinguishable from' if same else 'different from'} "
-        f"the fixed pipeline ({d_acc:+.1f} points, McNemar p = {sig['mcnemar']['p_value']:.2f}), "
-        f"NeuroRoute {cost_txt} {lat_txt}."
-    )
     results = {
         "date": date.today().isoformat(),
         "answer_date": _eval_date().isoformat(),
@@ -520,7 +504,6 @@ def benchmark(
         "split": split,
         "tau": tau,
         "accept": cfg.routing.confidence.accept,
-        "headline": headline,
         "strategies": summ,
         "significance": sig,
         "calibration": calib,
@@ -529,16 +512,29 @@ def benchmark(
         "models": {k: v.id for k, v in cfg.models.models.items()},
         "replay": {"hits": replay.hits, "misses": replay.misses},
     }
+    results["headline"] = headline = report.headline(results)
+    rows = [{"strategy": k, **r} for k, v in runs.items() for r in v]
+    results["breakdown"] = report.breakdown(rows)
     label = "fresh test split" if split == "fresh" else "test split"
     report.plot_cost_accuracy(sweep_rows, summ, report.FIG / "cost_accuracy.png", label)
     report.plot_reliability(calib["bins"], calib["ece"], report.FIG / "reliability.png", label)
     report.write(results)
-    dataset.write_jsonl(
-        Path("data/benchmark_rows.jsonl"),
-        [{"strategy": k, **r} for k, v in runs.items() for r in v],
-    )
+    dataset.write_jsonl(BENCH_ROWS, rows)
     typer.echo("\n" + headline)
     typer.echo("wrote docs/results.md, docs/results.json and docs/figures/")
+
+
+BENCH_ROWS = Path("data/benchmark_rows.jsonl")
+
+
+@app.command("report")
+def report_cmd():
+    """Rebuild docs/results.md and results.json from the saved benchmark rows. No model calls."""
+    results = json.loads((report.DOCS / "results.json").read_text(encoding="utf-8"))
+    results["headline"] = report.headline(results)
+    results["breakdown"] = report.breakdown(dataset.read_jsonl(BENCH_ROWS))
+    report.write(results)
+    typer.echo("rewrote docs/results.md and docs/results.json from data/benchmark_rows.jsonl")
 
 
 @app.command()

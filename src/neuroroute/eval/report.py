@@ -19,7 +19,9 @@ LABELS = {
 }
 
 
-def plot_cost_accuracy(sweep: list[dict], points: dict[str, dict], path: Path) -> None:
+def plot_cost_accuracy(
+    sweep: list[dict], points: dict[str, dict], path: Path, label: str = "test split"
+) -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -62,8 +64,8 @@ def plot_cost_accuracy(sweep: list[dict], points: dict[str, dict], path: Path) -
                 label=LABELS[k],
             )
     ax.set_xlabel("Average cost per query (USD × 10⁻³)")
-    ax.set_ylabel("Accuracy on test split (%)")
-    ax.set_title("Cost vs accuracy, held-out test split")
+    ax.set_ylabel(f"Accuracy on {label} (%)")
+    ax.set_title(f"Cost vs accuracy, held-out {label}")
     ax.grid(alpha=0.25)
     ax.legend(fontsize=7, loc="lower right", frameon=False)
     fig.tight_layout()
@@ -72,7 +74,7 @@ def plot_cost_accuracy(sweep: list[dict], points: dict[str, dict], path: Path) -
     plt.close(fig)
 
 
-def plot_reliability(bins: list[dict], ece: float, path: Path) -> None:
+def plot_reliability(bins: list[dict], ece: float, path: Path, label: str = "test split") -> None:
     import matplotlib
 
     matplotlib.use("Agg")
@@ -98,7 +100,7 @@ def plot_reliability(bins: list[dict], ece: float, path: Path) -> None:
         )
     ax.set_xlabel("Calibrated confidence")
     ax.set_ylabel("Observed accuracy")
-    ax.set_title("Reliability diagram, test split")
+    ax.set_title(f"Reliability diagram, {label}")
     ax.set_xlim(0, 1)
     ax.set_ylim(0, 1)
     ax.grid(alpha=0.25)
@@ -121,10 +123,11 @@ def write(results: dict) -> None:
     DOCS.mkdir(exist_ok=True)
     (DOCS / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
     s = results["strategies"]
+    split = "fresh test" if results.get("split") == "fresh" else "test"
     lines = [
         "# Results",
         "",
-        f"Held-out test split, {results['n_test']} queries, run on {results['date']}. "
+        f"Held-out {split} split, {results['n_test']} queries, run on {results['date']}. "
         f"τ = {results['tau']:.2f}, accept = {results['accept']:.2f}. "
         "Latency is end-to-end, rebuilt from the recorded latency of each call.",
         "",

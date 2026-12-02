@@ -108,6 +108,16 @@ def build_dataset(seed: int = 42):
 
 
 @app.command()
+def build_fresh(seed: int = 2026):
+    """Add a second, untouched test set (split "fresh") from unused dataset items plus
+    data/current_events_fresh.jsonl. Re-run `index` afterwards for the new passages."""
+    counts = dataset.build_fresh(seed)
+    for k, v in sorted(counts.items()):
+        typer.echo(f"{k:28s} {v}")
+    typer.echo(f"appended to {dataset.QUERIES} and {dataset.PASSAGES}; now run `index`")
+
+
+@app.command()
 def index(recreate: bool = True):
     """Embed SQuAD passages and load them into Qdrant."""
     from neuroroute.config import load_config
@@ -289,11 +299,15 @@ def tune(write_config: bool = True):
 
 
 @app.command()
-def benchmark(concurrency: int = 4, sweep: bool = True):
-    """Run every strategy once on the test split, then significance tests and figures."""
+def benchmark(
+    concurrency: int = 4,
+    sweep: bool = True,
+    split: str = typer.Option("test", help="test | fresh (the untouched second test set)"),
+):
+    """Run every strategy once on a held-out split, then significance tests and figures."""
     comp, replay = _components()
     cfg = comp.cfg
-    test = dataset.load_queries("test")
+    test = dataset.load_queries(split)
     n = len(test)
     tau = comp.engine.tau
     runs: dict[str, list[dict]] = {}
@@ -365,6 +379,7 @@ def benchmark(concurrency: int = 4, sweep: bool = True):
         "date": date.today().isoformat(),
         "answer_date": _eval_date().isoformat(),
         "n_test": n,
+        "split": split,
         "tau": tau,
         "accept": cfg.routing.confidence.accept,
         "headline": headline,
@@ -376,8 +391,9 @@ def benchmark(concurrency: int = 4, sweep: bool = True):
         "models": {k: v.id for k, v in cfg.models.models.items()},
         "replay": {"hits": replay.hits, "misses": replay.misses},
     }
-    report.plot_cost_accuracy(sweep_rows, summ, report.FIG / "cost_accuracy.png")
-    report.plot_reliability(calib["bins"], calib["ece"], report.FIG / "reliability.png")
+    label = "fresh test split" if split == "fresh" else "test split"
+    report.plot_cost_accuracy(sweep_rows, summ, report.FIG / "cost_accuracy.png", label)
+    report.plot_reliability(calib["bins"], calib["ece"], report.FIG / "reliability.png", label)
     report.write(results)
     dataset.write_jsonl(
         Path("data/benchmark_rows.jsonl"),

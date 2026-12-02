@@ -139,6 +139,101 @@ def build(seed: int = 42) -> dict[str, int]:
     return counts
 
 
+FRESH_COUNTS = {"fact": 40, "math": 50, "doc": 50}
+CURRENT_FRESH = DATA / "current_events_fresh.jsonl"
+
+
+def build_fresh(seed: int = 2026) -> dict[str, int]:
+    """A second, untouched test set ("fresh" split) from items the first build did not use.
+    The first test split was seen while improving the design, so the final numbers come
+    from these questions. New SQuAD passages are appended to passages.jsonl (re-run index)."""
+    from datasets import load_dataset
+
+    rng = random.Random(seed)
+    existing = read_jsonl(QUERIES)
+    if not existing:
+        raise SystemExit("run build-dataset first")
+    if any(q["split"] == "fresh" for q in existing):
+        raise SystemExit("the fresh split already exists in data/queries.jsonl")
+    used = {q["id"] for q in existing}
+
+    tqa = load_dataset("mandarjoshi/trivia_qa", "rc.nocontext", split="validation")
+    pool = [i for i in range(len(tqa)) if f"fact-{i:05d}" not in used]
+    fact = [
+        {
+            "id": f"fact-{i:05d}",
+            "category": "fact",
+            "query": tqa[i]["question"],
+            "gold": sorted(set(tqa[i]["answer"]["aliases"]) | {tqa[i]["answer"]["value"]}),
+            "source": "TriviaQA rc.nocontext validation",
+        }
+        for i in rng.sample(pool, FRESH_COUNTS["fact"])
+    ]
+
+    gsm = load_dataset("openai/gsm8k", "main", split="test")
+    pool = [i for i in range(len(gsm)) if f"math-{i:05d}" not in used]
+    math = [
+        {
+            "id": f"math-{i:05d}",
+            "category": "math",
+            "query": gsm[i]["question"],
+            "gold": gsm[i]["answer"].split("####")[-1].strip().replace(",", ""),
+            "source": "GSM8K main test",
+        }
+        for i in rng.sample(pool, FRESH_COUNTS["math"])
+    ]
+
+    squad = load_dataset("rajpurkar/squad", split="validation")
+    passages = read_jsonl(PASSAGES)
+    indexed = {p["text"] for p in passages}
+    by_ctx: dict[str, list[int]] = {}
+    for i, c in enumerate(squad["context"]):
+        if c not in indexed:
+            by_ctx.setdefault(c, []).append(i)
+    contexts = sorted(by_ctx)
+    rng.shuffle(contexts)
+    next_id = max(p["id"] for p in passages) + 1
+    doc = []
+    for k, ctx in enumerate(contexts[: FRESH_COUNTS["doc"]]):
+        pid = next_id + k
+        row = squad[by_ctx[ctx][0]]
+        passages.append({"id": pid, "title": row["title"].replace("_", " "), "text": ctx})
+        q = squad[rng.choice(by_ctx[ctx])]
+        doc.append(
+            {
+                "id": f"doc-{q['id']}",
+                "category": "doc",
+                "query": q["question"],
+                "gold": sorted(set(q["answers"]["text"])),
+                "doc_id": pid,
+                "source": "SQuAD v1.1 validation",
+            }
+        )
+
+    current = [
+        {
+            "id": f"current-f{i:03d}",
+            "category": "current",
+            "query": r["query"],
+            "gold": r["gold"] if isinstance(r["gold"], list) else [r["gold"]],
+            "as_of": r.get("date"),
+            "source": r.get("source", "hand-written"),
+        }
+        for i, r in enumerate(read_jsonl(CURRENT_FRESH))
+    ]
+
+    fresh = fact + math + doc + current
+    for q in fresh:
+        assert q["id"] not in used, q["id"]
+        q["split"] = "fresh"
+    write_jsonl(QUERIES, existing + fresh)
+    write_jsonl(PASSAGES, passages)
+    counts: dict[str, int] = {}
+    for q in fresh:
+        counts[f"fresh:{q['category']}"] = counts.get(f"fresh:{q['category']}", 0) + 1
+    return counts
+
+
 def load_queries(split: str | None = None) -> list[dict]:
     qs = read_jsonl(QUERIES)
     if not qs:

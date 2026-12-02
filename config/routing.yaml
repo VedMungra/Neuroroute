@@ -13,7 +13,7 @@ fixed_route: large_rag
 
 router:
   path: models/router_v1.joblib
-  tau: 0.70            # minimum predicted success for the cheapest route
+  tau: 0.85            # minimum predicted success for the cheapest route
 
 confidence:
   calibrator_path: models/calibrator_v1.joblib

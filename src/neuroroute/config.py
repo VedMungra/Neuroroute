@@ -61,6 +61,9 @@ class RouterConfig(BaseModel):
 class ConfidenceConfig(BaseModel):
     calibrator_path: str = "models/calibrator_v1.joblib"
     accept: float = 0.75
+    # When the router's predicted success for its chosen route is at least this, take one
+    # answer and return it: no extra samples, verifier or escalation. None = always check.
+    skip_above: float | None = None
     samples: dict[str, int] = Field(default_factory=lambda: {"small": 3, "large": 1, "top": 1})
     sample_temperature: float = 0.7
     borderline: tuple[float, float] = (0.35, 0.85)

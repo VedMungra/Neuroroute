@@ -219,6 +219,29 @@ class Engine:
                 trace, query, "auto", route, route, None, attempt, 0, why, probs=probs
             )
 
+        # Confident router: one answer, no checks. Checking costs extra samples, a verifier
+        # call and sometimes escalation, and pays off only when the router is unsure.
+        p = probs.get(route, 0.0)
+        if conf_cfg.skip_above is not None and p >= conf_cfg.skip_above:
+            trace.add(
+                Step(
+                    kind="confidence",
+                    name=route,
+                    detail={
+                        "skipped": True,
+                        "router_p": round(p, 3),
+                        "skip_above": conf_cfg.skip_above,
+                    },
+                )
+            )
+            attempt = await self.executor.run(
+                plan_for_route(self.cfg, route), query, trace, rung=0, samples=1
+            )
+            reason = f"{why}; checks skipped (router p {p:.2f} ≥ {conf_cfg.skip_above:.2f})"
+            return self._result(
+                trace, query, "auto", route, route, p, attempt, 0, reason, probs=probs
+            )
+
         budget = RequestBudget(
             self.cfg.budgets.per_request.max_usd, self.cfg.budgets.per_request.max_ms
         )

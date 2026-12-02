@@ -14,7 +14,8 @@ flowchart TD
     C -- hit --> OUT[Answer + trace]
     C -- miss --> R[Router: P success per route<br/>embedding + signals]
     R --> P[Policy: cheapest route with p ≥ τ]
-    P --> E0[Rung 0: chosen route<br/>3 samples on the small model]
+    P -- "p ≥ skip_above (0.90)" --> ONE[One answer, no checks] --> OUT
+    P -- "p < skip_above" --> E0[Rung 0: chosen route<br/>3 samples on the small model]
     E0 --> S[Confidence: agreement<br/>+ verifier in borderline band<br/>→ isotonic calibration]
     S -- "≥ accept" --> OUT
     S -- "< accept" --> B{Budget left?}

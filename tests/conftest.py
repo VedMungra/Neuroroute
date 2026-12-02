@@ -75,6 +75,8 @@ def cfg() -> AppConfig:
     """The real config, with small and large on Groq direct. Tests cover the two-provider
     setup (Groq + OpenRouter) whichever way config/models.yaml currently routes them."""
     c = load_config(ROOT / "config")
+    # Engine tests exercise the full check path; skip_above has its own tests.
+    c.routing.confidence.skip_above = None
     for tier, effort in (("small", "low"), ("large", "medium")):
         c.models.models[tier] = c.models.models[tier].model_copy(
             update={

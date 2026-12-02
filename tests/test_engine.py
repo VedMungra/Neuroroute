@@ -102,3 +102,32 @@ def test_isotonic_calibrator_is_monotonic():
     vals = [cal(x) for x in np.linspace(0, 1, 11)]
     assert all(a <= b + 1e-9 for a, b in itertools.pairwise(vals))
     assert cal(0.5) < 0.5
+
+
+async def test_confident_router_skips_checks(cfg, gateway, providers):
+    cfg.routing.confidence.skip_above = 0.90
+    probs = dict.fromkeys(cfg.route_names, 0.5) | {"small": 0.95}
+    res = await make_engine(cfg, gateway, probs=probs).answer("Capital of France?", "auto")
+    assert res.route == res.final_route == "small"
+    assert len(providers["groq"].calls) == 1  # one answer: no extra samples
+    assert not providers["openrouter"].calls  # no verifier, no escalation
+    assert res.escalations == 0 and not res.low_confidence
+    assert res.confidence == 0.95 and "checks skipped" in res.reason
+    conf = [s for s in res.steps if s["kind"] == "confidence"]
+    assert conf[0]["detail"]["skipped"] is True
+
+
+async def test_router_below_skip_threshold_still_checks(cfg, gateway, providers):
+    cfg.routing.confidence.skip_above = 0.90
+    probs = dict.fromkeys(cfg.route_names, 0.5) | {"small": 0.88}
+    res = await make_engine(cfg, gateway, probs=probs).answer("Capital of France?", "auto")
+    assert res.route == "small"
+    assert [s["kind"] for s in res.steps].count("sample") == 2  # full 3-sample check
+    assert "checks skipped" not in res.reason
+
+
+def test_shipped_config_sets_skip_threshold():
+    from neuroroute.config import load_config
+    from tests.conftest import ROOT
+
+    assert load_config(ROOT / "config").routing.confidence.skip_above == 0.90

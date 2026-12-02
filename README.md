@@ -26,7 +26,8 @@ tests and figures: [docs/results.md](docs/results.md).
 flowchart LR
     Q[Query or audio] --> R[Router<br/>P success per route]
     R --> P[Cheapest route<br/>with p ≥ τ]
-    P --> A[Answer<br/>3 samples]
+    P -- "router p ≥ 0.90" --> ONE[One answer,<br/>no checks] --> OUT
+    P -- "router less sure" --> A[Answer<br/>3 samples]
     A --> C{Calibrated<br/>confidence ≥ accept?}
     C -- yes --> OUT[Answer + trace]
     C -- no, budget left --> E[Escalate one rung<br/>large model → Haiku 5.5 + RAG + web]

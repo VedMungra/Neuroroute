@@ -18,6 +18,10 @@ router:
 confidence:
   calibrator_path: models/calibrator_v1.joblib
   accept: 0.75         # calibrated confidence needed to return without escalating
+  # Router p for the chosen route at or above this: one answer, no checks. On validation the
+  # checks (extra samples, verifier, escalation) were about half the cost, and skipping them
+  # above 0.90 kept accuracy the same. Remove the line to always check.
+  skip_above: 0.90
   samples:             # self-consistency samples per tier (1 = no sampling)
     small: 3
     large: 1

@@ -126,8 +126,9 @@ async def test_router_below_skip_threshold_still_checks(cfg, gateway, providers)
     assert "checks skipped" not in res.reason
 
 
-def test_shipped_config_sets_skip_threshold():
+def test_shipped_config_checks_only_when_no_route_reaches_tau():
     from neuroroute.config import load_config
     from tests.conftest import ROOT
 
-    assert load_config(ROOT / "config").routing.confidence.skip_above == 0.90
+    r = load_config(ROOT / "config").routing
+    assert r.confidence.skip_above == r.router.tau  # set together by `neuroroute-eval cv`

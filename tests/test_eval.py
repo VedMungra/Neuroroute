@@ -72,3 +72,29 @@ def test_signals_and_router_training():
     sim = simulate_policy(P, Y, C, ["small", "small_math"], 0.7)
     assert sim["accuracy"] > 0.9
     assert rng is not None
+
+
+def test_folds_are_stratified_and_balanced():
+    from neuroroute.eval.train import assign_folds
+
+    items = [{"category": c} for c in ["fact"] * 10 + ["math"] * 5 + ["doc"] * 7]
+    folds = assign_folds(items, k=5, seed=1)
+    assert set(folds.tolist()) == set(range(5))
+    for cat in ("fact", "math", "doc"):
+        f = [int(folds[i]) for i, it in enumerate(items) if it["category"] == cat]
+        counts = [f.count(k) for k in range(5)]
+        assert max(counts) - min(counts) <= 1  # each category spread evenly over folds
+
+
+def test_pick_tau_takes_cheapest_within_slack_of_fixed():
+    from neuroroute.eval.train import pick_tau
+
+    routes = ["small", "large_rag"]
+    # small is right on 3 of 4, large_rag on 4 of 4; small costs 1, large_rag 10
+    Y = np.array([[1, 1], [1, 1], [1, 1], [0, 1]], float)
+    C = np.array([[1, 10]] * 4, float)
+    P = np.array([[0.9, 0.95], [0.9, 0.95], [0.9, 0.95], [0.6, 0.95]])
+    tau, sim, curve = pick_tau(P, Y, C, routes, fixed_accuracy=1.0, taus=[0.5, 0.7, 0.95])
+    # τ 0.5 sends all to small (75%: too low); τ 0.7 sends the unsure one to large_rag (100%)
+    assert tau == 0.7 and sim["accuracy"] == 1.0 and sim["avg_cost_usd"] == (3 + 10) / 4
+    assert len(curve) == 3

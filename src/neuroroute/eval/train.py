@@ -95,6 +95,51 @@ def evaluate_bundle(bundle: RouterBundle, X: np.ndarray, Y: np.ndarray) -> dict:
     }
 
 
+def assign_folds(items: list[dict], k: int = 5, seed: int = 7) -> np.ndarray:
+    """Fold number per item, stratified by category so every fold has each kind of question."""
+    import random
+
+    rng = random.Random(seed)
+    folds = np.zeros(len(items), int)
+    for cat in sorted({q["category"] for q in items}):
+        idx = [i for i, q in enumerate(items) if q["category"] == cat]
+        rng.shuffle(idx)
+        for n, i in enumerate(idx):
+            folds[i] = n % k
+    return folds
+
+
+def oof_predictions(
+    kind: str, X: np.ndarray, Y: np.ndarray, folds: np.ndarray, routes: list[str]
+) -> np.ndarray:
+    """Out-of-fold P(success): each item is scored by a router that never saw it."""
+    P = np.zeros((len(X), len(routes)))
+    for f in sorted(set(folds.tolist())):
+        tr, te = folds != f, folds == f
+        P[te] = fit_router(kind, X[tr], Y[tr], routes, True).predict_matrix(X[te])
+    return P
+
+
+def pick_tau(
+    P: np.ndarray,
+    Y: np.ndarray,
+    C: np.ndarray,
+    routes: list[str],
+    fixed_accuracy: float,
+    taus: list[float],
+    slack: float = 0.01,
+) -> tuple[float, dict, list[tuple[float, dict]]]:
+    """The cheapest τ whose router-only accuracy stays within `slack` of the fixed pipeline;
+    if none does, the most accurate τ. Returns (τ, its result, the whole curve)."""
+    curve = [(t, simulate_policy(P, Y, C, routes, t)) for t in taus]
+    ok = [(t, s) for t, s in curve if s["accuracy"] >= fixed_accuracy - slack]
+    if ok:
+        t, s = min(ok, key=lambda x: (x[1]["avg_cost_usd"], -x[0]))
+    else:
+        t, s = max(curve, key=lambda x: (x[1]["accuracy"], -x[1]["avg_cost_usd"]))
+    return t, s, curve
+
+
 def train_all(train_items, val_items, table, routes, features: FeatureBuilder):
     Xtr = features.build(
         [q["query"] for q in train_items], [q.get("input") == "audio" for q in train_items]

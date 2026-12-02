@@ -139,6 +139,9 @@ def build(seed: int = 42) -> dict[str, int]:
     return counts
 
 
+# Development questions: the first build's three splits. Design choices (router kind, τ,
+# calibration) are made on these by cross-validation; the "fresh" split is the final test.
+DEV_SPLITS = ("train", "val", "test")
 FRESH_COUNTS = {"fact": 40, "math": 50, "doc": 50}
 CURRENT_FRESH = DATA / "current_events_fresh.jsonl"
 
@@ -235,7 +238,10 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
 
 
 def load_queries(split: str | None = None) -> list[dict]:
+    """split: one split name, "dev" (train + val + test of the first build), or None (all)."""
     qs = read_jsonl(QUERIES)
     if not qs:
         raise SystemExit("data/queries.jsonl is missing: run `neuroroute-eval build-dataset`")
+    if split == "dev":
+        return [q for q in qs if q["split"] in DEV_SPLITS]
     return [q for q in qs if split is None or q["split"] == split]

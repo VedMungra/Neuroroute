@@ -191,14 +191,138 @@ def summary():
     typer.echo(f"\n{len(rows)} cells, {errs} with errors")
 
 
+CV_JSON = Path("data/cv.json")
+OOF_PATH = Path("data/router_oof.jsonl")
+
+
 @app.command()
-def train():
-    """Fit per-route classifiers (logistic regression, XGBoost, kNN); keep the best on
-    validation as router_v1.joblib, and the kNN one as the baseline."""
+def cv(k: int = 5, write_config: bool = True):
+    """K-fold cross-validation of the router on all development questions (the first build's
+    train, val and test splits; never the fresh split). Chooses the router kind with the
+    lowest out-of-fold Brier score and τ = the cheapest whose accuracy stays within 1 point of
+    the fixed pipeline; full checks then run only when no route reaches τ (skip_above = τ).
+    Saves out-of-fold probabilities for `calibrate --pool dev` and writes docs/cv.md."""
+    from neuroroute.eval.train import assign_folds, label_matrix, oof_predictions, pick_tau
+
+    cfg = _components()[0].cfg
+    routes = cfg.route_names
+    dev = [q for q in dataset.load_queries("dev") if q.get("input") != "audio"]
+    table = oracle_table(dataset.read_jsonl(ORACLE))
+    missing = [q["id"] for q in dev if len(table.get(q["id"], {})) < len(routes)]
+    if missing:
+        raise typer.Exit(f"{len(missing)} dev questions lack oracle rows; run `oracle` first")
+    feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))
+    X = feats.build([q["query"] for q in dev])
+    Ylab = label_matrix(dev, table, routes)  # majority-of-samples labels, as `train` uses
+    Y1 = label_matrix(dev, table, routes, "correct")  # one answer: what the fast path returns
+    C = cost_matrix(dev, table, routes)
+    fx = routes.index(cfg.routing.fixed_route)
+    fixed_acc, fixed_cost = float(Y1[:, fx].mean()), float(C[:, fx].mean())
+    folds = assign_folds(dev, k)
+    taus = [round(t, 2) for t in np.arange(0.30, 0.96, 0.05)]
+    rows, oof = {}, {}
+    for kind in ("logreg", "xgboost", "knn"):
+        P = oof_predictions(kind, X, Ylab, folds, routes)
+        brier = float(np.mean((P - Y1) ** 2))
+        tau, sim, curve = pick_tau(P, Y1, C, routes, fixed_acc, taus)
+        unsure = float(np.mean(P.max(axis=1) < tau))
+        rows[kind] = {"brier": brier, "tau": tau, **sim, "unsure_rate": unsure, "curve": curve}
+        oof[kind] = P
+        typer.echo(
+            f"{kind:8s} out-of-fold Brier {brier:.4f} | τ {tau:.2f}: acc "
+            f"{100 * sim['accuracy']:.1f}% ${sim['avg_cost_usd']:.6f}, unsure {100 * unsure:.0f}%"
+        )
+    best = min(rows, key=lambda kd: rows[kd]["brier"])
+    tau = rows[best]["tau"]
+    typer.echo(f"fixed pipeline: acc {100 * fixed_acc:.1f}% ${fixed_cost:.6f}")
+    typer.echo(f"chosen: {best}, τ {tau:.2f}")
+    CV_JSON.write_text(
+        json.dumps(
+            {
+                "k": k,
+                "n": len(dev),
+                "kind": best,
+                "tau": tau,
+                "fixed": {"accuracy": fixed_acc, "avg_cost_usd": fixed_cost},
+                "routers": {
+                    kd: {x: v for x, v in r.items() if x != "curve"} for kd, r in rows.items()
+                },
+            },
+            indent=2,
+        )
+    )
+    dataset.write_jsonl(
+        OOF_PATH,
+        [
+            {"id": q["id"], "probs": dict(zip(routes, map(float, p), strict=True))}
+            for q, p in zip(dev, oof[best], strict=True)
+        ],
+    )
+    lines = [
+        "# Router cross-validation",
+        "",
+        f"{k}-fold cross-validation on the {len(dev)} development questions (first build's train, "
+        "validation and test splits; the fresh test split is not used). Accuracy is one answer "
+        "from the chosen route, looked up in the oracle run; no model calls.",
+        "",
+        f"Fixed pipeline on the same questions: {100 * fixed_acc:.1f}% at "
+        f"${fixed_cost:.6f} per query.",
+        "",
+        "| Router | Out-of-fold Brier | τ | Accuracy | Avg cost per query | No route ≥ τ |",
+        "| --- | --- | --- | --- | --- | --- |",
+    ]
+    for kd, r in rows.items():
+        mark = " (chosen)" if kd == best else ""
+        lines.append(
+            f"| {kd}{mark} | {r['brier']:.4f} | {r['tau']:.2f} | {100 * r['accuracy']:.1f}% | "
+            f"${r['avg_cost_usd']:.6f} | {100 * r['unsure_rate']:.0f}% |"
+        )
+    lines += [
+        "",
+        "Rule: lowest Brier picks the router; τ is the cheapest value whose accuracy stays within "
+        "1 point of the fixed pipeline. Full checks (samples, verifier, escalation) run only "
+        "when no route reaches τ.",
+    ]
+    (Path("docs") / "cv.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    if write_config:
+        p = get_settings().config_dir / "routing.yaml"
+        txt = p.read_text(encoding="utf-8")
+        txt = re.sub(r"(\n\s+tau:\s*)[0-9.]+", rf"\g<1>{tau:.2f}", txt, count=1)
+        txt = re.sub(r"(\n\s+skip_above:\s*)[0-9.]+", rf"\g<1>{tau:.2f}", txt, count=1)
+        p.write_text(txt, encoding="utf-8")
+        typer.echo(f"wrote tau = skip_above = {tau:.2f} into {p}")
+    typer.echo(f"wrote {CV_JSON}, {OOF_PATH} and docs/cv.md")
+
+
+@app.command()
+def train(
+    pool: str = typer.Option("train", help="train (fit on train, pick on val) | dev (all dev)"),
+    kind: str = typer.Option("", help="router kind for --pool dev; default: the one cv chose"),
+):
+    """Fit per-route classifiers (logistic regression, XGBoost, kNN). --pool train keeps the
+    best on validation as router_v1.joblib; --pool dev fits the kind `cv` chose on every
+    development question."""
     comp, _ = _components()
     cfg = comp.cfg
     routes = cfg.route_names
     table = oracle_table(dataset.read_jsonl(ORACLE))
+    if pool == "dev":
+        from neuroroute.eval.train import fit_router, label_matrix
+
+        chosen = kind or json.loads(CV_JSON.read_text())["kind"]
+        dev = [q for q in dataset.load_queries("dev") if q.get("input") != "audio"]
+        feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))
+        X = feats.build([q["query"] for q in dev])
+        Y = label_matrix(dev, table, routes)
+        bundle = fit_router(chosen, X, Y, routes, feats.uses_embedding)
+        bundle.metrics = {"pool": "dev", "n_train": len(dev), "cv": json.loads(CV_JSON.read_text())}
+        path = Path(cfg.routing.router.path)
+        bundle.save(path)
+        knn = bundle if chosen == "knn" else fit_router("knn", X, Y, routes, feats.uses_embedding)
+        knn.save(KNN_PATH)
+        path.with_suffix(".metrics.json").write_text(json.dumps(bundle.metrics, indent=2))
+        typer.echo(f"saved {chosen} router fitted on {len(dev)} dev questions to {path}")
+        return
     tr, va = dataset.load_queries("train"), dataset.load_queries("val")
     feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))
     bundles, (_, _, Xva, Yva) = train_all(tr, va, table, routes, feats)
@@ -224,14 +348,25 @@ def train():
 
 
 @app.command()
-def calibrate():
-    """Fit the isotonic calibrator on validation, through the same scoring code the API uses."""
+def calibrate(pool: str = typer.Option("val", help="val | dev (all dev, out-of-fold router p)")):
+    """Fit the isotonic calibrator through the same scoring code the API uses. With --pool dev
+    the router signal is the out-of-fold probability saved by `cv`, because a router scoring
+    questions it was trained on would look more certain than it is."""
     comp, _ = _components()
     cfg = comp.cfg
     ex, scorer = comp.engine.executor, comp.engine.scorer
     scorer.calibrator = Calibrator(None)  # raw scores while fitting
-    va = [q for q in dataset.load_queries("val") if q.get("input") != "audio"]
-    router = comp.engine.router
+    va = [q for q in dataset.load_queries(pool) if q.get("input") != "audio"]
+    oof = {r["id"]: r["probs"] for r in dataset.read_jsonl(OOF_PATH)} if pool == "dev" else {}
+    if pool == "dev" and not oof:
+        raise typer.Exit("no out-of-fold probabilities; run `cv` first")
+
+    class _OOFRouter:
+        async def predict(self, query, is_audio=False):
+            return oof[current[query]]
+
+    current = {q["query"]: q["id"] for q in va}
+    router = _OOFRouter() if oof else comp.engine.router
     from neuroroute.eval.scorers import score
 
     async def go():
@@ -321,7 +456,10 @@ def benchmark(
     run("neuroroute", "auto")
     comp.engine.escalate = False
     run("neuroroute_no_escalation", "auto")
-    if KNN_PATH.exists():
+    main_kind = getattr(getattr(comp.engine.router, "bundle", None), "kind", None)
+    if main_kind == "knn":
+        typer.echo("knn: NeuroRoute's router is kNN, so the kNN baseline is the router-only row")
+    elif KNN_PATH.exists():
         feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))
         comp.engine.router = LearnedRouter(RouterBundle.load(KNN_PATH), feats)
         run("knn", "auto")

@@ -32,10 +32,14 @@ SYSTEM_WEB = (
     SYSTEM_CONTEXT + " Today's date is {today}. For questions about the latest or most recent "
     "event, trust the newest dated source over older ones and over your own knowledge."
 )
+# No mention of a "calculator": gpt-oss took that as an invitation to call a tool, and Groq
+# rejects tool calls when none are offered (29 failed small_math cells in the first oracle run).
+# The expression is still evaluated by our own calculator (tools/calculator.py).
 SYSTEM_MATH = (
-    "You solve arithmetic word problems with a calculator. Write ONE arithmetic expression that "
-    "computes the final answer, using only numbers, + - * / // % ** and parentheses, between "
-    "<expr> and </expr>. Then end with 'Answer: <number>'."
+    "You solve arithmetic word problems. Reply in plain text only: do not call any tools or "
+    "functions. Write ONE arithmetic expression that computes the final answer, using only "
+    "numbers, + - * / // % ** and parentheses, between <expr> and </expr>; it will be evaluated "
+    "for you. Then end with 'Answer: <number>'."
 )
 
 

@@ -139,7 +139,7 @@ def index(recreate: bool = True):
 
 @app.command()
 def oracle(
-    split: str = typer.Option("all", help="train | val | test | all"),
+    split: str = typer.Option("all", help="train | val | test | dev | fresh | all"),
     concurrency: int = 4,
     limit: int = 0,
 ):

@@ -161,3 +161,44 @@ def test_trace_store_outage_does_not_fail_the_answer(api, monkeypatch):
     monkeypatch.setattr(api.app.state.c.engine.store, "save", broken)
     r = api.post("/v1/answer", json={"query": "What is 2 + 2?"})
     assert r.status_code == 200
+
+
+def transcribed_names(providers) -> list[str]:
+    return [c["transcribe"] for c in providers["groq"].calls if "transcribe" in c]
+
+
+@pytest.mark.parametrize(
+    ("name", "ctype", "sent"),
+    [
+        ("question.webm", "audio/webm", "audio.webm"),
+        ("Voice Memo 12.M4A", "audio/x-m4a", "audio.m4a"),
+        ("blob", "audio/webm;codecs=opus", "audio.webm"),  # what browsers send
+        ("recording.bin", "audio/ogg", "audio.ogg"),
+    ],
+)
+def test_audio_format_comes_from_extension_or_content_type(api, name, ctype, sent):
+    r = api.post("/v1/answer", files={"audio": (name, b"bytes", ctype)})
+    assert r.status_code == 200, r.text
+    assert transcribed_names(api.providers) == [sent]  # never the client's own file name
+
+
+def test_unsupported_audio_is_415_before_transcription(api):
+    r = api.post("/v1/answer", files={"audio": ("notes.pdf", b"%PDF", "application/pdf")})
+    assert r.status_code == 415 and "webm" in r.json()["detail"]
+    assert model_calls(api.providers) == 0
+
+
+@pytest.mark.parametrize(("status", "code"), [(400, 422), (413, 422), (429, 503), (500, 503)])
+def test_transcription_errors_are_plain_and_correctly_classed(api, status, code):
+    groq = api.providers["groq"]
+    groq.fail_with = ProviderError(
+        "groq: Error code: 400 - {'error': {'message': 'internal detail'}}",
+        provider="groq",
+        retryable=False,
+        status=status,
+    )
+    groq.fail_times = 1
+    r = api.post("/v1/answer", files={"audio": ("q.webm", b"bytes", "audio/webm")})
+    assert r.status_code == code
+    detail = r.json()["detail"]
+    assert "groq" not in detail and "internal detail" not in detail

@@ -100,8 +100,12 @@ def create_app(components: Components | None = None) -> FastAPI:
             raise HTTPException(429, str(e)) from e
         except AllProvidersFailed as e:
             raise HTTPException(503, "every model provider is unavailable") from e
-        except ProviderError as e:  # e.g. transcription, which has no fallback provider
-            raise HTTPException(503, f"provider error: {e}") from e
+        except ProviderError as e:  # transcription, which has no fallback provider
+            # The provider's own message stays in the logs; the client gets a plain one.
+            log.warning("transcription_failed", status=e.status, error=str(e))
+            if e.status is not None and 400 <= e.status < 500 and e.status != 429:
+                raise HTTPException(422, "the audio could not be transcribed") from e
+            raise HTTPException(503, "transcription is unavailable; type the question") from e
         return res.to_dict()
 
     @app.get("/v1/traces")
@@ -179,11 +183,45 @@ async def _read_form(form, filename: str) -> tuple[str | None, str, bytes | None
     if f is not None and hasattr(f, "read"):
         if (getattr(f, "size", None) or 0) > MAX_AUDIO_BYTES:
             raise HTTPException(413, "audio file is larger than 15 MB")
+        filename = _audio_filename(f.filename or "", getattr(f, "content_type", None))
         audio = await f.read()
-        filename = f.filename or filename
         if len(audio) > MAX_AUDIO_BYTES:
             raise HTTPException(413, "audio file is larger than 15 MB")
     return query, mode, audio, filename
+
+
+# Formats Whisper accepts; it decides by file extension.
+AUDIO_EXTS = {"flac", "m4a", "mp3", "mp4", "mpeg", "mpga", "ogg", "opus", "wav", "webm"}
+_MIME_EXT = {
+    "audio/webm": "webm",
+    "video/webm": "webm",
+    "audio/ogg": "ogg",
+    "audio/opus": "opus",
+    "audio/mpeg": "mp3",
+    "audio/mp3": "mp3",
+    "audio/wav": "wav",
+    "audio/x-wav": "wav",
+    "audio/wave": "wav",
+    "audio/flac": "flac",
+    "audio/x-flac": "flac",
+    "audio/mp4": "m4a",
+    "audio/m4a": "m4a",
+    "audio/x-m4a": "m4a",
+    "video/mp4": "mp4",
+}
+
+
+def _audio_filename(name: str, content_type: str | None) -> str:
+    """A neutral file name with an extension Whisper accepts, taken from the upload's name or
+    its content type. The client's own file name is never forwarded."""
+    ext = name.rsplit(".", 1)[-1].lower() if "." in name else ""
+    if ext not in AUDIO_EXTS:
+        ext = _MIME_EXT.get((content_type or "").split(";")[0].strip().lower(), "")
+    if not ext:
+        raise HTTPException(
+            415, "unsupported audio format: send " + ", ".join(sorted(AUDIO_EXTS - {"mpga"}))
+        )
+    return f"audio.{ext}"
 
 
 def _load_benchmark(path):

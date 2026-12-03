@@ -38,6 +38,10 @@ class FakeProvider:
         return Completion(text, model.id, self.name, 100, 20, model.cost(100, 20), 50.0)
 
     async def transcribe(self, audio, filename, cfg):
+        self.calls.append({"transcribe": filename})
+        if self.fail_with is not None and (self.fail_times != 0):
+            self.fail_times -= 1
+            raise self.fail_with
         return "what is the capital of france", 0.0001
 
 

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import os
 import socket
+import ssl
 from urllib.parse import urlparse
 
 import httpx
@@ -38,7 +39,8 @@ def test_health_is_ok_with_the_frozen_router(http):
     checks = r.json()["checks"]
     assert checks["database"] and checks["redis"] and checks["qdrant"]
     assert checks["router"] == "knn" and checks["calibrated"] is True
-    assert all(state == "closed" for state in checks["breakers"].values()), checks["breakers"]
+    # half_open lets traffic through; open would mean a provider is being skipped
+    assert "open" not in checks["breakers"].values(), checks["breakers"]
 
 
 def test_config_matches_the_tested_design(http):
@@ -82,10 +84,34 @@ def test_bad_requests_are_refused_without_calling_a_model(http):
     assert http.get("/v1/does-not-exist").status_code == 404
 
 
-def test_caddy_refuses_bodies_over_16_mb(http):
-    big = b"0" * (16 * 1024 * 1024 + 1024)
-    r = http.post("/v1/answer", files={"audio": ("big.webm", big, "audio/webm")})
-    assert r.status_code == 413
+def test_caddy_refuses_bodies_over_16_mb():
+    """Headers only, announcing 17 MB with Expect: 100-continue: Caddy must answer 413 before
+    any of the body is sent, the way curl and browsers upload large files."""
+    u = urlparse(URL)
+    ctx = ssl.create_default_context()
+    if LOCAL:
+        ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE
+    raw = socket.create_connection((HOST, u.port or 443), timeout=10)
+    with ctx.wrap_socket(raw, server_hostname=HOST) as s:
+        s.sendall(
+            f"POST /v1/answer HTTP/1.1
+Host: {HOST}
+"
+            "Content-Type: application/octet-stream
+Content-Length: 17000000
+"
+            "Expect: 100-continue
+
+".encode()
+        )
+        status_line = s.recv(256).split(b"
+")[0]
+    assert b" 413" in status_line, status_line
+
+
+def test_unsupported_audio_is_refused_before_transcription(http):
+    r = http.post("/v1/answer", files={"audio": ("notes.pdf", b"%PDF-1.4", "application/pdf")})
+    assert r.status_code == 415
 
 
 @pytest.mark.skipif(LOCAL, reason="on localhost the dev ports are published on purpose")

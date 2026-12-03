@@ -1,70 +1,164 @@
-# Deploying NeuroRoute on an Azure VM
+# Deploying NeuroRoute on Azure
 
-One Ubuntu VM runs the whole stack with Docker Compose. Caddy serves the dashboard and proxies
-the API on ports 80 and 443 with an automatic HTTPS certificate; nothing else is reachable from
-outside.
+One Ubuntu virtual machine runs the whole stack with Docker Compose. Caddy serves the dashboard
+and the API on ports 80 and 443 with a free, automatic HTTPS certificate; the API, Redis,
+Postgres and Qdrant are not reachable from the internet. A daily spending cap protects your
+model credit.
 
-## 1. Create the VM (Azure Portal)
+**Cost:** a Standard_B2s VM is about $0.045 an hour in Central India (about $1.10 a day), plus
+about $0.20 a day for the static IP and disk: roughly **$1.30 a day, $40 a month**. Running it
+from now until results are announced on 14 December costs about $15 of credit.
 
-Virtual machines → Create → Azure virtual machine:
+Steps 0 to 2 happen in your browser; steps 3 to 6 on the VM over SSH. Commands for Windows are
+for PowerShell.
+
+## 0. Get an Azure subscription
+
+Pick one:
+
+| Offer | You get | You need |
+| --- | --- | --- |
+| **Azure for Students** (best if you are a university student) | $100 credit for 12 months | A Microsoft account and your college email or student ID; no card |
+| **Azure free account** | $200 credit for 30 days | A Microsoft or GitHub account, a phone number and a credit or debit card (not prepaid), used only to verify you; a small hold may appear and is released |
+
+1. Open <https://azure.microsoft.com/free/students> (students) or
+   <https://azure.microsoft.com/free> (free account) and choose **Start free**.
+2. Sign in with your Microsoft account and complete the verification the page asks for.
+3. When it finishes, open <https://portal.azure.com>. Under **Subscriptions** you should see
+   *Azure for Students* or *Azure subscription 1*.
+
+Both offers have a spending limit: when the credit runs out, resources stop instead of charging
+your card, unless you upgrade to pay-as-you-go yourself. Microsoft sponsors SNH'26, so also
+ask the organisers whether participants get Azure credit.
+
+**Set a budget alert (2 minutes, recommended):** portal search bar → **Cost Management** →
+**Budgets** → **Add** → amount `20` (USD) → alert at 50% and 100% → your email → **Create**.
+
+## 1. Copy your SSH public key
+
+The VM accepts only your SSH key, no password. On your PC:
+
+```powershell
+Get-Content $HOME\.ssh\id_ed25519.pub
+```
+
+Copy the single line it prints (it starts with `ssh-ed25519`). That is the **public** key and is
+safe to paste. Never share `id_ed25519` itself (the file without `.pub`).
+
+## 2. Create the VM
+
+### Option A: Cloud Shell (recommended, about 5 minutes, nothing to install)
+
+1. In <https://portal.azure.com>, click the **Cloud Shell** icon (`>_`) in the top bar and
+   choose **Bash**. The first time, accept the defaults ("No storage account required" is fine).
+2. Paste these two commands, putting your key from step 1 inside the quotes:
+
+   ```bash
+   curl -fsSL https://raw.githubusercontent.com/VedMungra/Neuroroute/main/deploy/create-vm.sh -o create-vm.sh
+   bash create-vm.sh "ssh-ed25519 AAAA...your key... ved@forge"
+   ```
+
+3. After 2 to 3 minutes it prints your **DNS name**, for example
+   `neuroroute-a1b2c3.centralindia.cloudapp.azure.com`. Keep it: the next steps call it
+   `<dns-name>`.
+
+If it fails:
+
+| Error | Meaning | Fix |
+| --- | --- | --- |
+| `RequestDisallowedByAzure` | Your subscription only allows some regions (common on student subscriptions) | Delete the half-made group (`az group delete -n neuroroute-rg --yes`) and rerun with another region: `LOCATION=southindia bash create-vm.sh "<key>"` (also try `westindia`, `eastasia`, `eastus`) |
+| `SkuNotAvailable` or a quota error | That VM size is not available in that region for you | Rerun with `SIZE=Standard_B2als_v2` (also 2 vCPUs, 4 GiB) |
+| `DnsRecordInUse` | Someone else has that DNS label | Rerun; a new random label is picked |
+
+### Option B: portal clicks
+
+**Virtual machines** → **Create** → **Azure virtual machine**:
 
 | Setting | Value |
 | --- | --- |
-| Image | Ubuntu Server 24.04 LTS, x64 |
-| Size | Standard_B2s (2 vCPUs, 4 GiB) or larger |
-| Authentication | SSH public key, username `azureuser`, "Use existing public key": paste your `~/.ssh/id_ed25519.pub` |
+| Resource group | Create new: `neuroroute-rg` |
+| Region | (Asia Pacific) Central India, or any region your subscription allows |
+| Image | Ubuntu Server 24.04 LTS, x64 Gen2 |
+| Size | Standard_B2s (2 vCPUs, 4 GiB) |
+| Authentication | SSH public key; username `azureuser`; key source "Use existing public key"; paste the line from step 1 |
 | Inbound ports | SSH (22), HTTP (80), HTTPS (443) |
-| Disk | 30 GiB Standard SSD (default) |
+| Disks | 30 GiB Standard SSD |
 
-After it is created: VM → Overview → DNS name → Configure → set a DNS name label, for example
-`neuroroute-demo`. The VM is then reachable as
-`neuroroute-demo.<region>.cloudapp.azure.com`. Caddy needs this name for its certificate.
+**Review + create** → **Create**. When it is done: **Go to resource** → **Overview** → next to
+**DNS name**, click **Not configured** → set a DNS name label such as `neuroroute-ved` and
+change the IP assignment to **Static** → **Save**. The full name shown there is `<dns-name>`.
 
-Optional: in Networking, limit SSH (22) to your own IP address.
+## 3. Install Docker and get the code
 
-## 2. Install Docker and get the code
-
-```bash
+```powershell
 ssh azureuser@<dns-name>
-git clone https://github.com/VedMungra/Neuroroute.git neuroroute && cd neuroroute
-bash deploy/setup.sh
-exit    # log in again so the docker group applies
 ```
 
-## 3. Copy the keys
-
-From your own machine, in the repository folder (this sends `.env` over SSH only):
+Answer `yes` to the fingerprint question the first time. Then, on the VM:
 
 ```bash
+git clone https://github.com/VedMungra/Neuroroute.git neuroroute
+cd neuroroute && bash deploy/setup.sh
+exit
+```
+
+`setup.sh` installs Docker from Docker's own repository and adds 2 GB of swap. Logging out and
+back in lets your user run Docker.
+
+## 4. Copy your keys and set the public name
+
+From your PC, in the repository folder. This sends `.env` over SSH only:
+
+```powershell
+cd D:\neuroroute
 scp .env azureuser@<dns-name>:neuroroute/.env
 ```
 
-On the VM, set the public name and the daily spending cap in `~/neuroroute/.env`:
-
-```
-DOMAIN=<dns-name>
-DAILY_BUDGET_USD=0.50
-```
-
-## 4. Start it
+Then on the VM, point the site at its DNS name and set the daily cap:
 
 ```bash
 ssh azureuser@<dns-name>
-cd neuroroute && bash deploy/up.sh
+cd neuroroute
+sed -i '/^DOMAIN=/d; /^DAILY_BUDGET_USD=/d' .env
+echo "DOMAIN=<dns-name>" >> .env
+echo "DAILY_BUDGET_USD=0.50" >> .env
 ```
 
-`up.sh` checks the frozen model hashes, builds and starts the stack, and loads the 550 passages
-into Qdrant on the first run. Open `https://<dns-name>`; `https://<dns-name>/health` should
-report `"status": "ok"` with the kNN router and the calibrator loaded.
+## 5. Start it
 
-To update after a push: `bash deploy/up.sh` again (it pulls first).
+```bash
+bash deploy/up.sh
+```
 
-## Cost and safety
+The first run builds the images, which takes about 10 minutes on a B2s. `up.sh` checks the
+frozen model hashes, starts the stack and loads the 550 passages into Qdrant. When it prints
+`open https://<dns-name>`, open that address on your laptop and phone. Caddy fetches the HTTPS
+certificate on the first visit, which can take up to a minute.
 
-- A Standard_B2s VM costs about $30 a month while running. Stop (deallocate) it from the
-  portal after judging to stop compute charges; the disk costs a little while stopped.
-- Every paid request counts towards `DAILY_BUDGET_USD`. Once it is reached, new questions get
-  HTTP 429 until 00:00 UTC; cached answers still work. The OpenRouter key's own credit limit
-  is the last line of defence.
-- `.env` never leaves the VM and your machine; it is listed in `.gitignore` and
-  `.dockerignore`.
+## 6. Check it
+
+From your PC, the smoke tests check health, the frozen router, the security headers, the upload
+limit, and that the internal ports are closed. They make no model calls:
+
+```powershell
+$env:SMOKE_URL = "https://<dns-name>"
+uv run pytest -m smoke tests/smoke -q
+```
+
+To update the server after a push, run `bash deploy/up.sh` on the VM again; it pulls first.
+
+## After judging
+
+- **Pause:** portal → your VM → **Stop**. Compute charges stop; the IP and disk cost about
+  $0.20 a day. **Start** brings it back with the same address.
+- **Remove everything:** `az group delete --name neuroroute-rg` in Cloud Shell, or delete the
+  resource group in the portal. This cannot be undone.
+
+## Troubleshooting
+
+| Symptom | Check |
+| --- | --- |
+| The browser shows a certificate error | `docker compose logs web` on the VM. Ports 80 and 443 must be open, and `DOMAIN` must be the exact DNS name |
+| `502` on `/v1/...` | `docker compose ps` and `docker compose logs api`; the API waits for Postgres on start-up |
+| Answers stop with "daily budget ... is used up" | The cap worked. It resets at 00:00 UTC, or raise `DAILY_BUDGET_USD` in `.env` and rerun `up.sh` |
+| `ssh: connection timed out` | The VM is stopped, or port 22 is closed in **Networking** |

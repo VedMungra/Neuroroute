@@ -5,7 +5,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 [ -f .env ] || { echo "missing .env: copy it first (deploy/azure.md)"; exit 1; }
-grep -qE '^DOMAIN=.+' .env || { echo "set DOMAIN=<your DNS name> in .env"; exit 1; }
+domain=$(grep -E '^DOMAIN=' .env | tail -1 | cut -d= -f2- | sed 's/#.*//' | tr -d ' "'"'")
+case "$domain" in
+  "" | localhost | 127.0.0.1)
+    echo "DOMAIN in .env is '${domain:-empty}': set it to the VM's DNS name (deploy/azure.md, step 4)"
+    exit 1 ;;
+esac
 sha256sum -c models/frozen.sha256
 
 compose="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
@@ -30,4 +35,4 @@ if [ "${1:-}" = "--reindex" ] || [ "$count" = "0" ]; then
 fi
 
 $compose ps
-echo "open https://$(grep -E '^DOMAIN=' .env | cut -d= -f2)"
+echo "open https://$domain"

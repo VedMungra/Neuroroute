@@ -531,13 +531,41 @@ def chaos(n: int = 5, tier: str = "large"):
     """Block a model tier and check that the fallback appears in every trace."""
     s = get_settings()
     s.chaos_block_tiers = [tier]
-    comp, _ = _components()
+    comp, replay = _components()
     items = [q for q in dataset.load_queries("test") if q.get("input") != "audio"][:n]
-    rows = _run(run_strategy(comp, items, "large"))
+    rows = _run(run_strategy(comp, items, tier))
     ok = sum(1 for r in rows if r.get("fallback") and not r.get("error"))
+    fb = comp.cfg.models.fallbacks.get(tier)
+    fb_model = comp.cfg.models.models[fb].id if fb else "none"
+    lines = [
+        "# Chaos test",
+        "",
+        f"Run on {date.today().isoformat()} with `neuroroute-eval chaos --tier {tier}`: the "
+        f"`{tier}` tier ({comp.cfg.models.models[tier].id}) is blocked in the gateway, as if its "
+        f"provider were down, and {len(rows)} questions are sent to the `{tier}` route. Each "
+        f"must be answered by the fallback tier `{fb}` ({fb_model}) and the trace must record it.",
+        "",
+        f"**{ok}/{len(rows)} answered through the fallback.**",
+        "",
+        "| Question | Fallback in trace | Correct | Cost |",
+        "| --- | --- | --- | --- |",
+        *[
+            f"| {r['id']} | {'yes' if r.get('fallback') else 'NO'} | "
+            f"{'yes' if r.get('correct') else 'no'} | ${r.get('cost_usd', 0):.6f} |"
+            for r in rows
+        ],
+        "",
+        f"Model calls: {replay.misses} live, {replay.hits} replayed from data/replay.sqlite. "
+        "The first run calls the fallback model live; reruns replay those answers, so they "
+        "check the same fallback path for free.",
+        "",
+    ]
+    Path("docs/chaos.md").write_text("\n".join(lines), encoding="utf-8")
     for r in rows:
         typer.echo(f"{r['id']:22s} fallback={r.get('fallback')} error={r.get('error')}")
-    typer.echo(f"{ok}/{len(rows)} requests answered through the fallback provider")
+    typer.echo(
+        f"{ok}/{len(rows)} requests answered through the fallback provider; wrote docs/chaos.md"
+    )
     if ok < len(rows):
         raise typer.Exit(1)
 

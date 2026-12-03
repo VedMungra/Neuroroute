@@ -182,7 +182,7 @@ SMOKE_URL=https://<host> uv run pytest -m smoke        # a live deployment, thro
 | Dashboard (Vitest) | API client errors, Playground answer and error states, Benchmark page rendered from the real `docs/results.json` |
 | Smoke | A deployment end to end: health, frozen router, security headers, 16 MB body limit, internal ports closed |
 | Security | Ruff's bandit rules, pip-audit, npm audit, gitleaks over the full history |
-| Chaos and load | `neuroroute-eval chaos` blocks the large model and checks the fallback; Locust records p95 latency |
+| Chaos and load | `neuroroute-eval chaos` blocks the large model: 5/5 questions answered by the fallback (Claude Haiku 5.5), all correct, fallback in every trace ([docs/chaos.md](docs/chaos.md)). Locust records p95 latency |
 
 Model providers are faked in every automated test, so the suite is free and offline. Coverage of
 the serving code is 88% from unit tests and 95% with integration tests; CI fails below 85%. CI

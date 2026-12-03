@@ -29,6 +29,40 @@ const COLORS: Record<string, string> = {
   neuroroute: "#1d4ed8",
 };
 
+/** Two honest readings of the headline: the result without current events (the fixed
+ * pipeline has no web search), and what the confidence checks added over the router alone. */
+function Breakdown({ b }: { b: NonNullable<Benchmark["breakdown"]> }) {
+  const w = b.without_current;
+  const nr = w.strategies.neuroroute;
+  const fx = w.strategies.fixed;
+  return (
+    <div className="grid gap-4 md:grid-cols-2">
+      {nr && fx && (
+        <div className="card text-sm" data-testid="without-current">
+          <h3 className="mb-1 font-semibold">Without current events ({w.n} questions)</h3>
+          <p className="text-slate-600">
+            The fixed pipeline has no web search. Leaving those questions out: NeuroRoute <b>{pct(nr.accuracy, 1)}</b> vs
+            fixed <b>{pct(fx.accuracy, 1)}</b> (McNemar p = {w.mcnemar.p_value.toFixed(2)}), at{" "}
+            <b>{w.cost_saving.saving_pct.toFixed(0)}% lower cost</b> (95% CI {w.cost_saving.ci95[0].toFixed(0)}% to{" "}
+            {w.cost_saving.ci95[1].toFixed(0)}%).
+          </p>
+        </div>
+      )}
+      {b.checks && (
+        <div className="card text-sm" data-testid="checks">
+          <h3 className="mb-1 font-semibold">What the confidence checks added</h3>
+          <p className="text-slate-600">
+            Against the router alone on the same {b.checks.n} questions: {b.checks.fixed_by_checks} answers fixed,{" "}
+            {b.checks.broken_by_checks} broken, {b.checks.escalated} escalated, cost{" "}
+            {b.checks.extra_cost_pct >= 0 ? "+" : ""}
+            {b.checks.extra_cost_pct.toFixed(0)}%.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function BenchmarkPage() {
   const [b, setB] = useState<Benchmark | null>(null);
   const [err, setErr] = useState<{ msg: string; missing: boolean } | null>(null);
@@ -62,10 +96,12 @@ export default function BenchmarkPage() {
     <div className="space-y-6">
       <div className="card border-blue-200 bg-blue-50">
         <div className="text-xs uppercase tracking-wide text-blue-700">
-          Held-out test split · {b.n_test} queries · {b.date}
+          Held-out {b.split === "fresh" ? "fresh test" : "test"} split · {b.n_test} queries · {b.date}
         </div>
         <div className="mt-1 text-lg font-semibold text-blue-950">{b.headline}</div>
       </div>
+
+      {b.breakdown && <Breakdown b={b.breakdown} />}
 
       <div className="card overflow-x-auto p-0">
         <table className="w-full text-sm">

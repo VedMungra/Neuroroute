@@ -98,6 +98,22 @@ export interface Benchmark {
   calibration: { ece: number; bins: { confidence: number; accuracy: number; n: number }[] };
   route_mix: Record<string, number>;
   sweep: (StrategySummary & { tau: number })[];
+  split?: string;
+  breakdown?: {
+    without_current: {
+      n: number;
+      strategies: Record<string, { accuracy: number; avg_cost_usd: number }>;
+      mcnemar: { p_value: number };
+      cost_saving: { saving_pct: number; ci95: [number, number] };
+    };
+    checks?: {
+      n: number;
+      fixed_by_checks: number;
+      broken_by_checks: number;
+      escalated: number;
+      extra_cost_pct: number;
+    };
+  };
 }
 
 export interface AppConfig {

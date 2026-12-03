@@ -26,3 +26,6 @@ dev.db
 # local editor and assistant settings
 .claude/
 *.tsbuildinfo
+.coverage
+coverage.xml
+.hypothesis/

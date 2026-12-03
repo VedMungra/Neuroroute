@@ -1,0 +1,106 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+import { json, stubFetch } from "../test/setup";
+import type { Answer, AppConfig } from "../types";
+import Playground from "./Playground";
+
+const CONFIG: AppConfig = {
+  modes: ["auto", "fixed", "small", "large"],
+  tau: 0.8,
+  accept: 0.75,
+  router: "knn",
+  calibrated: true,
+  models: {},
+};
+
+const ANSWER = {
+  trace_id: "abcdef12-3456-7890",
+  query: "What is the capital of Australia?",
+  answer: "Canberra",
+  mode: "auto",
+  route: "small",
+  final_route: "small",
+  confidence: 0.93,
+  low_confidence: false,
+  escalations: 0,
+  cost_usd: 0.000047,
+  latency_ms: 578,
+  reason: "cheapest route with p ≥ τ (0.90 ≥ 0.80); checks skipped",
+  cached: false,
+  fallback: false,
+  used_large: false,
+  transcript: null,
+  sources: [],
+  router_probs: { small: 0.9, small_math: 0.1, small_rag: 0.3, small_web: 0.6, large: 0.92, large_rag: 0.9 },
+  steps: [
+    {
+      kind: "route",
+      name: "small",
+      model: "openai/gpt-oss-20b",
+      provider: "openrouter",
+      rung: 0,
+      tokens_in: 100,
+      tokens_out: 20,
+      cost_usd: 0.000047,
+      latency_ms: 578,
+      detail: {},
+    },
+  ],
+} as unknown as Answer;
+
+async function ask(question: string) {
+  fireEvent.change(screen.getByPlaceholderText(/Ask anything/), { target: { value: question } });
+  fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+}
+
+describe("Playground", () => {
+  it("asks a question and shows the answer, route, cost and router state", async () => {
+    const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(ANSWER) });
+    render(<Playground />);
+    expect(await screen.findByText(/router:/)).toHaveProperty("textContent", expect.stringContaining("knn"));
+
+    await ask("What is the capital of Australia?");
+    expect(await screen.findByText("Canberra")).toBeTruthy();
+    expect(screen.getByText("route: small")).toBeTruthy();
+    expect(screen.getByText("no large model")).toBeTruthy();
+    expect(screen.getAllByText("$0.000047").length).toBeGreaterThan(0); // card and timeline
+    expect(screen.getAllByText("578 ms").length).toBeGreaterThan(0);
+    expect(screen.getByText("abcdef12").getAttribute("href")).toBe("#/traces/abcdef12-3456-7890");
+
+    const call = f.mock.calls.find(([u]) => u === "/v1/answer");
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ query: "What is the capital of Australia?", mode: "auto" });
+  });
+
+  it("shows the API's error, such as the daily budget, instead of an answer", async () => {
+    stubFetch({
+      "/v1/config": () => json(CONFIG),
+      "/v1/answer": () => json({ detail: "this demo's daily budget ($0.50) is used up" }, 429),
+    });
+    render(<Playground />);
+    await ask("Who won the most recent F1 title?");
+    expect(await screen.findByText(/daily budget/)).toBeTruthy();
+    expect(screen.queryByText("Answer")).toBeNull();
+  });
+
+  it("keeps Ask disabled for a blank question", async () => {
+    stubFetch({ "/v1/config": () => json(CONFIG) });
+    render(<Playground />);
+    fireEvent.change(screen.getByPlaceholderText(/Ask anything/), { target: { value: "   " } });
+    expect(screen.getByRole("button", { name: "Ask" })).toHaveProperty("disabled", true);
+  });
+
+  it("fills the box from a demo button and offers every mode from the config", async () => {
+    stubFetch({ "/v1/config": () => json(CONFIG) });
+    render(<Playground />);
+    fireEvent.click(screen.getByRole("button", { name: "Math" }));
+    expect((screen.getByPlaceholderText(/Ask anything/) as HTMLTextAreaElement).value).toMatch(/muffins/);
+    await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(CONFIG.modes.length));
+  });
+
+  it("still works when the config endpoint is down", async () => {
+    stubFetch({ "/v1/config": () => json({ detail: "down" }, 503), "/v1/answer": () => json(ANSWER) });
+    render(<Playground />);
+    await ask("What is the capital of Australia?");
+    expect(await screen.findByText("Canberra")).toBeTruthy();
+  });
+});

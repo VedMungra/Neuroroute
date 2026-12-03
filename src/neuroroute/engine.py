@@ -1,16 +1,21 @@
-"""One request, start to finish:
+"""One request, start to finish (the SNH-AI-02 stages in brackets):
 
-audio -> transcript -> load check -> cache -> route -> answer -> confidence check
--> escalate (within budget) -> trace saved.
+audio -> transcript [input] -> load check -> cache -> router [complexity estimator]
+-> route + escalation ladder [model/tool graph] -> answer [execution]
+-> confidence check -> escalate or stop (within budget) [escalation/termination]
+-> trace saved.
 """
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
 from neuroroute.budget import DailySpend, RequestBudget, TokenBucket
 from neuroroute.cache import NoCache, ResponseCache
+from neuroroute.checks import answer_problem
 from neuroroute.confidence import Confidence, ConfidenceScorer
 from neuroroute.config import AppConfig
 from neuroroute.db.models import StepRow, TraceRow
@@ -21,8 +26,14 @@ from neuroroute.providers.gateway import AllProvidersFailed
 from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route
-from neuroroute.routes import Attempt, Executor, plan_for_route
+from neuroroute.routes import Attempt, Executor, Plan, plan_for_route
 from neuroroute.trace import Step, Trace
+
+# What the router's estimate says about a question, before anything runs:
+#   easy      - the small model alone (or with the calculator) is predicted to succeed
+#   moderate  - a confident route needs retrieval, web search or the large model
+#   high-risk - no route reaches tau, so the full confidence check runs
+COMPLEXITY = ("easy", "moderate", "high-risk")
 
 
 class RateLimited(Exception):
@@ -54,6 +65,8 @@ class AnswerResult:
     router_probs: dict[str, float] | None = None
     sources: list[dict] = field(default_factory=list)
     steps: list[dict] = field(default_factory=list)
+    complexity: str | None = None  # one of COMPLEXITY; None outside auto mode
+    plan: list[str] = field(default_factory=list)  # rung 0 first, then the escalation ladder
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -212,10 +225,18 @@ class Engine:
                         "fallback",
                         "router_probs",
                         "sources",
+                        "complexity",
+                        "plan",
                     )
                 },
             )
         return res
+
+    def _complexity(self, route: str, p: float) -> str:
+        if p < self.tau:
+            return "high-risk"
+        spec = self.cfg.routing.routes[route]
+        return "easy" if spec.tier == "small" and spec.tool in ("none", "math") else "moderate"
 
     async def _route_and_answer(
         self, query: str, mode: str, trace: Trace, is_audio: bool
@@ -225,29 +246,50 @@ class Engine:
             route = self.cfg.routing.fixed_route if mode == "fixed" else mode
             plan = plan_for_route(self.cfg, route)
             why = "fixed pipeline" if mode == "fixed" else f"forced route '{route}'"
-            trace.add(Step(kind="route", name="decision", detail={"route": route, "reason": why}))
+            trace.add(
+                Step(
+                    kind="route",
+                    name="decision",
+                    detail={"route": route, "reason": why, "plan": [route]},
+                )
+            )
             attempt = await self.executor.run(plan, query, trace, rung=0, samples=1)
-            return self._result(trace, query, mode, route, route, None, attempt, 0, why)
+            return self._result(
+                trace, query, mode, route, route, None, attempt, 0, why, plan=[route]
+            )
 
+        # Complexity estimator: the router predicts each route's chance of success.
         probs = await self.router.predict(query, is_audio)
         route, why = choose_route(probs, self.cfg.route_names, self.tau)
+        p = probs.get(route, 0.0)
+        # Model/tool graph: the chosen route, then the rungs it escalates to if unsure.
+        rungs = ladder(self.cfg, route) if self.escalate else [plan_for_route(self.cfg, route)]
+        extra: dict[str, Any] = {
+            "complexity": self._complexity(route, p),
+            "plan": [r.name for r in rungs],
+        }
         trace.add(
             Step(
                 kind="route",
                 name="decision",
-                detail={"route": route, "reason": why, "probs": probs, "tau": self.tau},
+                detail={"route": route, "reason": why, "probs": probs, "tau": self.tau, **extra},
             )
         )
         if not self.escalate:
-            attempt = await self.executor.run(plan_for_route(self.cfg, route), query, trace)
+            attempt = await self.executor.run(rungs[0], query, trace)
             return self._result(
-                trace, query, "auto", route, route, None, attempt, 0, why, probs=probs
+                trace, query, "auto", route, route, None, attempt, 0, why, probs=probs, **extra
             )
 
-        # Confident router: one answer, no checks. Checking costs extra samples, a verifier
-        # call and sometimes escalation, and pays off only when the router is unsure.
-        p = probs.get(route, 0.0)
+        budget = RequestBudget(
+            self.cfg.budgets.per_request.max_usd, self.cfg.budgets.per_request.max_ms
+        )
+        # Confident router: one answer, no sampling or verifier. Those cost extra samples, a
+        # verifier call and sometimes escalation, and paid off only when the router was
+        # unsure. The answer still gets a free check: a non-answer escalates.
         if conf_cfg.skip_above is not None and p >= conf_cfg.skip_above:
+            attempt = await self.executor.run(rungs[0], query, trace, rung=0, samples=1)
+            problem = answer_problem(query, attempt.answer)
             trace.add(
                 Step(
                     kind="confidence",
@@ -256,52 +298,98 @@ class Engine:
                         "skipped": True,
                         "router_p": round(p, 3),
                         "skip_above": conf_cfg.skip_above,
+                        "answer_check": problem or "ok",
                     },
                 )
             )
-            attempt = await self.executor.run(
-                plan_for_route(self.cfg, route), query, trace, rung=0, samples=1
+            skipped = f"checks skipped (router p {p:.2f} ≥ {conf_cfg.skip_above:.2f})"
+            if problem is None:
+                reason = f"{why}; {skipped}, answer check passed"
+                return self._result(
+                    trace, query, "auto", route, route, p, attempt, 0, reason, probs=probs, **extra
+                )
+            failed = Confidence(raw=0.0, calibrated=0.0, agreement=None, verifier=None, router_p=p)
+            return await self._climb(
+                query,
+                route,
+                rungs,
+                probs,
+                trace,
+                f"{why}; {skipped}, answer check failed ({problem})",
+                budget,
+                extra,
+                start=1,
+                best=(attempt, failed),
+                note=f"answer check failed: {problem}",
             )
-            reason = f"{why}; checks skipped (router p {p:.2f} ≥ {conf_cfg.skip_above:.2f})"
-            return self._result(
-                trace, query, "auto", route, route, p, attempt, 0, reason, probs=probs
-            )
+        return await self._climb(query, route, rungs, probs, trace, why, budget, extra)
 
-        budget = RequestBudget(
-            self.cfg.budgets.per_request.max_usd, self.cfg.budgets.per_request.max_ms
-        )
-        best: tuple[Attempt, Confidence] | None = None
+    async def _climb(
+        self,
+        query: str,
+        route: str,
+        rungs: list[Plan],
+        probs: dict[str, float],
+        trace: Trace,
+        why: str,
+        budget: RequestBudget,
+        extra: dict[str, Any],
+        *,
+        start: int = 0,
+        best: tuple[Attempt, Confidence] | None = None,
+        note: str | None = None,
+    ) -> AnswerResult:
+        """Confidence check and escalation: answer, score, and climb the ladder until an
+        answer reaches `accept`, the budget runs out, or the ladder ends. The per-request cost
+        cap counts model calls only; tool fees are tracked in the trace but do not block an
+        escalation. Escalations (rungs above 0) are cut off at the latency cap."""
+        conf_cfg = self.cfg.routing.confidence
         escalations = 0
         stop_reason = why
-        for rung, plan in enumerate(ladder(self.cfg, route)):
+        for rung, plan in enumerate(rungs):
+            if rung < start:
+                continue
             samples = conf_cfg.samples.get(plan.tier, 1)
             if rung > 0:
-                ok, msg = budget.allows(trace.cost_usd, self.executor.estimate_cost(plan, samples))
+                ok, msg = budget.allows(
+                    trace.model_cost_usd, self.executor.estimate_cost(plan, samples)
+                )
                 if not ok:
                     trace.add(Step(kind="budget", name="stop", rung=rung, detail={"reason": msg}))
                     stop_reason = f"{why}; escalation stopped by {msg}"
                     break
                 escalations += 1
-                trace.add(
-                    Step(
-                        kind="escalate",
-                        name=plan.name,
-                        rung=rung,
-                        detail={
-                            "from_confidence": round(best[1].calibrated, 3) if best else None,
-                            "accept": conf_cfg.accept,
-                        },
-                    )
-                )
+                detail: dict[str, Any] = {
+                    "from_confidence": round(best[1].calibrated, 3) if best else None,
+                    "accept": conf_cfg.accept,
+                }
+                if note and escalations == 1:
+                    detail["reason"] = note
+                trace.add(Step(kind="escalate", name=plan.name, rung=rung, detail=detail))
+            deadline = (
+                asyncio.timeout(budget.remaining_ms() / 1000)
+                if rung > 0
+                else contextlib.nullcontext()
+            )
             try:
-                attempt = await self.executor.run(plan, query, trace, rung=rung, samples=samples)
+                async with deadline:
+                    attempt = await self.executor.run(
+                        plan, query, trace, rung=rung, samples=samples
+                    )
+                    conf = await self.scorer.score(
+                        query, attempt, probs.get(plan.name) if rung == 0 else None, trace
+                    )
             except AllProvidersFailed:
-                if best is None and rung == len(ladder(self.cfg, route)) - 1:
+                if best is None and rung == len(rungs) - 1:
                     raise
                 continue
-            conf = await self.scorer.score(
-                query, attempt, probs.get(plan.name) if rung == 0 else None, trace
-            )
+            except TimeoutError:
+                if not isinstance(deadline, asyncio.Timeout) or not deadline.expired():
+                    raise
+                msg = f"latency cap: {budget.max_ms:.0f} ms reached during rung {rung}"
+                trace.add(Step(kind="budget", name="stop", rung=rung, detail={"reason": msg}))
+                stop_reason = f"{why}; escalation stopped by {msg}"
+                break
             trace.add(
                 Step(
                     kind="confidence",
@@ -342,6 +430,7 @@ class Engine:
             stop_reason,
             low=low,
             probs=probs,
+            **extra,
         )
 
     def _result(
@@ -359,6 +448,8 @@ class Engine:
         low: bool = False,
         probs=None,
         status: str = "ok",
+        complexity: str | None = None,
+        plan: list[str] | None = None,
     ) -> AnswerResult:
         steps = [s.to_dict() for s in trace.steps]
         used_large = any(
@@ -383,6 +474,8 @@ class Engine:
             router_probs=probs,
             sources=attempt.sources if attempt else [],
             steps=steps,
+            complexity=complexity,
+            plan=plan or [],
         )
 
     def baseline_cost(self) -> float:

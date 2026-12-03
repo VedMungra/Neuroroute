@@ -122,7 +122,15 @@ async def build(
     retriever = Retriever(settings.qdrant_url, cfg.routing.retrieval.collection, embedder)
     web = web or WebSearch(settings.tavily_api_key.get_secret_value())
     pinned = today or settings.answer_date
-    executor = Executor(cfg, gateway, retriever, web, (lambda: pinned) if pinned else date.today)
+    executor = Executor(
+        cfg,
+        gateway,
+        retriever,
+        web,
+        (lambda: pinned) if pinned else date.today,
+        # The benchmark protocol counts model tokens only; fees are reported separately.
+        search_fee_usd=0.0 if for_eval else None,
+    )
 
     calibrator = Calibrator.load(cfg.routing.confidence.calibrator_path)
     scorer = ConfidenceScorer(cfg.routing.confidence, gateway, calibrator)

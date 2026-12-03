@@ -154,3 +154,107 @@ async def test_no_daily_cap_by_default(cfg, gateway):
     eng = make_engine(cfg, gateway)
     for _ in range(3):
         await eng.answer("Who wrote Hamlet?", "auto")
+
+
+# -- matching the SNH-AI-02 stages: complexity, plan, answer check, fees, deadline ----------
+
+
+async def test_complexity_and_plan_come_from_the_router_estimate(cfg, gateway):
+    tau = cfg.routing.router.tau
+    cases = [
+        (dict.fromkeys(cfg.route_names, 0.9), "small", "easy"),
+        (dict.fromkeys(cfg.route_names, 0.5) | {"small_rag": 0.9}, "small_rag", "moderate"),
+        (dict.fromkeys(cfg.route_names, 0.5) | {"large": 0.9}, "large", "moderate"),
+        (dict.fromkeys(cfg.route_names, tau - 0.1), "small", "high-risk"),
+    ]
+    for probs, route, complexity in cases:
+        res = await make_engine(cfg, gateway, probs=probs).answer("Who wrote Hamlet?", "auto")
+        assert (res.route, res.complexity) == (route, complexity)
+        assert res.plan[0] == route and len(res.plan) >= 2  # rung 0, then the ladder
+        decision = res.steps[0]
+        assert decision["detail"]["complexity"] == complexity
+        assert decision["detail"]["plan"] == res.plan
+    res = await make_engine(cfg, gateway).answer("Who wrote Hamlet?", "fixed")
+    assert res.complexity is None and res.plan == ["large_rag"]
+
+
+async def test_fast_path_answer_check_passes_a_real_answer(cfg, gateway, providers):
+    cfg.routing.confidence.skip_above = 0.80
+    res = await make_engine(cfg, gateway).answer("Capital of France?", "auto")
+    assert res.escalations == 0 and "answer check passed" in res.reason
+    conf = [s for s in res.steps if s["kind"] == "confidence"]
+    assert conf[0]["detail"]["answer_check"] == "ok"
+    assert len(providers["groq"].calls) == 1
+
+
+async def test_fast_path_non_answer_escalates_instead_of_returning(cfg, gateway, providers):
+    cfg.routing.confidence.skip_above = 0.80
+    providers["groq"].script = lambda m, msgs, s, t: (
+        "Answer: Unknown." if m.id == "openai/gpt-oss-20b" else "Answer: Paris"
+    )
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.95"  # verifier on rung 1
+    res = await make_engine(cfg, gateway).answer("Capital of France?", "auto")
+    assert res.route == "small" and res.final_route == "large"
+    assert res.answer == "Paris" and res.escalations == 1 and not res.low_confidence
+    assert "answer check failed (the model did not answer)" in res.reason
+    esc = [s for s in res.steps if s["kind"] == "escalate"]
+    assert esc[0]["detail"]["reason"] == "answer check failed: the model did not answer"
+    assert not any(s["kind"] == "sample" for s in res.steps)  # rung 0 was not re-run
+
+
+async def test_web_search_fee_is_tracked_but_does_not_block_escalation(cfg, gateway, providers):
+    counter = itertools.count()
+    providers["groq"].script = lambda m, msgs, s, t: (
+        f"Answer: {next(counter)}" if m.id == "openai/gpt-oss-20b" else "Answer: Paris"
+    )
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.1"  # verifier and top: unsure
+    fee = cfg.routing.web.usd_per_search
+    assert fee > 0
+    probs = dict.fromkeys(cfg.route_names, 0.5) | {"small_web": 0.7}
+    res = await make_engine(cfg, gateway, probs=probs).answer("Latest champion?", "auto")
+    web = [s for s in res.steps if s["name"] == "web_search"]
+    assert len(web) == 3  # small_web, large_web, top with rag + web
+    assert all(s["detail"]["searches"] == 1 and s["cost_usd"] == fee for s in web)
+    assert res.escalations == 2 and not any(s["kind"] == "budget" for s in res.steps)
+    assert 3 * fee > cfg.budgets.per_request.max_usd  # fees alone would pass the model cap
+    assert res.cost_usd >= 3 * fee  # but the tracked cost includes them
+
+
+async def test_benchmark_executor_counts_model_tokens_only(cfg, gateway):
+    from neuroroute.confidence import ConfidenceScorer
+    from neuroroute.engine import Engine
+    from neuroroute.routes import Executor
+    from tests.conftest import FakeRetriever, FakeWeb, FixedRouter
+
+    ex = Executor(cfg, gateway, FakeRetriever(), FakeWeb(), search_fee_usd=0.0)
+    scorer = ConfidenceScorer(cfg.routing.confidence, gateway, Calibrator(None))
+    eng = Engine(cfg, ex, scorer, FixedRouter(dict.fromkeys(cfg.route_names, 0.9)))
+    res = await eng.answer("Latest champion?", "small_web")
+    web = [s for s in res.steps if s["name"] == "web_search"]
+    assert web[0]["detail"]["searches"] == 1 and web[0]["cost_usd"] == 0.0
+
+
+async def test_latency_cap_cuts_a_running_escalation(cfg, gateway, providers):
+    import asyncio
+    import time
+
+    counter = itertools.count()
+    providers["groq"].script = lambda m, msgs, s, t: f"Answer: {next(counter)}"
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.1"
+    fast = providers["groq"].complete
+
+    async def slow_large(model, messages, **kw):
+        if model.id == cfg.models.models["large"].id:
+            await asyncio.sleep(5)
+        return await fast(model, messages, **kw)
+
+    providers["groq"].complete = slow_large
+    cfg.budgets.per_request.max_ms = 300
+    eng = make_engine(cfg, gateway, probs=dict.fromkeys(cfg.route_names, 0.5) | {"small": 0.7})
+    t0 = time.perf_counter()
+    res = await eng.answer("Hard question?", "auto")
+    assert time.perf_counter() - t0 < 2.0  # not the 5 s the large model would take
+    assert res.final_route == "small" and res.low_confidence and res.escalations == 1
+    stop = [s for s in res.steps if s["kind"] == "budget"]
+    assert stop and "latency cap: 300 ms reached during rung 1" in stop[0]["detail"]["reason"]
+    assert "latency cap" in res.reason

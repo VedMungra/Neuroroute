@@ -55,6 +55,8 @@ def test_answer_response_has_the_documented_fields(api):
     body = api.post("/v1/answer", json={"query": "What is the capital of France?"}).json()
     for field in ("trace_id", "answer", "route", "final_route", "confidence", "low_confidence"):
         assert field in body
+    assert body["complexity"] in ("easy", "moderate", "high-risk")
+    assert body["plan"] and body["plan"][0] == body["route"]
     assert body["cost_usd"] >= 0 and body["latency_ms"] >= 0
     assert all({"kind", "name", "cost_usd"} <= set(s) for s in body["steps"])
 

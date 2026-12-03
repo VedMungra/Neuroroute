@@ -90,6 +90,8 @@ class WebConfig(BaseModel):
     # Time-sensitive questions search news from this window first ("day", "week", "month",
     # "year"); None searches the open web only.
     recent_window: Literal["day", "week", "month", "year"] | None = "year"
+    # Fee per search request, added to the trace's cost (0 tracks model tokens only).
+    usd_per_search: float = 0.0
 
 
 class CacheConfig(BaseModel):

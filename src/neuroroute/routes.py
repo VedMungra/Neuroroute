@@ -79,12 +79,16 @@ class Executor:
         retriever: Retriever | None,
         web: WebSearch | None,
         today: Callable[[], date] = date.today,
+        search_fee_usd: float | None = None,
     ):
         self.cfg = cfg
         self.gw = gateway
         self.retriever = retriever
         self.web = web
         self.today = today  # eval pins this so replayed prompts stay identical
+        self.search_fee_usd = (
+            cfg.routing.web.usd_per_search if search_fee_usd is None else search_fee_usd
+        )
 
     # -- context -----------------------------------------------------------------------
     async def _context(self, plan: Plan, query: str, trace: Trace, rung: int):
@@ -119,10 +123,19 @@ class Executor:
             )
         if "web" in plan.tools and self.web is not None:
             t0 = time.perf_counter()
+            searches = 0
+
+            def count_search() -> None:
+                nonlocal searches
+                searches += 1
+
             try:
                 recent = is_time_sensitive(query) and self.cfg.routing.web.recent_window
                 res = await self.web.search(
-                    query, self.cfg.routing.web.max_results, recent_window=recent or None
+                    query,
+                    self.cfg.routing.web.max_results,
+                    recent_window=recent or None,
+                    on_call=count_search,
                 )
                 for r in res:
                     date = f" ({r.published})" if r.published else ""
@@ -139,11 +152,13 @@ class Executor:
                 detail = {"results": len(res), "recent_window": recent or None}
             except Exception as e:
                 detail = {"error": str(e)[:200]}
+            detail["searches"] = searches  # each one is billed, even if a later one failed
             trace.add(
                 Step(
                     kind="tool",
                     name="web_search",
                     rung=rung,
+                    cost_usd=searches * self.search_fee_usd,
                     latency_ms=(time.perf_counter() - t0) * 1000,
                     detail=detail,
                 )

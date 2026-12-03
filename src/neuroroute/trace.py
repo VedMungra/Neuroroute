@@ -39,7 +39,14 @@ class Trace:
 
     @property
     def cost_usd(self) -> float:
+        """Everything this request cost: model calls and tool fees (web search)."""
         return sum(s.cost_usd for s in self.steps)
+
+    @property
+    def model_cost_usd(self) -> float:
+        """Model calls only (answers, samples, verifier, transcription): what the per-request
+        cap limits, as it did when the benchmark ran."""
+        return sum(s.cost_usd for s in self.steps if s.kind != "tool")
 
     @property
     def elapsed_ms(self) -> float:

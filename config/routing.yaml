@@ -18,9 +18,10 @@ router:
 confidence:
   calibrator_path: models/calibrator_v1.joblib
   accept: 0.75         # calibrated confidence needed to return without escalating
-  # Router p for the chosen route at or above this: one answer, no checks. On validation the
-  # checks (extra samples, verifier, escalation) were about half the cost, and skipping them
-  # above 0.90 kept accuracy the same. Remove the line to always check.
+  # Router p for the chosen route at or above this: one answer, no sampling or verifier (a
+  # free answer check still runs, see checks.py). Chosen with tau by 5-fold cross-validation
+  # (docs/cv.md): the checks run on the questions where no route reaches tau. Remove the line
+  # to always run the full check.
   skip_above: 0.80
   samples:             # self-consistency samples per tier (1 = no sampling)
     small: 3
@@ -50,6 +51,10 @@ web:
   # Questions about recent events ("latest", "this year", "2026") search news from this
   # window first, so old "who won the last..." pages don't crowd out the new answer.
   recent_window: year
+  # Tavily pay-as-you-go price of one basic search (December 2026); the free plan covers
+  # 1,000 a month. Added to live traces and the daily cap. The benchmark counts model tokens
+  # only and reports search fees separately (docs/results.md).
+  usd_per_search: 0.008
 
 cache:
   ttl_s: 86400

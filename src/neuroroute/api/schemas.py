@@ -53,3 +53,5 @@ class AnswerResponse(BaseModel):
     router_probs: dict[str, float] | None = None
     sources: list[dict[str, Any]] = []
     steps: list[StepOut] = []
+    complexity: str | None = None  # easy | moderate | high-risk (auto mode only)
+    plan: list[str] = []  # the chosen route, then the rungs it may escalate to

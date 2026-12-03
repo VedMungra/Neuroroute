@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import hashlib
 from collections import defaultdict
+from collections.abc import Callable
 from pathlib import Path
 
 from neuroroute.eval.data import DATA, QUERIES, read_jsonl, write_jsonl
@@ -27,14 +28,18 @@ class CachedWebSearch(WebSearch):
         self.replay = replay
 
     async def search(
-        self, query: str, max_results: int = 4, recent_window: str | None = None
+        self,
+        query: str,
+        max_results: int = 4,
+        recent_window: str | None = None,
+        on_call: Callable[[], None] | None = None,
     ) -> list[WebResult]:
         raw = f"{max_results}|{query}" + (f"|{recent_window}" if recent_window else "")
         key = "web:" + hashlib.sha256(raw.encode()).hexdigest()
         hit = self.replay.get_json(key)
         if hit is not None:
-            return [WebResult(**r) for r in hit]
-        res = await self.inner.search(query, max_results, recent_window)
+            return [WebResult(**r) for r in hit]  # replayed: no billed search
+        res = await self.inner.search(query, max_results, recent_window, on_call)
         self.replay.put_json(key, [r.__dict__ for r in res])
         return res
 

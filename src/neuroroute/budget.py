@@ -18,6 +18,9 @@ class RequestBudget:
     def elapsed_ms(self) -> float:
         return (self.clock() - self.t0) * 1000
 
+    def remaining_ms(self) -> float:
+        return max(0.0, self.max_ms - self.elapsed_ms())
+
     def allows(self, spent_usd: float, next_estimate_usd: float) -> tuple[bool, str]:
         if spent_usd + next_estimate_usd > self.max_usd:
             return False, (

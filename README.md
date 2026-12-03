@@ -173,6 +173,9 @@ cd web && npm test                                     # dashboard
 SMOKE_URL=https://<host> uv run pytest -m smoke        # a live deployment, through Caddy
 ```
 
+By hand: [docs/manual-testing.md](docs/manual-testing.md) walks through every feature with the
+expected result at each step.
+
 | Layer | What it checks |
 | --- | --- |
 | Unit | Router policy, confidence, escalation, budgets, cache, gateway retries and fallback, circuit breaker, scorers, calculator |

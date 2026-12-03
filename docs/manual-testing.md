@@ -1,0 +1,177 @@
+# Manual testing guide
+
+A hands-on walk through every feature, with what you should see at each step. Tick the boxes
+as you go. Every new question is a real model call (usually under $0.001); asking the same
+question again is served from the cache for free. The whole guide costs about $0.01 to $0.02.
+
+## 0. Before you start
+
+The stack runs in Docker (`docker compose ps` in `D:\neuroroute` should show api, web, redis,
+qdrant and postgres as running).
+
+Open the site in either place:
+
+- **Browser pane:** `http://localhost:8088` (the production dashboard image on plain HTTP).
+- **Your own Chrome or Edge:** `http://localhost:8088` as well. Use this one for audio (section
+  7): the browser pane may not have a microphone.
+
+If `localhost:8088` does not load, start the site container in PowerShell:
+
+```powershell
+docker run --rm -d --name neuroroute-site --network neuroroute_default -e DOMAIN=http://localhost:8088 -p 8088:8088 neuroroute-web
+```
+
+`https://localhost` also works in your own browser once you accept the local certificate
+warning.
+
+## 1. Read an answer (Playground)
+
+Ask **What is the capital of Australia?** in `auto (router)` mode.
+
+- [ ] **Answer:** Canberra.
+- [ ] **Chips:** `route: …`, and `no large model` when only the 20B model was used.
+- [ ] **Confidence bar** with the `accept ≥ 0.75` mark.
+- [ ] **Cost** in $ and ₹, **latency**, and a **trace** link.
+- [ ] **Reason line**, for example `cheapest route with p ≥ τ (0.80 ≥ 0.80); checks skipped`.
+- [ ] **Router chart** on the right: predicted success for each of the 6 routes, with the τ = 0.8
+  line. The chosen route is the cheapest one at or above the line.
+- [ ] **Route timeline:** router decision → (retrieval or web search) → answer, each step with
+  model, tokens, cost and time.
+
+Known display bug: when the checks are skipped, the timeline's confidence step shows
+`calibrated NaN · raw NaN`. It should say the checks were skipped.
+
+## 2. One question per route (auto mode)
+
+| Ask | Expect |
+| --- | --- |
+| A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make? (the **Math** button) | **$480**, small model, about 1 s |
+| How did Genghis Khan observe the surrender terms after Samarkand fell? | Route **small_rag**; **Sources** shows the indexed passage; the answer says he reneged or executed the soldiers |
+| How high is Victoria's Mount Bogong? | small_rag; **1,986 m** |
+| Who won the most recent Formula 1 drivers' championship? (the **Current events** button) | Route **small_web**; **Kimi Antonelli**; Sources list dated news articles |
+| What was the Song dynasty's capital? | **Hangzhou** |
+
+- [ ] Each answer is right and the route matches the table.
+- [ ] Web answers show source titles, links and dates; retrieval answers show passages.
+
+Note: the **Document** demo button currently goes to web search instead of retrieval (its
+question is not one the router recognises as a document question). Use the Genghis Khan
+question to see retrieval.
+
+## 3. Modes: fixed pipeline and forced routes
+
+Use the mode menu next to **Ask**.
+
+- [ ] **fixed pipeline** + "What is the capital of Australia?" → route `large_rag`, cost around
+  $0.0003 to $0.0004: compare it with the auto answer in section 1. This is the baseline
+  NeuroRoute is measured against.
+- [ ] **force: small_math** + the muffin question → the timeline shows a **calculator** step with the
+  model's expression and the evaluated value (480).
+- [ ] **force: large** + any question → answered by `openai/gpt-oss-120b`, no `no large model` chip.
+- [ ] Forced and fixed modes give one answer with no confidence check (the confidence bar is
+  empty). Only `auto` checks and escalates.
+
+## 4. Cache
+
+- [ ] Ask **What is the capital of Australia?** again in auto mode → `cache hit` chip, cost $0,
+  a few milliseconds.
+- [ ] Ask **what is the capital of australia** (lower case, no question mark) → still a cache hit:
+  the cache normalises the text.
+- [ ] Change the mode to `fixed pipeline` and ask it again → not a cache hit; each mode is cached
+  separately.
+
+## 5. Confidence checks and escalation (auto mode)
+
+The full checks (3 samples, the Claude Haiku verifier in the borderline band, escalation) run
+only when no route reaches τ = 0.8. These questions escalated in the benchmark; the models
+sample with some randomness, so the exact steps can differ between tries.
+
+- [ ] **How is packet mode communication implemented?** → starts on `small_rag`; expect
+  **sample** steps, a **verifier** step, and possibly an **escalate** step to `large_rag`
+  (`answered by: large_rag` and `1 escalation` chips).
+- [ ] **How many times was Boris Becker runner-up in the Men's Singles at Wimbledon?** → checks
+  run on `small_web`; the expected answer is **4**.
+- [ ] **If a train leaves at 14:35 and the trip takes 3 hours 50 minutes with a 25-minute delay,
+  and the clocks go back one hour during the journey, what time does it arrive by the local
+  clock?** (the **Hard** button) → the correct answer is **17:50**. Watch whether it is checked
+  or escalated.
+- [ ] Where checks ran, the timeline's confidence step shows `calibrated … · raw … · agreement …
+  · verifier …`, and the confidence bar matches the calibrated value.
+
+## 6. Input handling
+
+- [ ] Empty box or spaces only → **Ask** stays disabled.
+- [ ] **Ctrl+Enter** in the box sends the question.
+- [ ] Paste more than 4,000 characters → a red error box saying the query is too long; no
+  answer, no cost.
+
+## 7. Audio (in your own browser at http://localhost:8088)
+
+- [ ] Click **Record**, allow the microphone, say "What is the capital of France?", click **Stop**.
+- [ ] Expect `heard: "What is the capital of France?"` above the answer **Paris**, and a
+  **transcribe** step (Whisper) at the top of the timeline.
+- [ ] Record silence or noise → either an answer to whatever Whisper heard, or a plain error
+  ("the audio could not be transcribed"); never a raw provider message.
+
+## 8. Traces, Metrics and Benchmark pages
+
+- [ ] **Traces:** your questions are listed newest first, with route, cost and cache hits.
+  Click one → its full step list on the right. The URL changes to `#/traces/<id>`; reloading
+  that URL opens the same trace.
+- [ ] **Metrics:** the request count includes your questions; also cost saved against the fixed
+  pipeline, p50/p95 latency, escalation rate, cache hit rate and the route-mix chart.
+- [ ] **Benchmark:** "Held-out fresh test split · 158 queries"; the headline (9.5 points more
+  accurate, 36% cheaper); the **Without current events** card (82.9% vs 84.3%, 38% cheaper);
+  the **What the confidence checks added** card; the results table; the cost-vs-accuracy chart
+  with the τ sweep; significance; route mix.
+
+## 9. The API directly (optional)
+
+Open `http://localhost:8000/docs` for the interactive API docs, or use PowerShell:
+
+```powershell
+Invoke-RestMethod http://localhost:8000/health
+Invoke-RestMethod http://localhost:8000/v1/config
+Invoke-RestMethod http://localhost:8000/v1/answer -Method Post -ContentType application/json -Body '{"query": "What is the capital of Japan?"}'
+```
+
+- [ ] `/health` → `status: ok`, `router: knn`, `calibrated: True`.
+- [ ] `{"query": "   "}` → HTTP 422; `{"query": "hi", "mode": "nope"}` → HTTP 400.
+
+## 10. Provider fallback (chaos test)
+
+This blocks the large model as if its provider were down.
+
+1. Open `D:\neuroroute\.env` in an editor, add the line `CHAOS_BLOCK_TIERS=large`, save.
+2. In PowerShell, in `D:\neuroroute`: `docker compose up -d api` (restarts the API, about 30 s).
+3. - [ ] **force: large** + "Who painted the Mona Lisa?" → answered anyway, with the
+     `provider fallback` chip; the timeline shows a **fallback** step ("blocked (chaos test)")
+     and the answer comes from `anthropic/claude-haiku-5.5`.
+4. Remove the line from `.env`, save, and run `docker compose up -d api` again.
+
+## 11. Daily spending cap
+
+1. Add `DAILY_BUDGET_USD=0.0005` to `.env`, save, run `docker compose up -d api`.
+2. - [ ] Ask two or three **new** questions → once about $0.0005 has been spent, the red box
+     says "this demo's daily budget ($0.00) is used up; it resets at 00:00 UTC".
+   - [ ] Ask a question you asked before → still answered from the cache.
+3. Remove the line, save, run `docker compose up -d api`.
+
+## 12. Resilience: a service goes down
+
+Run these in PowerShell in `D:\neuroroute`, one at a time, and bring each service back after.
+
+- [ ] **Postgres down:** `docker compose stop postgres` → questions are still answered (traces
+  are not saved); the Traces and Metrics pages show an error; `/health` reports
+  `degraded`. Then `docker compose start postgres` → everything works again.
+- [ ] **Qdrant down:** `docker compose stop qdrant` → **force: small_rag** + the Genghis Khan
+  question is still answered, without sources; the retrieval step in the timeline shows the
+  error. Then `docker compose start qdrant`.
+- [ ] **Redis down:** `docker compose stop redis` → known gap: requests are expected to fail
+  while Redis is down, because the rate limiter and cache need it. Then `docker compose start
+  redis`. (Redis missing at start-up is handled: the API falls back to in-memory state.)
+
+## Found something?
+
+Note the question, the mode, and the trace ID from the answer card, and what you expected.
+The trace ID opens the exact steps on the Traces page.

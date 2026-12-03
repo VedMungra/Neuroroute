@@ -57,7 +57,8 @@ def numeric_match(pred: str, gold: str | float) -> bool:
     g = gold if isinstance(gold, float | int) else extract_number(str(gold))
     if p is None or g is None:
         return False
-    return abs(p - g) <= 1e-6 * max(1.0, abs(g))
+    # Absolute tolerance for float noise only: a relative one let 1000001 match 1000000.
+    return abs(p - g) <= 1e-6 + 1e-12 * abs(g)
 
 
 def score(category: str, pred: str, gold) -> dict:

@@ -40,6 +40,8 @@ def _eval(node: ast.AST) -> float:
     if isinstance(node, ast.Expression):
         return _eval(node.body)
     if isinstance(node, ast.Constant) and type(node.value) in (int, float):
+        if not math.isfinite(node.value) or abs(node.value) > MAX_ABS:
+            raise CalcError("number out of range")
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in _BINOPS:
         left, right = _eval(node.left), _eval(node.right)
@@ -60,7 +62,14 @@ def _eval(node: ast.AST) -> float:
         and node.func.id in _FUNCS
         and not node.keywords
     ):
-        return _FUNCS[node.func.id](*[_eval(a) for a in node.args])
+        args = [_eval(a) for a in node.args]
+        try:  # wrong arity, sqrt(-1), round(x, 10**6): the model's mistake, not a crash
+            out = _FUNCS[node.func.id](*args)
+        except (TypeError, ValueError, OverflowError) as e:
+            raise CalcError(f"{node.func.id}: {e}") from e
+        if not math.isfinite(out) or abs(out) > MAX_ABS:
+            raise CalcError("result out of range")
+        return out
     raise CalcError(f"not allowed: {type(node).__name__}")
 
 

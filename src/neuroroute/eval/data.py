@@ -227,7 +227,8 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
 
     fresh = fact + math + doc + current
     for q in fresh:
-        assert q["id"] not in used, q["id"]
+        if q["id"] in used:  # not assert: python -O would drop the check
+            raise SystemExit(f"fresh item {q['id']} is already in the development set")
         q["split"] = "fresh"
     write_jsonl(QUERIES, existing + fresh)
     write_jsonl(PASSAGES, passages)

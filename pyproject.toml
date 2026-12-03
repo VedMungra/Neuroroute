@@ -58,6 +58,8 @@ dev = [
     "ruff>=0.8",
     "pre-commit>=4.0",
     "locust>=2.32",
+    "pytest-cov>=6.0",
+    "hypothesis>=6.120",
 ]
 
 [build-system]
@@ -73,8 +75,15 @@ target-version = "py312"
 src = ["src", "tests"]
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF"]
+select = ["E", "F", "I", "B", "UP", "SIM", "ASYNC", "RUF", "S"]
 ignore = ["B008", "RUF001", "RUF002", "RUF003"]
+
+[tool.ruff.lint.per-file-ignores]
+# pytest asserts are the point of a test
+"tests/**" = ["S101"]
+# random here samples datasets and load-test queries, never anything secret
+"src/neuroroute/eval/**" = ["S311"]
+"locustfile.py" = ["S311"]
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

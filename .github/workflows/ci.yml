@@ -90,5 +90,6 @@ jobs:
       - run: docker compose build
       - name: Production overrides are valid and expose only Caddy
         run: |
+          cp .env.example .env  # compose requires the file; the example holds no keys
           DOMAIN=example.test docker compose -f docker-compose.yml -f docker-compose.prod.yml config > prod.yml
           test "$(grep -c 'published:' prod.yml)" -eq 2

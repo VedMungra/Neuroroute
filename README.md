@@ -79,7 +79,10 @@ docker compose up -d --build  # API, Redis, Qdrant, Postgres, dashboard behind C
 ```
 
 - Dashboard: <https://localhost> (Caddy's local certificate) · API: <http://localhost:8000/docs>
-- Before a router is trained the API uses a rule-based router, so it works on day one.
+- The frozen router and calibrator are in `models/` (hashes in `models/frozen.sha256`);
+  without them the API falls back to a rule-based router.
+- Public server: [deploy/azure.md](deploy/azure.md) (one Ubuntu VM, only Caddy exposed, and a
+  daily spending cap set with `DAILY_BUDGET_USD`).
 
 ```bash
 curl -s localhost:8000/v1/answer -H 'content-type: application/json' \

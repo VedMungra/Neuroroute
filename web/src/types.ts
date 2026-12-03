@@ -113,6 +113,11 @@ export interface Benchmark {
       escalated: number;
       extra_cost_pct: number;
     };
+    web_search?: {
+      usd_per_search: number;
+      free_per_month: number;
+      strategies: Record<string, { n: number; questions: number; avg_cost_usd: number }>;
+    };
   };
 }
 

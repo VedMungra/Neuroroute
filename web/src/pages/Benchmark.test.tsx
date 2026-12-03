@@ -23,6 +23,10 @@ describe("Benchmark page", () => {
     expect(screen.getByTestId("checks").textContent).toContain(
       `${results.breakdown.checks.escalated} escalated`,
     );
+    const ws = results.breakdown.web_search;
+    const fees = screen.getByTestId("web-search-fees").textContent;
+    expect(fees).toContain(`${ws.strategies.neuroroute.questions} of ${ws.strategies.neuroroute.n} questions`);
+    expect(fees).toContain("$0.001862");
   });
 
   it("explains how to create results when there are none yet", async () => {

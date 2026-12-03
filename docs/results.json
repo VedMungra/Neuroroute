@@ -483,6 +483,27 @@
       "broken_by_checks": 0,
       "escalated": 4,
       "extra_cost_pct": 45.833721013591955
+    },
+    "web_search": {
+      "usd_per_search": 0.008,
+      "free_per_month": 1000,
+      "strategies": {
+        "neuroroute": {
+          "n": 158,
+          "questions": 32,
+          "avg_cost_usd": 0.0002420503797468355
+        },
+        "neuroroute_no_escalation": {
+          "n": 158,
+          "questions": 32,
+          "avg_cost_usd": 0.00016597696202531648
+        },
+        "fixed": {
+          "n": 158,
+          "questions": 0,
+          "avg_cost_usd": 0.0003799048734177215
+        }
+      }
     }
   }
 }

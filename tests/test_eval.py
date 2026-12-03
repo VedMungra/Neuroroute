@@ -137,6 +137,39 @@ def test_breakdown_leaves_out_current_events_and_counts_check_effects():
     assert "## Without current events" in text and "## What the confidence checks added" in text
 
 
+def test_web_search_fees_count_web_routes_and_add_the_per_search_price():
+    from neuroroute.eval.report import TAVILY_USD_PER_SEARCH, _breakdown_lines, breakdown
+
+    def row(strategy, i, cat, route, final_route, cost):
+        return {
+            "strategy": strategy,
+            "id": i,
+            "category": cat,
+            "correct": True,
+            "cost_usd": cost,
+            "route": route,
+            "final_route": final_route,
+        }
+
+    rows = [
+        row("fixed", "c1", "current", "large_rag", "large_rag", 0.0004),
+        row("neuroroute", "c1", "current", "small_web", "small_web", 0.0002),
+        row("fixed", "f1", "fact", "large_rag", "large_rag", 0.0004),
+        row("neuroroute", "f1", "fact", "small", "small", 0.0001),
+        row("fixed", "d1", "doc", "large_rag", "large_rag", 0.0004),
+        row("neuroroute", "d1", "doc", "small_rag", "small_web", 0.0003),  # escalated onto web
+    ]
+    ws = breakdown(rows)["web_search"]
+    nr, fx = ws["strategies"]["neuroroute"], ws["strategies"]["fixed"]
+    assert (nr["questions"], nr["n"], fx["questions"]) == (2, 3, 0)
+    assert ws["usd_per_search"] == TAVILY_USD_PER_SEARCH
+    text = "\n".join(_breakdown_lines(breakdown(rows)))
+    assert "## Web search fees" in text and "2 of 3" in text
+    with_fees = 0.0002 + TAVILY_USD_PER_SEARCH * 2 / 3
+    assert f"${with_fees:.6f}" in text
+    assert "above it, NeuroRoute costs more per question" in text
+
+
 def test_headline_claims_only_what_the_tests_support():
     from neuroroute.eval.report import headline
 

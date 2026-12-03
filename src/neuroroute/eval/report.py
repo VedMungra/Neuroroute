@@ -10,6 +10,10 @@ import numpy as np
 DOCS = Path("docs")
 FIG = DOCS / "figures"
 INR_PER_USD = 95
+# Tavily pay-as-you-go price for one basic search (1 credit), checked December 2026. The free
+# plan includes 1,000 searches a month. Measured costs count model tokens only.
+TAVILY_USD_PER_SEARCH = 0.008
+TAVILY_FREE_SEARCHES_PER_MONTH = 1000
 
 LABELS = {
     "always_small": "Always small (gpt-oss-20b)",
@@ -186,7 +190,26 @@ def breakdown(rows: list[dict]) -> dict:
             "escalated": sum((nr[i].get("escalations") or 0) > 0 for i in ids),
             "extra_cost_pct": 100 * (cost_nr / cost_ro - 1) if cost_ro else 0.0,
         }
+    out["web_search"] = {
+        "usd_per_search": TAVILY_USD_PER_SEARCH,
+        "free_per_month": TAVILY_FREE_SEARCHES_PER_MONTH,
+        "strategies": {
+            k: {
+                "n": len(by[k]),
+                "questions": sum(_used_web(r) for r in by[k].values()),
+                "avg_cost_usd": float(np.mean([r["cost_usd"] for r in by[k].values()])),
+            }
+            for k in ("neuroroute", "neuroroute_no_escalation", "fixed")
+            if k in by
+        },
+    }
     return out
+
+
+def _used_web(row: dict) -> bool:
+    """The question was routed to, or answered by, a route with web search. A lower bound on
+    searches: an escalation that searched but whose answer was not kept does not show here."""
+    return any("web" in (row.get(k) or "") for k in ("route", "final_route"))
 
 
 def _breakdown_lines(b: dict) -> list[str]:
@@ -222,6 +245,48 @@ def _breakdown_lines(b: dict) -> list[str]:
             f"{c['broken_by_checks']} right answers wrong, {c['escalated']} questions escalated, "
             f"and the cost rose by {c['extra_cost_pct']:.0f}%.",
         ]
+    ws = b.get("web_search")
+    if ws:
+        lines += _web_search_lines(ws)
+    return lines
+
+
+def _web_search_lines(ws: dict) -> list[str]:
+    price, st = ws["usd_per_search"], ws["strategies"]
+
+    def with_fees(s: dict) -> float:
+        return s["avg_cost_usd"] + price * s["questions"] / s["n"]
+
+    lines = [
+        "",
+        "## Web search fees",
+        "",
+        "The costs above count model tokens only. Retrieval searches our own Qdrant index and "
+        "costs nothing per question; web search calls Tavily, which charges per search. "
+        f"Tavily's free plan includes {ws['free_per_month']:,} searches a month; above that, "
+        f"pay-as-you-go is ${price:.3f} per basic search (Tavily pricing, December 2026). "
+        "At that rate:",
+        "",
+        "| Strategy | Questions with a web search | Model cost per query | With search fees |",
+        "| --- | --- | --- | --- |",
+        *[
+            f"| {LABELS[k]} | {s['questions']} of {s['n']} | ${s['avg_cost_usd']:.6f} | "
+            f"${with_fees(s):.6f} |"
+            for k, s in st.items()
+        ],
+        "",
+        "The counts are lower bounds: a recent-news search that finds nothing is followed by an "
+        "open-web search, and an escalation to the top rung searches again.",
+    ]
+    nr, fx = st.get("neuroroute"), st.get("fixed")
+    if nr and fx:
+        lines[-1] += (
+            " Within the free plan, NeuroRoute is cheaper than the fixed pipeline; above it, "
+            "NeuroRoute costs more per question, because the fixed pipeline never searches the "
+            "web."
+            if with_fees(nr) > with_fees(fx)
+            else " NeuroRoute stays cheaper than the fixed pipeline even at the paid rate."
+        )
     return lines
 
 
@@ -243,7 +308,8 @@ def write(results: dict) -> None:
         "",
         f"Held-out {split} split, {results['n_test']} queries, run on {results['date']}. "
         f"τ = {results['tau']:.2f}, accept = {results['accept']:.2f}. "
-        "Latency is end-to-end, rebuilt from the recorded latency of each call.",
+        "Latency is end-to-end, rebuilt from the recorded latency of each call. Costs are "
+        "model tokens only; web search fees are covered under *Web search fees*.",
         "",
         f"**{results['headline']}**",
         "",

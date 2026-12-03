@@ -28,6 +28,11 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
 - Most of the accuracy gain is current events (100% against 6%): the router sends them to web
   search, which the fixed pipeline does not have. Without them (140 questions) NeuroRoute is as
   accurate within noise (82.9% against 84.3%, p = 0.75) and 38% cheaper (95% CI 15% to 56%).
+- Costs count model tokens only. Web search (Tavily) is free for 1,000 searches a month; above
+  that it is $0.008 a search, and NeuroRoute searched on 32 of the 158 questions, which would
+  bring it to about $0.0019 a question, more than the fixed pipeline (which never searches).
+  Retrieval runs on our own index and has no fee. See
+  [results.md, Web search fees](docs/results.md#web-search-fees).
 - The confidence checks and escalation changed no answer on this split and added 46% to the
   cost: the router alone was as accurate at 56% below the fixed pipeline. See
   [design-decisions.md](docs/design-decisions.md), section 9.

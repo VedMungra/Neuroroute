@@ -1,6 +1,6 @@
 # Results
 
-Held-out fresh test split, 158 queries, run on 2026-12-02. τ = 0.80, accept = 0.75. Latency is end-to-end, rebuilt from the recorded latency of each call.
+Held-out fresh test split, 158 queries, run on 2026-12-02. τ = 0.80, accept = 0.75. Latency is end-to-end, rebuilt from the recorded latency of each call. Costs are model tokens only; web search fees are covered under *Web search fees*.
 
 **Against the fixed pipeline, NeuroRoute was 9.5 points more accurate (McNemar p = 0.006) and 36% cheaper (95% CI 16% to 52%); p95 latency showed no clear change (95% CI -206% to 39% reduction).**
 
@@ -37,6 +37,18 @@ The fixed pipeline has no web search, so it cannot answer current-events questio
 ## What the confidence checks added
 
 Full NeuroRoute against the router-only ablation on the same 158 questions: the checks turned 0 wrong answers right and 0 right answers wrong, 4 questions escalated, and the cost rose by 46%.
+
+## Web search fees
+
+The costs above count model tokens only. Retrieval searches our own Qdrant index and costs nothing per question; web search calls Tavily, which charges per search. Tavily's free plan includes 1,000 searches a month; above that, pay-as-you-go is $0.008 per basic search (Tavily pricing, December 2026). At that rate:
+
+| Strategy | Questions with a web search | Model cost per query | With search fees |
+| --- | --- | --- | --- |
+| NeuroRoute | 32 of 158 | $0.000242 | $0.001862 |
+| NeuroRoute, router only (ablation) | 32 of 158 | $0.000166 | $0.001786 |
+| Always large + RAG (fixed pipeline) | 0 of 158 | $0.000380 | $0.000380 |
+
+The counts are lower bounds: a recent-news search that finds nothing is followed by an open-web search, and an escalation to the top rung searches again. Within the free plan, NeuroRoute is cheaper than the fixed pipeline; above it, NeuroRoute costs more per question, because the fixed pipeline never searches the web.
 
 ## Per category accuracy
 

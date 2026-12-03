@@ -59,6 +59,27 @@ function Breakdown({ b }: { b: NonNullable<Benchmark["breakdown"]> }) {
           </p>
         </div>
       )}
+      {b.web_search && <WebSearchFees ws={b.web_search} />}
+    </div>
+  );
+}
+
+/** The measured costs are model tokens only; Tavily charges per web search above its free plan. */
+function WebSearchFees({ ws }: { ws: NonNullable<NonNullable<Benchmark["breakdown"]>["web_search"]> }) {
+  const nr = ws.strategies.neuroroute;
+  const fx = ws.strategies.fixed;
+  if (!nr || !fx) return null;
+  const withFees = (s: typeof nr) => s.avg_cost_usd + (ws.usd_per_search * s.questions) / s.n;
+  return (
+    <div className="card text-sm md:col-span-2" data-testid="web-search-fees">
+      <h3 className="mb-1 font-semibold">Web search fees</h3>
+      <p className="text-slate-600">
+        The costs on this page count model tokens only. Retrieval searches our own index and has no fee; web search
+        calls Tavily, free for {ws.free_per_month.toLocaleString("en-US")} searches a month, then $
+        {ws.usd_per_search.toFixed(3)} a search. NeuroRoute searched on {nr.questions} of {nr.n} questions: at the
+        paid rate that is <b>${withFees(nr).toFixed(6)}</b> a question, against <b>${withFees(fx).toFixed(6)}</b> for
+        the fixed pipeline, which never searches.
+      </p>
     </div>
   );
 }

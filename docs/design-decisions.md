@@ -107,6 +107,35 @@ router alone is the better trade. The frozen design is reported as it was; chang
 mean choosing on the test set. The evidence points to `skip_above` below τ, or no checks at all
 in `auto` mode, as the next change, to be chosen by cross-validation and tested on new questions.
 
+## 10. After the freeze: matching the SNH-AI-02 stages
+
+Checking the design against the brief's required architecture (input, complexity estimator,
+model/tool graph, execution, confidence check, escalation/termination) found four gaps. Each
+fix was checked against the saved benchmark answers; none changes a benchmark answer, so the
+results in `results.md` stand as measured.
+
+- **A confidence check on every answer.** The fast path returned the router's pick unchecked.
+  It now runs a free check (`checks.py`, no model call): an empty answer, a refusal ("Unknown.",
+  "unable to determine") or a how-many question answered without a number escalates from rung 1
+  instead of being returned. Over all 2,807 saved oracle answers it flags 71, and all 71 are
+  wrong; it flags none of the 144 answers NeuroRoute returned on the fast path in the fresh test.
+- **The estimate and the graph made visible.** Every auto answer now carries `complexity`
+  (`easy`: the small model alone is trusted; `moderate`: a trusted route needs retrieval, web
+  search or the large model; `high-risk`: no route reaches τ, so the full check runs) and `plan`
+  (the chosen route, then its escalation ladder). They are labels on the router's existing
+  decision and change no routing.
+- **Web search fees in the tracked cost.** Live traces now price each Tavily request
+  (`routing.web.usd_per_search`, $0.008) and count it toward the daily cap. The $0.01
+  per-request cap still counts model calls only, as it did in the benchmark, so a web question
+  can still escalate; the benchmark executor keeps model-token-only costs and reports fees
+  separately (`results.md`, Web search fees).
+- **A hard latency cap.** The 20 s cap only stopped new rungs from starting, and one fresh-test
+  question took 27 s. A running escalation (rung 1 or 2) is now cancelled at 20 s and the best
+  answer so far is returned. That question's answer came from rung 0, so it would be the same,
+  only faster. The first rung always gets its full chance, bounded by each model's timeout.
+
+Still missing from the brief: vision input.
+
 ## Things deliberately left out
 
 - **LiteLLM**: its PyPI package was compromised twice in 2026. The adapters are about 100 lines

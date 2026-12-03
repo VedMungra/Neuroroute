@@ -48,13 +48,15 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
 flowchart LR
     Q[Query or audio] --> R[Router<br/>P success per route]
     R --> P{Any route<br/>with p ≥ τ?}
-    P -- "yes: cheapest such route" --> ONE[One answer,<br/>no checks] --> OUT
+    P -- "yes: cheapest such route" --> ONE[One answer] --> FC{Free answer check:<br/>empty, refusal,<br/>missing number?}
+    FC -- passed --> OUT
+    FC -- failed --> E
     P -- "no: most likely route" --> A[Answer<br/>3 samples on small]
     A --> C{Calibrated<br/>confidence ≥ accept?}
     C -- yes --> OUT[Answer + trace]
     C -- no, budget left --> E[Escalate one rung<br/>large model → Haiku 5.5 + RAG + web]
     E --> C
-    C -- no, budget spent --> LOW[Best answer,<br/>low confidence] --> OUT
+    C -- no, budget or 20 s spent --> LOW[Best answer,<br/>low confidence] --> OUT
 ```
 
 | Route | Components | Typical query |
@@ -73,6 +75,43 @@ circuit breaker per provider and a Groq ⇄ OpenRouter fallback.
 
 More: [docs/architecture.md](docs/architecture.md) ·
 [docs/design-decisions.md](docs/design-decisions.md)
+
+## SNH-AI-02 compatibility
+
+**Required architecture**
+
+| Stage in the brief | NeuroRoute | Code | Visible in the dashboard |
+| --- | --- | --- | --- |
+| Input | Text or audio; Whisper transcribes audio, and the router knows the question was spoken | `api/app.py` | `transcribe` step, "heard:" line |
+| Complexity Estimator | kNN router: each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk` | `router/`, `engine.py` | `complexity:` chip, router chart |
+| Model/Tool Graph Generation | The cheapest route (model + tool) the router trusts, then its escalation ladder: a path through 6 routes × 3 rungs. NeuroRoute selects from this fixed graph rather than inventing new ones, which is what makes the choice learnable and testable. | `router/policy.py`, `escalation.py` | `planned path:` line |
+| Execution | Tools (retrieval, web search, calculator), then model calls with retries, a circuit breaker per provider and provider fallback | `routes.py`, `providers/gateway.py` | Route timeline |
+| Confidence Check | Every auto answer is checked: a free answer check on the fast path; self-consistency over 3 samples, a Claude Haiku verifier in the borderline band and an isotonic calibrator when the router is unsure | `checks.py`, `confidence.py` | Confidence bar, `confidence` step |
+| Escalation/Termination | Stops at calibrated confidence ≥ 0.75; otherwise climbs at most 2 rungs within $0.01 and 20 s, then returns the best answer marked low confidence | `engine.py`, `budget.py` | `escalate` and `budget` steps, `low confidence` chip |
+
+**The brief's example, measured** on the fresh test split (158 questions, median latency):
+
+| Complexity | Brief | NeuroRoute | Cost per query | Accuracy |
+| --- | --- | --- | --- | --- |
+| Easy: small model alone | 120 ms | 0.57 s (58 questions) | $0.000048 | 55/58 |
+| Moderate: retrieval, web search or the large model | 600 ms | 0.54 to 0.66 s (86) | $0.00015 to $0.00038 | 68/86 |
+| High-risk: several models + verification | 2.5 s | 1.7 s (14) | $0.0011 | 11/14 |
+
+Every model call crosses the network to Groq or OpenRouter, so even easy questions take about
+half a second; cached answers return in milliseconds.
+
+**Expected output**
+
+| The brief asks for | Evidence |
+| --- | --- |
+| At least 3 components/models | gpt-oss-20b, gpt-oss-120b, Claude Haiku 5.5, Whisper; Qdrant retrieval, Tavily web search, a calculator |
+| Dynamic routing | Learned kNN router, τ chosen by cross-validation ([design-decisions.md](docs/design-decisions.md), section 3) |
+| Confidence estimation | Calibrated: expected calibration error 0.044 on the fresh split |
+| Cost/latency tracking | Tokens, cost (model calls and web search fees) and milliseconds on every step of every trace; Metrics page |
+| Automatic escalation | Up to 2 rungs; 4 test questions escalated |
+| Measurable improvement over a fixed pipeline | 9.5 points more accurate (McNemar p = 0.006) and 36% cheaper on model costs; see [Results](#results) for the two caveats |
+
+Not covered: **vision**. Images are not accepted; audio is.
 
 ## Run it
 

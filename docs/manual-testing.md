@@ -24,39 +24,59 @@ docker run --rm -d --name neuroroute-site --network neuroroute_default -e DOMAIN
 `https://localhost` also works in your own browser once you accept the local certificate
 warning.
 
+The complexity chip, planned path, answer check and search fees (sections 1 and 2) need the
+API and dashboard images rebuilt after those changes, then the site container restarted:
+
+```powershell
+docker compose up -d --build api web
+```
+
+```powershell
+docker rm -f neuroroute-site
+```
+
+```powershell
+docker run --rm -d --name neuroroute-site --network neuroroute_default -e DOMAIN=http://localhost:8088 -p 8088:8088 neuroroute-web
+```
+
 ## 1. Read an answer (Playground)
 
 Ask **What is the capital of Australia?** in `auto (router)` mode.
 
 - [ ] **Answer:** Canberra.
-- [ ] **Chips:** `route: …`, and `no large model` when only the 20B model was used.
+- [ ] **Chips:** `complexity: easy`, `route: …`, and `no large model` when only the 20B model
+  was used. Complexity is the router's estimate before anything runs: `easy` (small model
+  alone), `moderate` (needs retrieval, web search or the large model), `high-risk` (no route
+  reaches τ, so the full check runs).
+- [ ] **Planned path:** for example `small → large → top_rag_web`, with the route that answered
+  highlighted. Later steps run only if the confidence check fails.
 - [ ] **Confidence bar** with the `accept ≥ 0.75` mark.
 - [ ] **Cost** in $ and ₹, **latency**, and a **trace** link.
-- [ ] **Reason line**, for example `cheapest route with p ≥ τ (0.80 ≥ 0.80); checks skipped`.
+- [ ] **Reason line**, for example `cheapest route with p ≥ τ (0.80 ≥ 0.80); checks skipped
+  (router p 0.80 ≥ 0.80), answer check passed`.
 - [ ] **Router chart** on the right: predicted success for each of the 6 routes, with the τ = 0.8
   line. The chosen route is the cheapest one at or above the line.
 - [ ] **Route timeline:** router decision → (retrieval or web search) → answer, each step with
   model, tokens, cost and time.
-
-Known display bug: when the checks are skipped, the timeline's confidence step shows
-`calibrated NaN · raw NaN`. It should say the checks were skipped.
+- [ ] The timeline's **router** step adds `complexity …` and `plan …`; its **confidence** step
+  reads `sampling and verifier skipped (router p … ≥ 0.80) · answer check passed`. (Before
+  the rebuild it showed `calibrated NaN · raw NaN`.)
 
 ## 2. One question per route (auto mode)
 
 | Ask | Expect |
 | --- | --- |
 | A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make? (the **Math** button) | **$480**, small model, about 1 s |
-| How did Genghis Khan observe the surrender terms after Samarkand fell? | Route **small_rag**; **Sources** shows the indexed passage; the answer says he reneged or executed the soldiers |
+| How did Genghis Khan observe the surrender terms after Samarkand fell? (the **Document** button) | Route **small_rag**, `complexity: moderate`; **Sources** shows the indexed passage; the answer says he reneged or executed the soldiers |
 | How high is Victoria's Mount Bogong? | small_rag; **1,986 m** |
-| Who won the most recent Formula 1 drivers' championship? (the **Current events** button) | Route **small_web**; **Kimi Antonelli**; Sources list dated news articles |
+| Who won the most recent Formula 1 drivers' championship? (the **Current events** button) | Route **small_web**; **Kimi Antonelli**; Sources list dated news articles; cost about $0.0082, of which $0.008 is the web search fee (the timeline's web_search step shows `1 search`) |
 | What was the Song dynasty's capital? | **Hangzhou** |
 
 - [ ] Each answer is right and the route matches the table.
 - [ ] Web answers show source titles, links and dates; retrieval answers show passages.
 
-Note: the **Document** demo button currently goes to web search instead of retrieval (its
-question is not one the router recognises as a document question). Use the Genghis Khan
-question to see retrieval.
+Before the rebuild, the **Document** button asked a Tesla question that went to web search;
+it now asks the Genghis Khan question, which is about an indexed passage.
 
 ## 3. Modes: fixed pipeline and forced routes
 
@@ -83,8 +103,10 @@ Use the mode menu next to **Ask**.
 ## 5. Confidence checks and escalation (auto mode)
 
 The full checks (3 samples, the Claude Haiku verifier in the borderline band, escalation) run
-only when no route reaches τ = 0.8. These questions escalated in the benchmark; the models
-sample with some randomness, so the exact steps can differ between tries.
+only when no route reaches τ = 0.8; these answers show `complexity: high-risk`. These questions
+escalated in the benchmark; the models sample with some randomness, so the exact steps can
+differ between tries. An escalation that is still running at 20 s is stopped, and the
+timeline shows a **budget** step `latency cap: 20000 ms reached during rung …`.
 
 - [ ] **How is packet mode communication implemented?** → starts on `small_rag`; expect
   **sample** steps, a **verifier** step, and possibly an **escalate** step to `large_rag`
@@ -155,6 +177,7 @@ This blocks the large model as if its provider were down.
 2. - [ ] Ask two or three **new** questions → once about $0.0005 has been spent, the red box
      says "this demo's daily budget ($0.00) is used up; it resets at 00:00 UTC".
    - [ ] Ask a question you asked before → still answered from the cache.
+   - Web search fees count toward the cap, so a single web question ($0.008 fee) uses it up.
 3. Remove the line, save, run `docker compose up -d api`.
 
 ## 12. Resilience: a service goes down

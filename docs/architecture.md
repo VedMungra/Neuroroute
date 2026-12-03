@@ -12,14 +12,16 @@ flowchart TD
     L -- over limit --> X[429]
     L -- ok --> C{Response cache}
     C -- hit --> OUT[Answer + trace]
-    C -- miss --> R[Router: P success per route<br/>embedding + signals]
-    R --> P[Policy: cheapest route with p ≥ τ]
-    P -- "p ≥ skip_above (0.90)" --> ONE[One answer, no checks] --> OUT
+    C -- miss --> R[Complexity estimator: kNN router<br/>P success per route, embedding + signals]
+    R --> P[Graph: cheapest route with p ≥ τ<br/>+ its escalation ladder]
+    P -- "p ≥ skip_above (0.80)" --> ONE[One answer] --> FC{Free answer check<br/>empty, refusal, missing number}
+    FC -- passed --> OUT
+    FC -- failed --> B
     P -- "p < skip_above" --> E0[Rung 0: chosen route<br/>3 samples on the small model]
     E0 --> S[Confidence: agreement<br/>+ verifier in borderline band<br/>→ isotonic calibration]
     S -- "≥ accept" --> OUT
     S -- "< accept" --> B{Budget left?}
-    B -- no --> LOW[Best answer so far,<br/>flagged low confidence] --> OUT
+    B -- "no (cost or 20 s)" --> LOW[Best answer so far,<br/>flagged low confidence] --> OUT
     B -- yes --> E1[Rung 1: same tool, large model]
     E1 --> S
     B -- "yes, after rung 1" --> E2[Rung 2: Claude Haiku 5.5 via OpenRouter<br/>with retrieval + web]
@@ -37,11 +39,12 @@ flowchart TD
 | Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per provider, cross-provider fallback, replay, a trace step per call |
 | Adapters | `providers/groq_provider.py`, `providers/openrouter_provider.py`, `providers/anthropic_provider.py` (optional) | Thin wrappers: Groq SDK, OpenRouter over httpx, Anthropic SDK; token and cost accounting |
 | Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel. Web prompts carry today's date; recent-events questions search the past year's news first |
-| Router | `src/neuroroute/router/` | Per-route classifiers (logistic regression or XGBoost) on bge-small embeddings + signals |
+| Router | `src/neuroroute/router/` | kNN over bge-small embeddings + 11 signals (chosen by cross-validation over logistic regression and XGBoost); its estimate gives the complexity label |
 | Policy | `router/policy.py` | Cheapest route with predicted success ≥ τ, else the highest |
 | Confidence | `src/neuroroute/confidence.py` | Self-consistency agreement, verifier only in the borderline band, isotonic calibration |
+| Answer check | `src/neuroroute/checks.py` | Free check of fast-path answers: empty, refusal, or a how-many question without a number escalates |
 | Ladder | `src/neuroroute/escalation.py` | Up to two rungs: large model with the same tool, then Haiku with retrieval + web |
-| Budget | `src/neuroroute/budget.py` | Per-request cost and latency caps; Redis token bucket shared by all replicas |
+| Budget | `src/neuroroute/budget.py` | Per-request caps ($0.01 of model calls; 20 s, which also cancels a running escalation); daily cap; Redis token bucket shared by all replicas |
 | Engine | `src/neuroroute/engine.py` | One request start to finish; writes the trace |
 | API | `src/neuroroute/api/app.py` | FastAPI; stateless; request ID in every log line |
 | Eval | `src/neuroroute/eval/` | Dataset build, oracle run, training, calibration, τ tuning, benchmark, stats |

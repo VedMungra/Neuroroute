@@ -91,8 +91,11 @@ asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src"]
 # Integration tests need Redis, Postgres and Qdrant: pytest -m integration
-markers = ["integration: needs real Redis, Postgres and Qdrant (tests/integration/compose.yml)"]
-addopts = "-m 'not integration'"
+markers = [
+    "integration: needs real Redis, Postgres and Qdrant (tests/integration/compose.yml)",
+    "smoke: runs against a live deployment (SMOKE_URL)",
+]
+addopts = "-m 'not integration and not smoke'"
 
 [tool.coverage.run]
 source = ["neuroroute"]

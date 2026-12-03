@@ -11,7 +11,8 @@ const DEMOS: { label: string; query: string }[] = [
     query:
       "A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make?",
   },
-  { label: "Document", query: "According to the passage, what did Tesla's alternating current system compete against?" },
+  // A question about an indexed passage, so the router picks retrieval.
+  { label: "Document", query: "How did Genghis Khan observe the surrender terms after Samarkand fell?" },
   { label: "Current events", query: "Who won the most recent Formula 1 drivers' championship?" },
   {
     label: "Hard",
@@ -19,6 +20,35 @@ const DEMOS: { label: string; query: string }[] = [
       "If a train leaves at 14:35 and the trip takes 3 hours 50 minutes with a 25-minute delay, and the clocks go back one hour during the journey, what time does it arrive by the local clock?",
   },
 ];
+
+const COMPLEXITY_STYLE: Record<string, string> = {
+  easy: "bg-emerald-100 text-emerald-800",
+  moderate: "bg-sky-100 text-sky-800",
+  "high-risk": "bg-amber-100 text-amber-900",
+};
+
+const COMPLEXITY_HELP: Record<string, string> = {
+  easy: "The small model alone is predicted to succeed",
+  moderate: "A confident route needs retrieval, web search or the large model",
+  "high-risk": "No route reaches τ, so the full confidence check runs",
+};
+
+/** The model/tool graph for this request: the chosen route, then the rungs it escalates to.
+ * The rung that produced the answer is highlighted; later rungs run only if needed. */
+function PlannedPath({ plan, final }: { plan: string[]; final: string | null }) {
+  return (
+    <div className="text-xs text-slate-600" data-testid="planned-path">
+      <span className="font-medium text-slate-500">planned path: </span>
+      {plan.map((p, i) => (
+        <span key={p}>
+          {i > 0 && <span className="text-slate-400"> → </span>}
+          <span className={p === final ? "rounded bg-blue-50 px-1 font-semibold text-blue-800" : ""}>{p}</span>
+        </span>
+      ))}
+      {plan.length > 1 && <span className="text-slate-400"> · later steps run only if the confidence check fails</span>}
+    </div>
+  );
+}
 
 export default function Playground() {
   const [cfg, setCfg] = useState<AppConfig | null>(null);
@@ -147,6 +177,11 @@ export default function Playground() {
               <div className="mt-1 text-xl font-semibold">{res.answer || <span className="text-slate-400">no answer</span>}</div>
             </div>
             <div className="flex flex-wrap gap-1.5">
+              {res.complexity && (
+                <span className={`chip ${COMPLEXITY_STYLE[res.complexity] ?? "bg-slate-100"}`} title={COMPLEXITY_HELP[res.complexity]}>
+                  complexity: {res.complexity}
+                </span>
+              )}
               <span className="chip bg-blue-100 text-blue-800">route: {res.route}</span>
               {res.final_route !== res.route && <span className="chip bg-amber-100 text-amber-900">answered by: {res.final_route}</span>}
               {res.escalations > 0 && <span className="chip bg-amber-100 text-amber-900">{res.escalations} escalation{res.escalations > 1 ? "s" : ""}</span>}
@@ -155,6 +190,7 @@ export default function Playground() {
               {res.cached && <span className="chip bg-lime-100 text-lime-900">cache hit</span>}
               {!res.used_large && <span className="chip bg-emerald-100 text-emerald-800">no large model</span>}
             </div>
+            {res.plan && res.plan.length > 0 && <PlannedPath plan={res.plan} final={res.final_route} />}
             <ConfidenceMeter value={res.confidence} accept={accept} />
             <div className="grid grid-cols-3 gap-3 text-center">
               <div className="rounded-lg bg-slate-50 p-2">

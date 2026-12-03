@@ -40,6 +40,10 @@ export interface Answer {
   router_probs?: Record<string, number> | null;
   sources: Source[];
   steps: Step[];
+  /** The router's estimate before anything runs (auto mode only). */
+  complexity?: "easy" | "moderate" | "high-risk" | null;
+  /** The chosen route, then the rungs it escalates to if the confidence check fails. */
+  plan?: string[];
 }
 
 export interface TraceSummary extends Omit<Answer, "trace_id" | "steps" | "transcript"> {

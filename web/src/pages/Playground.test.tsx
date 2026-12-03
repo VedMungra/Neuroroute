@@ -25,14 +25,40 @@ const ANSWER = {
   escalations: 0,
   cost_usd: 0.000047,
   latency_ms: 578,
-  reason: "cheapest route with p ≥ τ (0.90 ≥ 0.80); checks skipped",
+  reason: "cheapest route with p ≥ τ (0.90 ≥ 0.80); checks skipped (router p 0.90 ≥ 0.80), answer check passed",
   cached: false,
   fallback: false,
   used_large: false,
   transcript: null,
   sources: [],
+  complexity: "easy",
+  plan: ["small", "large", "top_rag_web"],
   router_probs: { small: 0.9, small_math: 0.1, small_rag: 0.3, small_web: 0.6, large: 0.92, large_rag: 0.9 },
   steps: [
+    {
+      kind: "route",
+      name: "decision",
+      model: null,
+      provider: null,
+      rung: 0,
+      tokens_in: 0,
+      tokens_out: 0,
+      cost_usd: 0,
+      latency_ms: 0,
+      detail: { route: "small", reason: "cheapest route with p ≥ τ (0.90 ≥ 0.80)", complexity: "easy", plan: ["small", "large", "top_rag_web"] },
+    },
+    {
+      kind: "confidence",
+      name: "small",
+      model: null,
+      provider: null,
+      rung: 0,
+      tokens_in: 0,
+      tokens_out: 0,
+      cost_usd: 0,
+      latency_ms: 0,
+      detail: { skipped: true, router_p: 0.9, skip_above: 0.8, answer_check: "ok" },
+    },
     {
       kind: "route",
       name: "small",
@@ -66,6 +92,12 @@ describe("Playground", () => {
     expect(screen.getAllByText("$0.000047").length).toBeGreaterThan(0); // card and timeline
     expect(screen.getAllByText("578 ms").length).toBeGreaterThan(0);
     expect(screen.getByText("abcdef12").getAttribute("href")).toBe("#/traces/abcdef12-3456-7890");
+
+    // Complexity estimate, the planned graph, and the skipped check described without NaN.
+    expect(screen.getByText("complexity: easy")).toBeTruthy();
+    expect(screen.getByTestId("planned-path").textContent).toContain("small → large → top_rag_web");
+    expect(screen.getByText(/sampling and verifier skipped \(router p 0\.90 ≥ 0\.80\) · answer check passed/)).toBeTruthy();
+    expect(document.body.textContent).not.toContain("NaN");
 
     const call = f.mock.calls.find(([u]) => u === "/v1/answer");
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ query: "What is the capital of Australia?", mode: "auto" });

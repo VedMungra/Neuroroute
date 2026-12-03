@@ -2,12 +2,22 @@ from __future__ import annotations
 
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
+
+MAX_QUERY_CHARS = 4000
 
 
 class AnswerRequest(BaseModel):
-    query: str = Field(min_length=1, max_length=4000)
-    mode: str = "auto"  # auto | fixed | <route name>
+    query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
+    mode: str = Field(default="auto", max_length=32)  # auto | fixed | <route name>
+
+    @field_validator("query")
+    @classmethod
+    def not_blank(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("query is blank")
+        return v
 
 
 class StepOut(BaseModel):

@@ -1,5 +1,21 @@
 {$DOMAIN:localhost} {
 	encode gzip
+
+	# Refuse oversized uploads here, before they reach the API (audio is capped at 15 MB).
+	request_body {
+		max_size 16MB
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		# The playground records audio from this page only.
+		Permissions-Policy "camera=(), geolocation=(), microphone=(self)"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self' blob:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+		-Server
+	}
+
 	handle /v1/* {
 		reverse_proxy api:8000
 	}

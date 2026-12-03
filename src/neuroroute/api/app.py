@@ -14,7 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from neuroroute import __version__
-from neuroroute.api.schemas import AnswerRequest, AnswerResponse
+from neuroroute.api.schemas import MAX_QUERY_CHARS, AnswerRequest, AnswerResponse
 from neuroroute.db.store import TraceStore, trace_to_dict
 from neuroroute.engine import BadRequest, RateLimited
 from neuroroute.logs import configure_logging, log
@@ -82,10 +82,16 @@ def create_app(components: Components | None = None) -> FastAPI:
         filename = "audio.webm"
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
-            query = (form.get("query") or "").strip() or None
-            mode = form.get("mode") or "auto"
+            q, mode = form.get("query"), form.get("mode") or "auto"
+            if not isinstance(q or "", str) or not isinstance(mode, str):
+                raise HTTPException(422, "query and mode must be text fields")
+            query = (q or "").strip() or None
+            if query and len(query) > MAX_QUERY_CHARS:
+                raise HTTPException(422, f"query is longer than {MAX_QUERY_CHARS} characters")
             f = form.get("audio")
             if f is not None and hasattr(f, "read"):
+                if (getattr(f, "size", None) or 0) > MAX_AUDIO_BYTES:
+                    raise HTTPException(413, "audio file is larger than 15 MB")
                 audio = await f.read()
                 filename = f.filename or filename
                 if len(audio) > MAX_AUDIO_BYTES:

@@ -94,18 +94,11 @@ def test_caddy_refuses_bodies_over_16_mb():
     raw = socket.create_connection((HOST, u.port or 443), timeout=10)
     with ctx.wrap_socket(raw, server_hostname=HOST) as s:
         s.sendall(
-            f"POST /v1/answer HTTP/1.1
-Host: {HOST}
-"
-            "Content-Type: application/octet-stream
-Content-Length: 17000000
-"
-            "Expect: 100-continue
-
-".encode()
+            f"POST /v1/answer HTTP/1.1\r\nHost: {HOST}\r\n"
+            "Content-Type: application/octet-stream\r\nContent-Length: 17000000\r\n"
+            "Expect: 100-continue\r\n\r\n".encode()
         )
-        status_line = s.recv(256).split(b"
-")[0]
+        status_line = s.recv(256).split(b"\r\n")[0]
     assert b" 413" in status_line, status_line
 
 

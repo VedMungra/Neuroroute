@@ -166,12 +166,28 @@ router-only ablation (no confidence check or escalation), and the oracle upper b
 ## Tests
 
 ```bash
-uv run ruff check . && uv run pytest -q
+uv run ruff check . && uv run pytest -q --cov          # unit, property and contract tests
+docker compose -f tests/integration/compose.yml up -d --wait
+uv run pytest -q -m integration                        # real Redis, Postgres, Qdrant
+cd web && npm test                                     # dashboard
+SMOKE_URL=https://<host> uv run pytest -m smoke        # a live deployment, through Caddy
 ```
 
-Provider calls are mocked (respx for Groq and OpenRouter, a mock transport for Anthropic), so tests are free
-and offline. CI runs lint, tests, the dashboard build and the Docker build on every push, with
-actions pinned to commit SHAs.
+| Layer | What it checks |
+| --- | --- |
+| Unit | Router policy, confidence, escalation, budgets, cache, gateway retries and fallback, circuit breaker, scorers, calculator |
+| Property-based (Hypothesis) | Thousands of generated inputs: the calculator only returns finite numbers or refuses (never runs code), the policy always picks the cheapest route at τ, budgets never overspend, the calibrator stays monotonic |
+| API contract | Published routes and fields; blank, oversized or malformed input refused before any model call; 503 on provider outage; answers survive a trace-store outage |
+| Integration | Real Redis (atomic token bucket under 50 concurrent requests, breaker shared across replicas, daily cap), Postgres (migrations up and down, concurrent trace writes), Qdrant (retrieval with the real embedding model), the whole app through its real wiring, Redis down at start-up |
+| Dashboard (Vitest) | API client errors, Playground answer and error states, Benchmark page rendered from the real `docs/results.json` |
+| Smoke | A deployment end to end: health, frozen router, security headers, 16 MB body limit, internal ports closed |
+| Security | Ruff's bandit rules, pip-audit, npm audit, gitleaks over the full history |
+| Chaos and load | `neuroroute-eval chaos` blocks the large model and checks the fallback; Locust records p95 latency |
+
+Model providers are faked in every automated test, so the suite is free and offline. Coverage of
+the serving code is 88% from unit tests and 95% with integration tests; CI fails below 85%. CI
+runs lint, all of the above except smoke, chaos and load, the dashboard build and the Docker
+build on every push, with actions pinned to commit SHAs.
 
 ## Models, datasets and licences
 

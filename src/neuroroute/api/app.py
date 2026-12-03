@@ -82,20 +82,10 @@ def create_app(components: Components | None = None) -> FastAPI:
         filename = "audio.webm"
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
-            q, mode = form.get("query"), form.get("mode") or "auto"
-            if not isinstance(q or "", str) or not isinstance(mode, str):
-                raise HTTPException(422, "query and mode must be text fields")
-            query = (q or "").strip() or None
-            if query and len(query) > MAX_QUERY_CHARS:
-                raise HTTPException(422, f"query is longer than {MAX_QUERY_CHARS} characters")
-            f = form.get("audio")
-            if f is not None and hasattr(f, "read"):
-                if (getattr(f, "size", None) or 0) > MAX_AUDIO_BYTES:
-                    raise HTTPException(413, "audio file is larger than 15 MB")
-                audio = await f.read()
-                filename = f.filename or filename
-                if len(audio) > MAX_AUDIO_BYTES:
-                    raise HTTPException(413, "audio file is larger than 15 MB")
+            try:  # close the upload's temp file even when the request is refused
+                query, mode, audio, filename = await _read_form(form, filename)
+            finally:
+                await form.close()
         else:
             try:
                 body = AnswerRequest(**json.loads(await request.body() or b"{}"))
@@ -173,6 +163,27 @@ def create_app(components: Components | None = None) -> FastAPI:
         )
 
     return app
+
+
+async def _read_form(form, filename: str) -> tuple[str | None, str, bytes | None, str]:
+    """query, mode, audio bytes and filename from a multipart form, with the same limits as
+    the JSON body."""
+    q, mode = form.get("query"), form.get("mode") or "auto"
+    if not isinstance(q or "", str) or not isinstance(mode, str):
+        raise HTTPException(422, "query and mode must be text fields")
+    query = (q or "").strip() or None
+    if query and len(query) > MAX_QUERY_CHARS:
+        raise HTTPException(422, f"query is longer than {MAX_QUERY_CHARS} characters")
+    audio = None
+    f = form.get("audio")
+    if f is not None and hasattr(f, "read"):
+        if (getattr(f, "size", None) or 0) > MAX_AUDIO_BYTES:
+            raise HTTPException(413, "audio file is larger than 15 MB")
+        audio = await f.read()
+        filename = f.filename or filename
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise HTTPException(413, "audio file is larger than 15 MB")
+    return query, mode, audio, filename
 
 
 def _load_benchmark(path):

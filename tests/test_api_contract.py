@@ -27,6 +27,7 @@ def api(cfg, gateway, providers, tmp_path):
     with TestClient(create_app(comp)) as c:
         c.providers = providers
         yield c
+    asyncio.run(store.engine.dispose())
 
 
 def model_calls(providers) -> int:

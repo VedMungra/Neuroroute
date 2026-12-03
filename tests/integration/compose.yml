@@ -1,0 +1,26 @@
+# Throwaway services for the integration tests, on their own ports and without volumes, so
+# they never touch the development stack's data. CI starts the same images as services.
+#
+#   docker compose -f tests/integration/compose.yml up -d --wait
+#   uv run pytest -m integration
+#   docker compose -f tests/integration/compose.yml down
+name: neuroroute-it
+services:
+  redis:
+    image: redis:7-alpine
+    ports: ["16379:6379"]
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: neuroroute
+      POSTGRES_PASSWORD: neuroroute
+      POSTGRES_DB: neuroroute_it
+    ports: ["15432:5432"]
+    tmpfs: [/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U neuroroute"]
+      interval: 2s
+      retries: 30
+  qdrant:
+    image: qdrant/qdrant:v1.20.3
+    ports: ["16333:6333"]

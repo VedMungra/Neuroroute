@@ -1,5 +1,7 @@
 """API end to end, with fake providers and an SQLite trace store."""
 
+import asyncio
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -18,12 +20,10 @@ def client(cfg, gateway, tmp_path):
     eng = make_engine(cfg, gateway)
     eng.store, eng.cache, eng.bucket = store, MemoryCache(), MemoryTokenBucket(3, 0.0001)
     comp = Components(cfg, eng, gateway, FakeRetriever(), store, None, "test", False)
-
-    import asyncio
-
     asyncio.run(store.init())
     with TestClient(create_app(comp)) as c:
         yield c
+    asyncio.run(store.engine.dispose())
 
 
 def test_answer_trace_metrics_roundtrip(client):

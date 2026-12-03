@@ -21,13 +21,20 @@ from neuroroute.tools.retrieval import Embedder, Retriever
 PASSAGES = Path("data/passages.jsonl")
 
 
-async def load_index(path: Path = PASSAGES, recreate: bool = True) -> int:
+async def load_index(
+    path: Path = PASSAGES,
+    recreate: bool = True,
+    qdrant_url: str | None = None,
+    collection: str | None = None,
+) -> int:
     s = get_settings()
     cfg = load_config(s.config_dir)
     with path.open(encoding="utf-8") as f:
         passages = [json.loads(ln) for ln in f if ln.strip()]
     r = Retriever(
-        s.qdrant_url, cfg.routing.retrieval.collection, Embedder(cfg.routing.retrieval.embed_model)
+        qdrant_url or s.qdrant_url,
+        collection or cfg.routing.retrieval.collection,
+        Embedder(cfg.routing.retrieval.embed_model),
     )
     await r.ensure_collection(recreate=recreate)
     return await r.upsert(passages)

@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
-from redis.asyncio import Redis
+from redis.asyncio import BlockingConnectionPool, Redis
 
 from neuroroute.budget import (
     DailySpend,
@@ -48,15 +48,24 @@ class Components:
     calibrated: bool
 
 
+REDIS_MAX_CONNECTIONS = 100
+
+
 async def connect_redis(url: str | None) -> Redis | None:
     if not url:
         return None
-    r = Redis.from_url(url, decode_responses=True)
+    # Blocking pool: a burst waits up to 5 s for a free connection. The default pool raises
+    # MaxConnectionsError past 100 connections, which would fail requests under load.
+    pool = BlockingConnectionPool.from_url(
+        url, max_connections=REDIS_MAX_CONNECTIONS, timeout=5, decode_responses=True
+    )
+    r = Redis.from_pool(pool)  # closing the client also closes its pool
     try:
         await r.ping()
         return r
     except Exception as e:
         log.warning("redis_unavailable_using_memory", error=str(e))
+        await r.aclose()
         return None
 
 

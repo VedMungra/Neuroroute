@@ -90,3 +90,15 @@ asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 testpaths = ["tests"]
 pythonpath = ["src"]
+# Integration tests need Redis, Postgres and Qdrant: pytest -m integration
+markers = ["integration: needs real Redis, Postgres and Qdrant (tests/integration/compose.yml)"]
+addopts = "-m 'not integration'"
+
+[tool.coverage.run]
+source = ["neuroroute"]
+# The offline evaluation tools are exercised by running them; the gate covers serving code.
+omit = ["*/neuroroute/eval/*"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true

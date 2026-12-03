@@ -120,21 +120,10 @@ def build_fresh(seed: int = 2026):
 @app.command()
 def index(recreate: bool = True):
     """Embed SQuAD passages and load them into Qdrant."""
-    from neuroroute.config import load_config
-    from neuroroute.tools.retrieval import Retriever
+    from neuroroute.tools.load_index import load_index
 
-    s = get_settings()
-    cfg = load_config(s.config_dir)
-    passages = dataset.read_jsonl(dataset.PASSAGES)
-    r = Retriever(
-        s.qdrant_url, cfg.routing.retrieval.collection, Embedder(cfg.routing.retrieval.embed_model)
-    )
-
-    async def go():
-        await r.ensure_collection(recreate=recreate)
-        return await r.upsert(passages)
-
-    typer.echo(f"indexed {_run(go())} passages into {cfg.routing.retrieval.collection}")
+    n = _run(load_index(dataset.PASSAGES, recreate))
+    typer.echo(f"indexed {n} passages from {dataset.PASSAGES}")
 
 
 @app.command()

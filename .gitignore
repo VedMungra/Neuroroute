@@ -15,6 +15,8 @@ data/audio/*.m4a
 data/audio/*.wav
 data/audio/*.mp3
 models/*.joblib
+!models/router_v1.joblib
+!models/calibrator_v1.joblib
 .fastembed_cache/
 
 web/node_modules/

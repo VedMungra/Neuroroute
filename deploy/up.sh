@@ -1,0 +1,33 @@
+#!/usr/bin/env bash
+# Build and start (or update) NeuroRoute on the server, then load the passage index.
+# Run from the repository root on the VM:  bash deploy/up.sh
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+[ -f .env ] || { echo "missing .env: copy it first (deploy/azure.md)"; exit 1; }
+grep -qE '^DOMAIN=.+' .env || { echo "set DOMAIN=<your DNS name> in .env"; exit 1; }
+sha256sum -c models/frozen.sha256
+
+compose="docker compose -f docker-compose.yml -f docker-compose.prod.yml"
+git pull --ff-only
+$compose up -d --build
+
+echo "waiting for the API..."
+for _ in $(seq 1 60); do
+  $compose exec -T api python -c \
+    "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" \
+    >/dev/null 2>&1 && break
+  sleep 2
+done
+
+# The passage index lives in the qdrant volume; load it once, or again with --reindex.
+count=$($compose exec -T api python -c \
+  "import json, urllib.request; print(json.load(urllib.request.urlopen(
+  'http://qdrant:6333/collections/squad_passages'))['result']['points_count'])" 2>/dev/null || echo 0)
+if [ "${1:-}" = "--reindex" ] || [ "$count" = "0" ]; then
+  $compose run --rm -v "$PWD/data:/app/data:ro" api \
+    uv run --no-sync python -m neuroroute.tools.load_index
+fi
+
+$compose ps
+echo "open https://$(grep -E '^DOMAIN=' .env | cut -d= -f2)"

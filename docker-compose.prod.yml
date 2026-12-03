@@ -1,0 +1,18 @@
+# Overrides for a public server. Only Caddy (80 and 443) is reachable from outside: the API,
+# Redis, Qdrant and Postgres keep their ports inside the Docker network.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
+#
+# Set DOMAIN in .env to the server's DNS name; Caddy then gets an HTTPS certificate for it.
+services:
+  api:
+    ports: !reset []
+    environment:
+      # Paid requests stop for the day once this much is spent; cached answers still work.
+      DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
+  redis:
+    ports: !reset []
+  qdrant:
+    ports: !reset []
+  postgres:
+    ports: !reset []

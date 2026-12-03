@@ -38,3 +38,18 @@ async def test_caches_normalise_query():
         await cache.set("What is the capital of France?", "auto", {"answer": "Paris"})
         assert (await cache.get("what is the capital of france", "auto"))["answer"] == "Paris"
         assert await cache.get("what is the capital of france", "fixed") is None
+
+
+async def test_daily_spend_counts_per_utc_day():
+    from neuroroute.budget import MemoryDailySpend, RedisDailySpend
+
+    day = {"d": "2026-12-03"}
+    r = pytest.importorskip("fakeredis").FakeAsyncRedis()
+    for s in (MemoryDailySpend(day=lambda: day["d"]), RedisDailySpend(r, day=lambda: day["d"])):
+        day["d"] = "2026-12-03"
+        await s.add(0.25)
+        await s.add(0.5)
+        assert await s.spent() == pytest.approx(0.75)
+        day["d"] = "2026-12-04"
+        assert await s.spent() == 0.0
+    assert 0 < await r.ttl("nr:spend:2026-12-03") <= 2 * 86400

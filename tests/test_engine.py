@@ -132,3 +132,25 @@ def test_shipped_config_checks_only_when_no_route_reaches_tau():
 
     r = load_config(ROOT / "config").routing
     assert r.confidence.skip_above == r.router.tau  # set together by `neuroroute-eval cv`
+
+
+async def test_daily_cap_blocks_paid_requests_but_serves_cached_ones(cfg, gateway):
+    from neuroroute.budget import MemoryDailySpend
+    from neuroroute.cache import MemoryCache
+    from neuroroute.engine import RateLimited
+
+    daily = MemoryDailySpend()
+    eng = make_engine(cfg, gateway, cache=MemoryCache(), daily=daily, daily_max_usd=1e-9)
+    res = await eng.answer("What is the capital of France?", "auto")
+    assert res.cost_usd > 0
+    assert await daily.spent() == pytest.approx(res.cost_usd)
+    again = await eng.answer("What is the capital of France?", "auto")
+    assert again.cached and again.cost_usd == 0
+    with pytest.raises(RateLimited, match="daily budget"):
+        await eng.answer("Who wrote Hamlet?", "auto")
+
+
+async def test_no_daily_cap_by_default(cfg, gateway):
+    eng = make_engine(cfg, gateway)
+    for _ in range(3):
+        await eng.answer("Who wrote Hamlet?", "auto")

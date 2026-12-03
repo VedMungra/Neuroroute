@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     chaos_block_tiers: CsvList = Field(default_factory=list)
     # The date web prompts call "today" (YYYY-MM-DD). Unset: the real date. The eval pins it.
     answer_date: date | None = None
+    # Spending cap per UTC day for a public deployment; unset means no cap.
+    daily_budget_usd: float | None = None
 
     @field_validator("cors_origins", "chaos_block_tiers", mode="before")
     @classmethod

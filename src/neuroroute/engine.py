@@ -9,7 +9,7 @@ from __future__ import annotations
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
-from neuroroute.budget import RequestBudget, TokenBucket
+from neuroroute.budget import DailySpend, RequestBudget, TokenBucket
 from neuroroute.cache import NoCache, ResponseCache
 from neuroroute.confidence import Confidence, ConfidenceScorer
 from neuroroute.config import AppConfig
@@ -73,8 +73,15 @@ class Engine:
         audio: GroqProvider | None = None,
         tau: float | None = None,
         escalate: bool = True,
+        daily: DailySpend | None = None,
+        daily_max_usd: float | None = None,
     ):
         self.cfg = cfg
+        # Daily spending cap for a public deployment: once today's spend reaches it, only
+        # cached answers are served. Concurrent requests can overshoot it by at most one
+        # per-request cap each.
+        self.daily = daily
+        self.daily_max_usd = daily_max_usd
         # escalate=False: router only (one sample, no confidence check). Used for the kNN
         # router baseline and the no-escalation ablation.
         self.escalate = escalate
@@ -90,6 +97,19 @@ class Engine:
     @property
     def modes(self) -> list[str]:
         return ["auto", "fixed", *self.cfg.route_names]
+
+    async def _check_daily(self) -> None:
+        if self.daily is None or self.daily_max_usd is None:
+            return
+        if await self.daily.spent() >= self.daily_max_usd:
+            raise RateLimited(
+                f"this demo's daily budget (${self.daily_max_usd:.2f}) is used up; "
+                "it resets at 00:00 UTC. Cached answers still work."
+            )
+
+    async def _spend(self, usd: float) -> None:
+        if self.daily is not None and usd > 0:
+            await self.daily.add(usd)
 
     async def answer(
         self,
@@ -111,6 +131,7 @@ class Engine:
         if audio:
             if self.audio is None:
                 raise BadRequest("audio input is not configured")
+            await self._check_daily()
             text, cost = await self.audio.transcribe(audio, filename, self.cfg.models.audio)
             trace.add(
                 Step(
@@ -144,11 +165,14 @@ class Engine:
                 }
             )
             await self._save(res, trace, audio is not None)
+            await self._spend(trace.cost_usd)
             return res
 
+        await self._check_daily()
         try:
             res = await self._route_and_answer(query, mode, trace, audio is not None)
         except AllProvidersFailed as e:
+            await self._spend(trace.cost_usd)
             log.error("all_providers_failed", trace_id=trace.id, error=str(e))
             res = self._result(
                 trace,
@@ -167,6 +191,7 @@ class Engine:
             await self._save(res, trace, audio is not None, status="error")
             raise
         res.transcript = transcript
+        await self._spend(trace.cost_usd)
         await self._save(res, trace, audio is not None)
         if not res.low_confidence and res.answer:
             await self.cache.set(

@@ -68,6 +68,46 @@ return ok
 """
 
 
+def _utc_day() -> str:
+    return time.strftime("%Y-%m-%d", time.gmtime())
+
+
+class DailySpend(Protocol):
+    """Money spent today (UTC) across all requests: the cap that protects a public demo."""
+
+    async def spent(self) -> float: ...
+    async def add(self, usd: float) -> None: ...
+
+
+class MemoryDailySpend:
+    def __init__(self, day=_utc_day):
+        self.day = day
+        self._spent: dict[str, float] = {}
+
+    async def spent(self) -> float:
+        return self._spent.get(self.day(), 0.0)
+
+    async def add(self, usd: float) -> None:
+        d = self.day()
+        self._spent[d] = self._spent.get(d, 0.0) + usd
+
+
+class RedisDailySpend:
+    """One counter per UTC day, shared by every API replica."""
+
+    def __init__(self, redis: Redis, day=_utc_day):
+        self.r = redis
+        self.day = day
+
+    async def spent(self) -> float:
+        return float(await self.r.get(f"nr:spend:{self.day()}") or 0.0)
+
+    async def add(self, usd: float) -> None:
+        key = f"nr:spend:{self.day()}"
+        await self.r.incrbyfloat(key, usd)
+        await self.r.expire(key, 2 * 86400)
+
+
 class RedisTokenBucket:
     def __init__(self, redis: Redis, capacity: float, refill_per_s: float):
         self.r = redis

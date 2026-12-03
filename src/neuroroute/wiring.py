@@ -8,7 +8,14 @@ from pathlib import Path
 
 from redis.asyncio import Redis
 
-from neuroroute.budget import MemoryTokenBucket, RedisTokenBucket, TokenBucket
+from neuroroute.budget import (
+    DailySpend,
+    MemoryDailySpend,
+    MemoryTokenBucket,
+    RedisDailySpend,
+    RedisTokenBucket,
+    TokenBucket,
+)
 from neuroroute.cache import MemoryCache, NoCache, RedisCache, ResponseCache
 from neuroroute.confidence import Calibrator, ConfidenceScorer
 from neuroroute.config import AppConfig, load_config
@@ -118,9 +125,12 @@ async def build(
     store: Store
     cache: ResponseCache
     bucket: TokenBucket | None
+    daily: DailySpend | None = None
     if for_eval:
         store, cache, bucket = NullStore(), NoCache(), None
     else:
+        if settings.daily_budget_usd is not None:
+            daily = RedisDailySpend(redis) if redis else MemoryDailySpend()
         ts = TraceStore(settings.database_url)
         await ts.init()
         store = ts
@@ -147,5 +157,7 @@ async def build(
         audio=groq,
         tau=tau,
         escalate=escalate,
+        daily=daily,
+        daily_max_usd=settings.daily_budget_usd,
     )
     return Components(cfg, engine, gateway, retriever, store, redis, router_kind, calibrator.fitted)

@@ -138,6 +138,8 @@ class BreakerConfig(BaseModel):
 class BudgetsFile(BaseModel):
     per_request: PerRequestBudget = PerRequestBudget()
     token_bucket: TokenBucketConfig = TokenBucketConfig()
+    # Per visitor (client IP), on top of the shared bucket: one client cannot use it all.
+    token_bucket_per_client: TokenBucketConfig = TokenBucketConfig(capacity=10, refill_per_s=0.2)
     fixed_pipeline_estimate: FixedEstimate = FixedEstimate()
     circuit_breaker: BreakerConfig = BreakerConfig()
 

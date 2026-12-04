@@ -153,8 +153,12 @@ async def build(
     daily: DailySpend | None = None
     if for_eval:
         store, cache, bucket = NullStore(), NoCache(), None
+        client_bucket = None
     else:
-        if settings.daily_budget_usd is not None:
+        if (
+            settings.daily_budget_usd is not None
+            or settings.daily_budget_per_client_usd is not None
+        ):
             daily = (
                 Resilient(RedisDailySpend(redis), MemoryDailySpend(), "daily_spend")
                 if redis
@@ -178,6 +182,17 @@ async def build(
             if redis
             else local_bucket
         )
+        pc = cfg.budgets.token_bucket_per_client
+        local_client = MemoryTokenBucket(pc.capacity, pc.refill_per_s)
+        client_bucket = (
+            Resilient(
+                RedisTokenBucket(redis, pc.capacity, pc.refill_per_s),
+                local_client,
+                "rate_limit_client",
+            )
+            if redis
+            else local_client
+        )
 
     engine = Engine(
         cfg,
@@ -192,5 +207,7 @@ async def build(
         escalate=escalate,
         daily=daily,
         daily_max_usd=settings.daily_budget_usd,
+        client_bucket=client_bucket,
+        daily_per_client_usd=settings.daily_budget_per_client_usd,
     )
     return Components(cfg, engine, gateway, retriever, store, redis, router_kind, calibrator.fitted)

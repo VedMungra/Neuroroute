@@ -96,7 +96,13 @@ def create_app(components: Components | None = None) -> FastAPI:
             query, mode = body.query, body.mode
         try:
             res = await c(request).engine.answer(
-                query, mode, audio=audio, filename=filename, image=image, image_type=image_type
+                query,
+                mode,
+                audio=audio,
+                filename=filename,
+                image=image,
+                image_type=image_type,
+                client=_client_id(request),
             )
         except BadRequest as e:
             raise HTTPException(400, str(e)) from e
@@ -173,6 +179,16 @@ def create_app(components: Components | None = None) -> FastAPI:
         return JSONResponse({"status": status, "checks": checks}, status_code=200 if ok else 503)
 
     return app
+
+
+def _client_id(request: Request) -> str:
+    """Who is asking, for per-visitor limits. Behind Caddy the API is not reachable directly,
+    and Caddy sets X-Forwarded-For to the address it received the request from (a client's
+    own X-Forwarded-For is not trusted), so the last entry is the visitor."""
+    forwarded = request.headers.get("x-forwarded-for", "")
+    if forwarded:
+        return forwarded.split(",")[-1].strip()
+    return request.client.host if request.client else "unknown"
 
 
 async def _redis_up(redis) -> bool:

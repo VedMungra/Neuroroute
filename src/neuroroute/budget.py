@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import time
 from typing import Protocol
 
@@ -78,8 +79,13 @@ def _utc_day() -> str:
 class DailySpend(Protocol):
     """Money spent today (UTC) across all requests: the cap that protects a public demo."""
 
-    async def spent(self) -> float: ...
-    async def add(self, usd: float) -> None: ...
+    async def spent(self, who: str | None = None) -> float: ...
+    async def add(self, usd: float, who: str | None = None) -> None: ...
+
+
+def _who(who: str | None) -> str:
+    """A visitor's key: a short hash, so client IPs are never stored in Redis."""
+    return "" if who is None else ":c:" + hashlib.sha256(who.encode()).hexdigest()[:16]
 
 
 class MemoryDailySpend:
@@ -87,12 +93,12 @@ class MemoryDailySpend:
         self.day = day
         self._spent: dict[str, float] = {}
 
-    async def spent(self) -> float:
-        return self._spent.get(self.day(), 0.0)
+    async def spent(self, who: str | None = None) -> float:
+        return self._spent.get(self.day() + _who(who), 0.0)
 
-    async def add(self, usd: float) -> None:
-        d = self.day()
-        self._spent[d] = self._spent.get(d, 0.0) + usd
+    async def add(self, usd: float, who: str | None = None) -> None:
+        k = self.day() + _who(who)
+        self._spent[k] = self._spent.get(k, 0.0) + usd
 
 
 class RedisDailySpend:
@@ -102,11 +108,11 @@ class RedisDailySpend:
         self.r = redis
         self.day = day
 
-    async def spent(self) -> float:
-        return float(await self.r.get(f"nr:spend:{self.day()}") or 0.0)
+    async def spent(self, who: str | None = None) -> float:
+        return float(await self.r.get(f"nr:spend:{self.day()}{_who(who)}") or 0.0)
 
-    async def add(self, usd: float) -> None:
-        key = f"nr:spend:{self.day()}"
+    async def add(self, usd: float, who: str | None = None) -> None:
+        key = f"nr:spend:{self.day()}{_who(who)}"
         await self.r.incrbyfloat(key, usd)
         await self.r.expire(key, 2 * 86400)
 

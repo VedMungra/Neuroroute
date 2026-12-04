@@ -10,6 +10,7 @@ services:
     environment:
       # Paid requests stop for the day once this much is spent; cached answers still work.
       DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
+      DAILY_BUDGET_PER_CLIENT_USD: ${DAILY_BUDGET_PER_CLIENT_USD:-0.05}
   redis:
     ports: !reset []
   qdrant:

@@ -182,3 +182,16 @@ def test_transcription_errors_are_plain_and_correctly_classed(api, status, code)
     assert r.status_code == code
     detail = r.json()["detail"]
     assert "groq" not in detail and "internal detail" not in detail
+
+
+def test_visitor_is_the_last_forwarded_address():
+    from types import SimpleNamespace
+
+    from neuroroute.api.app import _client_id
+
+    def req(headers, host="10.0.0.5"):
+        return SimpleNamespace(headers=headers, client=SimpleNamespace(host=host))
+
+    assert _client_id(req({"x-forwarded-for": "203.0.113.7"})) == "203.0.113.7"
+    assert _client_id(req({"x-forwarded-for": "6.6.6.6, 203.0.113.7"})) == "203.0.113.7"
+    assert _client_id(req({})) == "10.0.0.5"

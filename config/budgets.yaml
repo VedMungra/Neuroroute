@@ -6,6 +6,10 @@ token_bucket:          # shared across API replicas through Redis
   capacity: 60         # burst size, in requests
   refill_per_s: 2.0    # sustained requests per second
 
+token_bucket_per_client:  # per visitor (client IP), on top of the shared bucket
+  capacity: 10
+  refill_per_s: 0.2    # 12 a minute sustained
+
 # Used by /v1/metrics to estimate what the fixed pipeline would have cost.
 fixed_pipeline_estimate:
   tokens_in: 1400

@@ -277,3 +277,35 @@ def test_daily_cap_message_shows_amounts_under_a_cent():
     assert _money(0.5) == "$0.50"
     assert _money(0.0005) == "$0.0005"
     assert _money(0.00025) == "$0.00025"
+
+
+async def test_one_visitor_cannot_use_up_the_rate_limit(cfg, gateway):
+    from neuroroute.budget import MemoryTokenBucket
+    from neuroroute.engine import RateLimited
+
+    eng = make_engine(cfg, gateway, client_bucket=MemoryTokenBucket(2, 0.0001))
+    await eng.answer("q1", "auto", client="1.1.1.1")
+    await eng.answer("q2", "auto", client="1.1.1.1")
+    with pytest.raises(RateLimited, match="too quickly"):
+        await eng.answer("q3", "auto", client="1.1.1.1")
+    assert (await eng.answer("q4", "auto", client="2.2.2.2")).answer  # someone else still can
+
+
+async def test_per_visitor_daily_allowance(cfg, gateway):
+    from neuroroute.budget import MemoryDailySpend
+    from neuroroute.cache import MemoryCache
+    from neuroroute.engine import RateLimited
+
+    eng = make_engine(
+        cfg,
+        gateway,
+        cache=MemoryCache(),
+        daily=MemoryDailySpend(),
+        daily_max_usd=1.0,
+        daily_per_client_usd=1e-9,
+    )
+    await eng.answer("Who wrote Hamlet?", "auto", client="1.1.1.1")  # spends past 1e-9
+    with pytest.raises(RateLimited, match="your daily allowance"):
+        await eng.answer("Who wrote Macbeth?", "auto", client="1.1.1.1")
+    assert (await eng.answer("Who wrote Hamlet?", "auto", client="1.1.1.1")).cached
+    assert (await eng.answer("Who wrote Macbeth?", "auto", client="2.2.2.2")).answer

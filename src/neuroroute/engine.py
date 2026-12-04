@@ -96,6 +96,8 @@ class Engine:
         escalate: bool = True,
         daily: DailySpend | None = None,
         daily_max_usd: float | None = None,
+        client_bucket: TokenBucket | None = None,
+        daily_per_client_usd: float | None = None,
     ):
         self.cfg = cfg
         # Daily spending cap for a public deployment: once today's spend reaches it, only
@@ -103,6 +105,9 @@ class Engine:
         # per-request cap each.
         self.daily = daily
         self.daily_max_usd = daily_max_usd
+        # Per visitor, on top of the shared limits: one client cannot use them all up.
+        self.client_bucket = client_bucket
+        self.daily_per_client_usd = daily_per_client_usd
         # escalate=False: router only (one sample, no confidence check). Used for the kNN
         # router baseline and the no-escalation ablation.
         self.escalate = escalate
@@ -119,18 +124,26 @@ class Engine:
     def modes(self) -> list[str]:
         return ["auto", "fixed", *self.cfg.route_names]
 
-    async def _check_daily(self) -> None:
-        if self.daily is None or self.daily_max_usd is None:
+    async def _check_daily(self, client: str | None = None) -> None:
+        if self.daily is None:
             return
-        if await self.daily.spent() >= self.daily_max_usd:
+        if self.daily_max_usd is not None and await self.daily.spent() >= self.daily_max_usd:
             raise RateLimited(
                 f"this demo's daily budget ({_money(self.daily_max_usd)}) is used up; "
                 "it resets at 00:00 UTC. Cached answers still work."
             )
+        cap = self.daily_per_client_usd
+        if client is not None and cap is not None and await self.daily.spent(client) >= cap:
+            raise RateLimited(
+                f"your daily allowance on this demo ({_money(cap)}) is used up; it resets at "
+                "00:00 UTC. Questions asked before still work from the cache."
+            )
 
-    async def _spend(self, usd: float) -> None:
+    async def _spend(self, usd: float, client: str | None = None) -> None:
         if self.daily is not None and usd > 0:
             await self.daily.add(usd)
+            if client is not None and self.daily_per_client_usd is not None:
+                await self.daily.add(usd, client)
 
     async def answer(
         self,
@@ -140,6 +153,7 @@ class Engine:
         filename: str = "audio.webm",
         image: bytes | None = None,
         image_type: str | None = None,
+        client: str | None = None,
     ) -> AnswerResult:
         if mode not in self.modes:
             raise BadRequest(f"mode must be one of {self.modes}")
@@ -159,11 +173,17 @@ class Engine:
 
         if self.bucket is not None and not await self.bucket.acquire():
             raise RateLimited("too many requests; try again shortly")
+        if (
+            client is not None
+            and self.client_bucket is not None
+            and not await self.client_bucket.acquire(f"client:{client}")
+        ):
+            raise RateLimited("you are sending questions too quickly; wait a few seconds")
 
         if audio:
             if self.audio is None:
                 raise BadRequest("audio input is not configured")
-            await self._check_daily()
+            await self._check_daily(client)
             text, cost = await self.audio.transcribe(audio, filename, self.cfg.models.audio)
             trace.add(
                 Step(
@@ -178,7 +198,7 @@ class Engine:
             transcript = text
             if not query and heard_nothing(text):
                 # Silence or noise: answering "Thank you." would only spend money.
-                await self._spend(trace.cost_usd)
+                await self._spend(trace.cost_usd, client)
                 heard = text.strip()[:60]
                 raise BadRequest(
                     "No question heard in the recording"
@@ -208,17 +228,17 @@ class Engine:
                 }
             )
             await self._save(res, trace, kind)
-            await self._spend(trace.cost_usd)
+            await self._spend(trace.cost_usd, client)
             return res
 
-        await self._check_daily()
+        await self._check_daily(client)
         try:
             if image is not None and image_type is not None:
                 res = await self._vision(query, image, image_type, trace)
             else:
                 res = await self._route_and_answer(query, mode, trace, audio is not None)
         except AllProvidersFailed as e:
-            await self._spend(trace.cost_usd)
+            await self._spend(trace.cost_usd, client)
             log.error("all_providers_failed", trace_id=trace.id, error=str(e))
             res = self._result(
                 trace,
@@ -237,7 +257,7 @@ class Engine:
             await self._save(res, trace, kind, status="error")
             raise
         res.transcript = transcript
-        await self._spend(trace.cost_usd)
+        await self._spend(trace.cost_usd, client)
         await self._save(res, trace, kind)
         if not res.low_confidence and res.answer:
             await self.cache.set(

@@ -34,6 +34,7 @@ class Settings(BaseSettings):
     answer_date: date | None = None
     # Spending cap per UTC day for a public deployment; unset means no cap.
     daily_budget_usd: float | None = None
+    daily_budget_per_client_usd: float | None = None  # per visitor (client IP), per UTC day
 
     @field_validator("cors_origins", "chaos_block_tiers", mode="before")
     @classmethod

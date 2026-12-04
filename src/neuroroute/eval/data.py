@@ -146,19 +146,13 @@ FRESH_COUNTS = {"fact": 40, "math": 50, "doc": 50}
 CURRENT_FRESH = DATA / "current_events_fresh.jsonl"
 
 
-def build_fresh(seed: int = 2026) -> dict[str, int]:
-    """A second, untouched test set ("fresh" split) from items the first build did not use.
-    The first test split was seen while improving the design, so the final numbers come
-    from these questions. New SQuAD passages are appended to passages.jsonl (re-run index)."""
+def _sample_new(
+    counts: dict[str, int], rng: random.Random, used: set[str], passages: list[dict]
+) -> list[dict]:
+    """New TriviaQA, GSM8K and SQuAD items that no earlier build used. Each SQuAD question's
+    passage is appended to `passages` (re-run `index` afterwards). The order of random draws
+    is fixed, so a seed always yields the same items."""
     from datasets import load_dataset
-
-    rng = random.Random(seed)
-    existing = read_jsonl(QUERIES)
-    if not existing:
-        raise SystemExit("run build-dataset first")
-    if any(q["split"] == "fresh" for q in existing):
-        raise SystemExit("the fresh split already exists in data/queries.jsonl")
-    used = {q["id"] for q in existing}
 
     tqa = load_dataset("mandarjoshi/trivia_qa", "rc.nocontext", split="validation")
     pool = [i for i in range(len(tqa)) if f"fact-{i:05d}" not in used]
@@ -170,7 +164,7 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
             "gold": sorted(set(tqa[i]["answer"]["aliases"]) | {tqa[i]["answer"]["value"]}),
             "source": "TriviaQA rc.nocontext validation",
         }
-        for i in rng.sample(pool, FRESH_COUNTS["fact"])
+        for i in rng.sample(pool, counts.get("fact", 0))
     ]
 
     gsm = load_dataset("openai/gsm8k", "main", split="test")
@@ -183,11 +177,10 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
             "gold": gsm[i]["answer"].split("####")[-1].strip().replace(",", ""),
             "source": "GSM8K main test",
         }
-        for i in rng.sample(pool, FRESH_COUNTS["math"])
+        for i in rng.sample(pool, counts.get("math", 0))
     ]
 
     squad = load_dataset("rajpurkar/squad", split="validation")
-    passages = read_jsonl(PASSAGES)
     indexed = {p["text"] for p in passages}
     by_ctx: dict[str, list[int]] = {}
     for i, c in enumerate(squad["context"]):
@@ -195,9 +188,9 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
             by_ctx.setdefault(c, []).append(i)
     contexts = sorted(by_ctx)
     rng.shuffle(contexts)
-    next_id = max(p["id"] for p in passages) + 1
+    next_id = max((p["id"] for p in passages), default=-1) + 1
     doc = []
-    for k, ctx in enumerate(contexts[: FRESH_COUNTS["doc"]]):
+    for k, ctx in enumerate(contexts[: counts.get("doc", 0)]):
         pid = next_id + k
         row = squad[by_ctx[ctx][0]]
         passages.append({"id": pid, "title": row["title"].replace("_", " "), "text": ctx})
@@ -212,8 +205,36 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
                 "source": "SQuAD v1.1 validation",
             }
         )
+    return fact + math + doc
 
-    current = [
+
+def _append_split(new: list[dict], split: str, existing: list[dict], passages: list[dict]):
+    used = {q["id"] for q in existing}
+    for q in new:
+        if q["id"] in used:  # not assert: python -O would drop the check
+            raise SystemExit(f"item {q['id']} is already in an earlier split")
+        q["split"] = split
+    write_jsonl(QUERIES, existing + new)
+    write_jsonl(PASSAGES, passages)
+    counts: dict[str, int] = {}
+    for q in new:
+        counts[f"{split}:{q['category']}"] = counts.get(f"{split}:{q['category']}", 0) + 1
+    return counts
+
+
+def build_fresh(seed: int = 2026) -> dict[str, int]:
+    """A second, untouched test set ("fresh" split) from items the first build did not use.
+    The first test split was seen while improving the design, so the final numbers come
+    from these questions. New SQuAD passages are appended to passages.jsonl (re-run index)."""
+    rng = random.Random(seed)
+    existing = read_jsonl(QUERIES)
+    if not existing:
+        raise SystemExit("run build-dataset first")
+    if any(q["split"] == "fresh" for q in existing):
+        raise SystemExit("the fresh split already exists in data/queries.jsonl")
+    passages = read_jsonl(PASSAGES)
+    new = _sample_new(FRESH_COUNTS, rng, {q["id"] for q in existing}, passages)
+    new += [
         {
             "id": f"current-f{i:03d}",
             "category": "current",
@@ -224,25 +245,37 @@ def build_fresh(seed: int = 2026) -> dict[str, int]:
         }
         for i, r in enumerate(read_jsonl(CURRENT_FRESH))
     ]
+    return _append_split(new, "fresh", existing, passages)
 
-    fresh = fact + math + doc + current
-    for q in fresh:
-        if q["id"] in used:  # not assert: python -O would drop the check
-            raise SystemExit(f"fresh item {q['id']} is already in the development set")
-        q["split"] = "fresh"
-    write_jsonl(QUERIES, existing + fresh)
-    write_jsonl(PASSAGES, passages)
-    counts: dict[str, int] = {}
-    for q in fresh:
-        counts[f"fresh:{q['category']}"] = counts.get(f"fresh:{q['category']}", 0) + 1
-    return counts
+
+# Splits added after the fresh test: "dev2" grows the practice set the router learns from, and
+# "test2" is a held-out set that neither the frozen router nor a retrained one has seen.
+EXTRA_SPLITS = ("dev2", "test2")
+RESERVED_SPLITS = (*DEV_SPLITS, "fresh")
+
+
+def build_more(split: str, counts: dict[str, int], seed: int) -> dict[str, int]:
+    """Append a new split of TriviaQA, GSM8K and SQuAD items that no earlier split used."""
+    if split in RESERVED_SPLITS or split not in EXTRA_SPLITS:
+        raise SystemExit(f"split must be one of {EXTRA_SPLITS}")
+    existing = read_jsonl(QUERIES)
+    if not existing:
+        raise SystemExit("run build-dataset first")
+    if any(q["split"] == split for q in existing):
+        raise SystemExit(f"the {split} split already exists in data/queries.jsonl")
+    passages = read_jsonl(PASSAGES)
+    new = _sample_new(counts, random.Random(seed), {q["id"] for q in existing}, passages)
+    return _append_split(new, split, existing, passages)
 
 
 def load_queries(split: str | None = None) -> list[dict]:
-    """split: one split name, "dev" (train + val + test of the first build), or None (all)."""
+    """split: one split name, "dev" (train + val + test of the first build), "dev+" (dev plus
+    the added practice split dev2), or None (all)."""
     qs = read_jsonl(QUERIES)
     if not qs:
         raise SystemExit("data/queries.jsonl is missing: run `neuroroute-eval build-dataset`")
     if split == "dev":
         return [q for q in qs if q["split"] in DEV_SPLITS]
+    if split == "dev+":
+        return [q for q in qs if q["split"] in (*DEV_SPLITS, "dev2")]
     return [q for q in qs if split is None or q["split"] == split]

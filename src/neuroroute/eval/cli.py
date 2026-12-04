@@ -118,6 +118,22 @@ def build_fresh(seed: int = 2026):
 
 
 @app.command()
+def build_more(
+    split: str = typer.Option(..., help="dev2 (more practice questions) | test2 (new held-out)"),
+    fact: int = 0,
+    math: int = 0,
+    doc: int = 0,
+    seed: int = 2027,
+):
+    """Append a split of TriviaQA, GSM8K and SQuAD items that no earlier split used; new SQuAD
+    passages go to passages.jsonl (re-run `index`). No model calls."""
+    counts = dataset.build_more(split, {"fact": fact, "math": math, "doc": doc}, seed)
+    for k, v in sorted(counts.items()):
+        typer.echo(f"{k:28s} {v}")
+    typer.echo(f"appended to {dataset.QUERIES} and {dataset.PASSAGES}; now run `index`")
+
+
+@app.command()
 def index(recreate: bool = True):
     """Embed SQuAD passages and load them into Qdrant."""
     from neuroroute.tools.load_index import load_index
@@ -128,7 +144,9 @@ def index(recreate: bool = True):
 
 @app.command()
 def oracle(
-    split: str = typer.Option("all", help="train | val | test | dev | fresh | all"),
+    split: str = typer.Option(
+        "all", help="train | val | test | dev | fresh | dev2 | test2 | dev+ | all"
+    ),
     concurrency: int = 4,
     limit: int = 0,
 ):
@@ -281,6 +299,153 @@ def cv(k: int = 5, write_config: bool = True):
         p.write_text(txt, encoding="utf-8")
         typer.echo(f"wrote tau = skip_above = {tau:.2f} into {p}")
     typer.echo(f"wrote {CV_JSON}, {OOF_PATH} and docs/cv.md")
+
+
+COMPARE_JSON = Path("data/compare_routers.json")
+COMPARE_MD = Path("docs/practice-1000.md")
+
+
+@app.command()
+def compare_routers(
+    train_pool: str = typer.Option("dev+", help="questions the retrained routers learn from"),
+    test_split: str = typer.Option("test2", help="held-out questions none of the routers saw"),
+):
+    """Router-only comparison on a held-out split, from stored oracle answers; no model calls.
+
+    Fixed before any test2 answer existed: (1) the frozen router, trained on the 310 original
+    practice questions; (2) the same kind (kNN, k = 10, all features) retrained on the larger
+    pool; (3) the kind with the lowest 5-fold out-of-fold Brier score on the larger pool among
+    knn, knn_emb and extratrees, retrained on the whole pool. A retrained router replaces the
+    frozen one only if it is more accurate on the held-out split with McNemar p < 0.05."""
+    from neuroroute.config import load_config
+    from neuroroute.eval.train import assign_folds, fit_router, label_matrix, oof_predictions
+    from neuroroute.router.policy import choose_route
+
+    cfg = load_config(get_settings().config_dir)
+    routes, tau = cfg.route_names, cfg.routing.router.tau
+    train = [q for q in dataset.load_queries(train_pool) if q.get("input") != "audio"]
+    test = [q for q in dataset.load_queries(test_split) if q.get("input") != "audio"]
+    table = oracle_table(dataset.read_jsonl(ORACLE))
+    missing = [q["id"] for q in train + test if len(table.get(q["id"], {})) < len(routes)]
+    if missing:
+        raise typer.Exit(f"{len(missing)} questions lack oracle rows; run `oracle` on them first")
+    feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))
+    Xtr, Xte = feats.build([q["query"] for q in train]), feats.build([q["query"] for q in test])
+    Ytr = label_matrix(train, table, routes)
+    Y1tr = label_matrix(train, table, routes, "correct")
+    Yte, Cte = label_matrix(test, table, routes, "correct"), cost_matrix(test, table, routes)
+
+    folds = assign_folds(train, 5)
+    briers = {}
+    for kind in ("knn", "knn_emb", "extratrees"):
+        P = oof_predictions(kind, Xtr, Ytr, folds, routes)
+        briers[kind] = float(np.mean((P - Y1tr) ** 2))
+        typer.echo(
+            f"{kind:11s} out-of-fold Brier on {len(train)} practice questions: {briers[kind]:.4f}"
+        )
+    chosen = min(briers, key=lambda k: briers[k])
+
+    frozen = f"Frozen router (kNN, {cfg.routing.router.path})"
+    candidates = {
+        frozen: RouterBundle.load(cfg.routing.router.path).predict_matrix(Xte),
+        f"kNN retrained on {len(train)}": fit_router("knn", Xtr, Ytr, routes, True).predict_matrix(
+            Xte
+        ),
+        f"CV choice ({chosen}) retrained on {len(train)}": fit_router(
+            chosen, Xtr, Ytr, routes, True
+        ).predict_matrix(Xte),
+    }
+    cats = [q["category"] for q in test]
+
+    def score(P: np.ndarray) -> dict:
+        picks = [
+            routes.index(choose_route(dict(zip(routes, p, strict=True)), routes, tau)[0]) for p in P
+        ]
+        rows = np.arange(len(P))
+        ok = Yte[rows, picks].astype(bool)
+        return {
+            "correct": ok.tolist(),
+            "accuracy": float(ok.mean()),
+            "avg_cost_usd": float(Cte[rows, picks].mean()),
+            "large_rate": float(np.mean([routes[k].startswith("large") for k in picks])),
+            "per_category": {
+                c: float(ok[[x == c for x in cats]].mean()) for c in sorted(set(cats))
+            },
+        }
+
+    results = {name: score(P) for name, P in candidates.items()}
+    for name, r in results.items():
+        if name != frozen:
+            r["mcnemar"] = stats.mcnemar_test(r["correct"], results[frozen]["correct"])
+    fx = routes.index(cfg.routing.fixed_route)
+    fixed = {"accuracy": float(Yte[:, fx].mean()), "avg_cost_usd": float(Cte[:, fx].mean())}
+    best = max((n for n in results if n != frozen), key=lambda n: results[n]["accuracy"])
+    adopt = (
+        results[best]["accuracy"] > results[frozen]["accuracy"]
+        and results[best]["mcnemar"]["p_value"] < 0.05
+    )
+    out = {
+        "train_pool": train_pool,
+        "n_train": len(train),
+        "test_split": test_split,
+        "n_test": len(test),
+        "tau": tau,
+        "briers": briers,
+        "chosen_kind": chosen,
+        "results": results,
+        "fixed_pipeline": fixed,
+        "oracle_accuracy": float(Yte.max(axis=1).mean()),
+        "best_retrained": best,
+        "adopt": adopt,
+    }
+    COMPARE_JSON.write_text(json.dumps(out, indent=1), encoding="utf-8")
+
+    lines = [
+        "# More practice questions: does the router get better?",
+        "",
+        f"The router learns from practice questions that every route has answered. This compares "
+        f"the frozen router (310 practice questions) with routers retrained on {len(train)}, on "
+        f"{len(test)} new held-out questions ({test_split}) that none of them saw. Router-only "
+        f"accuracy and model cost at τ = {tau:.2f}, from stored answers.",
+        "",
+        "The candidates and the rule were fixed before any held-out answer existed: a retrained "
+        "router replaces the frozen one only if it is more accurate with McNemar p < 0.05.",
+        "",
+        "| Router | Accuracy | Model cost per question | Large-model share | McNemar vs frozen |",
+        "| --- | --- | --- | --- | --- |",
+    ]
+    for name, r in results.items():
+        m = r.get("mcnemar")
+        pv = "–" if m is None else f"p = {m['p_value']:.3f}"
+        lines.append(
+            f"| {name} | {100 * r['accuracy']:.1f}% | ${r['avg_cost_usd']:.6f} | "
+            f"{100 * r['large_rate']:.0f}% | {pv} |"
+        )
+    lines += [
+        f"| Fixed pipeline (always {cfg.routing.fixed_route}) | {100 * fixed['accuracy']:.1f}% | "
+        f"${fixed['avg_cost_usd']:.6f} | 100% | – |",
+        "",
+        f"Best possible routing on these questions (oracle): {100 * out['oracle_accuracy']:.1f}%.",
+        "",
+        "Per category: "
+        + "; ".join(
+            f"{n.split(' (')[0]}: "
+            + ", ".join(f"{c} {100 * v:.0f}%" for c, v in r["per_category"].items())
+            for n, r in results.items()
+        )
+        + ".",
+        "",
+        "Out-of-fold Brier score of each router kind on the larger practice pool: "
+        + ", ".join(f"{k} {v:.4f}" for k, v in briers.items())
+        + f"; chosen: {chosen}.",
+        "",
+        f"**Decision: {'adopt the retrained router' if adopt else 'keep the frozen router'}.**",
+        "",
+    ]
+    COMPARE_MD.write_text("\n".join(lines), encoding="utf-8")
+    for name, r in results.items():
+        typer.echo(f"{name:45s} {100 * r['accuracy']:.1f}%  ${r['avg_cost_usd']:.6f}")
+    typer.echo(f"decision: {'adopt' if adopt else 'keep the frozen router'}; wrote {COMPARE_MD}")
 
 
 @app.command()

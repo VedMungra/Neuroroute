@@ -8,7 +8,7 @@ from sklearn.metrics import brier_score_loss, roc_auc_score
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from neuroroute.router.features import FeatureBuilder
+from neuroroute.router.features import SIGNAL_NAMES, FeatureBuilder
 from neuroroute.router.knn import fit_knn
 from neuroroute.router.model import ConstantModel, RouterBundle
 from neuroroute.router.policy import choose_route
@@ -50,6 +50,15 @@ def _fit_one(kind: str, X: np.ndarray, y: np.ndarray, seed: int = 0):
             eval_metric="logloss",
             random_state=seed,
         ).fit(X, y)
+    if kind == "extratrees":
+        from sklearn.calibration import CalibratedClassifierCV
+        from sklearn.ensemble import ExtraTreesClassifier
+
+        trees = ExtraTreesClassifier(
+            n_estimators=300, min_samples_leaf=3, max_features="sqrt", random_state=seed, n_jobs=-1
+        )
+        # Platt scaling fitted on internal folds; ensemble=False keeps one calibrated model
+        return CalibratedClassifierCV(trees, method="sigmoid", cv=4, ensemble=False).fit(X, y)
     raise ValueError(kind)
 
 
@@ -58,6 +67,8 @@ def fit_router(
 ) -> RouterBundle:
     if kind == "knn":
         models = fit_knn(X, Y, routes)
+    elif kind == "knn_emb":  # embedding-only, k = 30, distance-weighted (see router/knn.py)
+        models = fit_knn(X, Y, routes, k=30, n_cols=X.shape[1] - len(SIGNAL_NAMES), weighted=True)
     else:
         models = {r: _fit_one(kind, X, Y[:, j]) for j, r in enumerate(routes)}
     return RouterBundle(routes=routes, models=models, uses_embedding=uses_embedding, kind=kind)

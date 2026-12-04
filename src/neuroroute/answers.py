@@ -4,11 +4,40 @@ from __future__ import annotations
 
 import re
 import string
+import unicodedata
 from collections import Counter
 
 _ANSWER_RE = re.compile(r"^\s*[*_#>\s]*answer\s*[*_]*\s*[:：]\s*(.+?)\s*$", re.I | re.M)
 _ARTICLES = re.compile(r"\b(a|an|the)\b", re.I)
 _NUM_RE = re.compile(r"-?\$?\d[\d,]*(?:\.\d+)?")
+
+# Models write typographic characters that plain keyboard text does not: narrow no-break or
+# thin spaces as thousands separators ("1\u202f986"), non-breaking hyphens, curly quotes,
+# dashes, subscripts ("C\u2084"). Without folding them, a correct answer such as
+# "mid\u201118th century" fails to match "mid-18th century".
+_GROUPED_DIGITS = re.compile(r"(?<=\d)[\u00a0\u2009\u202f](?=\d{3}(?!\d))")
+_FOLD = str.maketrans(
+    {
+        "\u2010": "-",  # hyphen
+        "\u2011": "-",  # non-breaking hyphen
+        "\u2212": "-",  # minus sign
+        "\u2012": " ",  # figure dash, en dash, em dash, bar: separators, not minus signs
+        "\u2013": " ",
+        "\u2014": " ",
+        "\u2015": " ",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+    }
+)
+
+
+def plain(s: str) -> str:
+    """Typographic text as plain text: grouped digits joined, NFKC (subscripts, no-break
+    spaces), and hyphens, dashes and quotes folded to their keyboard forms."""
+    s = _GROUPED_DIGITS.sub("", s or "")
+    return unicodedata.normalize("NFKC", s).translate(_FOLD)
 
 
 def parse_answer(text: str) -> str:
@@ -22,17 +51,20 @@ def parse_answer(text: str) -> str:
     return ans.strip().strip("*_`").strip()
 
 
+_PUNCT = set(string.punctuation)
+
+
 def normalize(s: str) -> str:
     """SQuAD-style: lower case, no punctuation, no articles, single spaces."""
-    s = s.lower()
-    s = "".join(ch for ch in s if ch not in set(string.punctuation))
+    s = plain(s).lower()
+    s = "".join(ch for ch in s if ch not in _PUNCT and not unicodedata.category(ch).startswith("P"))
     s = _ARTICLES.sub(" ", s)
     return " ".join(s.split())
 
 
 def extract_number(s: str) -> float | None:
     """The last number in a string ('$1,250.50' -> 1250.5)."""
-    m = _NUM_RE.findall(s or "")
+    m = _NUM_RE.findall(plain(s))
     if not m:
         return None
     try:

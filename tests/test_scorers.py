@@ -1,3 +1,5 @@
+import pytest
+
 from neuroroute.answers import canonical, majority, parse_answer
 from neuroroute.eval.scorers import exact_match, lenient_match, numeric_match, score, token_f1
 
@@ -51,3 +53,27 @@ def test_doc_short_sentence_containing_gold_is_correct():
 def test_current_scoring():
     assert score("current", "Max Verstappen won it", ["Max Verstappen"])["correct"]
     assert not score("current", "Lando", ["Max Verstappen"])["correct"]
+
+
+# Typographic characters the models write: found as scoring misses in the stored answers.
+@pytest.mark.parametrize(
+    ("category", "pred", "gold"),
+    [
+        ("doc", "connection\u2011oriented operations.", ["connection-oriented operations"]),
+        ("doc", "mid\u201118th century.", ["mid-18th century"]),
+        ("doc", "In C\u2084 plants.", ["in C4 plants"]),
+        ("fact", "Luther\u2019s Bible", ["Luther's Bible"]),
+        ("math", "1\u202f986", "1986"),
+    ],
+)
+def test_typographic_characters_score_like_plain_ones(category, pred, gold):
+    from neuroroute.eval.scorers import score
+
+    assert score(category, pred, gold)["correct"]
+
+
+def test_dashes_between_numbers_are_not_minus_signs():
+    from neuroroute.answers import extract_number
+
+    assert extract_number("10\u201320 people") == 20.0  # a range, not 10 and -20
+    assert extract_number("\u22127 degrees") == -7.0  # the minus sign is one

@@ -39,6 +39,11 @@ from neuroroute.trace import Step, Trace
 COMPLEXITY = ("easy", "moderate", "high-risk", "vision")
 
 
+def _money(usd: float) -> str:
+    """$0.50, or $0.0005 for amounts under a cent (not "$0.00")."""
+    return f"${usd:.2f}" if usd >= 0.01 else f"${usd:.2g}"
+
+
 class RateLimited(Exception):
     pass
 
@@ -119,7 +124,7 @@ class Engine:
             return
         if await self.daily.spent() >= self.daily_max_usd:
             raise RateLimited(
-                f"this demo's daily budget (${self.daily_max_usd:.2f}) is used up; "
+                f"this demo's daily budget ({_money(self.daily_max_usd)}) is used up; "
                 "it resets at 00:00 UTC. Cached answers still work."
             )
 

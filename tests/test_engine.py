@@ -269,3 +269,11 @@ async def test_a_silent_recording_is_not_answered(cfg, gateway, providers):
     with pytest.raises(BadRequest, match="No question heard"):
         await eng.answer(None, "auto", audio=b"fake-bytes")
     assert not any("messages" in c for c in providers["groq"].calls)  # no model was asked
+
+
+def test_daily_cap_message_shows_amounts_under_a_cent():
+    from neuroroute.engine import _money
+
+    assert _money(0.5) == "$0.50"
+    assert _money(0.0005) == "$0.0005"
+    assert _money(0.00025) == "$0.00025"

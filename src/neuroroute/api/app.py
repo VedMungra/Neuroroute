@@ -158,19 +158,30 @@ def create_app(components: Components | None = None) -> FastAPI:
     async def health(request: Request):
         comp = c(request)
         checks = {
-            "redis": bool(comp.redis is not None and await comp.redis.ping()),
+            "redis": await _redis_up(comp.redis),
             "database": await comp.store.healthy() if isinstance(comp.store, TraceStore) else False,
             "qdrant": await comp.retriever.healthy() if comp.retriever else False,
             "router": comp.router_kind,
             "calibrated": comp.calibrated,
             "breakers": {name: await b.state() for name, b in comp.gateway.breakers.items()},
         }
+        # Without the database, traces and metrics fail: 503. Without Redis, answers still
+        # work from in-memory state (resilient.py), so the server is degraded but serving.
         ok = checks["database"]
-        return JSONResponse(
-            {"status": "ok" if ok else "degraded", "checks": checks}, status_code=200 if ok else 503
-        )
+        redis_ok = comp.redis is None or checks["redis"]
+        status = "ok" if ok and redis_ok else "degraded"
+        return JSONResponse({"status": status, "checks": checks}, status_code=200 if ok else 503)
 
     return app
+
+
+async def _redis_up(redis) -> bool:
+    if redis is None:
+        return False
+    try:
+        return bool(await redis.ping())
+    except Exception:
+        return False
 
 
 async def _read_form(

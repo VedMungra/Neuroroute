@@ -103,3 +103,30 @@ def test_redis_down_at_start_falls_back_to_memory(clean_db, qdrant_url):
         assert comp.redis is None
         assert client.post("/v1/answer", json={"query": "What is 2 + 2?"}).status_code == 200
         assert client.get("/health").json()["checks"]["redis"] is False
+
+
+def test_redis_stopping_mid_run_does_not_stop_answers(settings, redis):
+    """CLIENT PAUSE makes the real Redis stop answering for 8 seconds, as a hung or
+    restarting server would. Requests keep being answered from in-memory state, /health says
+    degraded, and Redis is used again once it is back."""
+    import time
+
+    with running_app(settings) as (client, comp, _):
+        assert client.post("/v1/answer", json={"query": "Who wrote Hamlet?"}).status_code == 200
+
+        client.portal.call(comp.redis.execute_command, "CLIENT", "PAUSE", "8000", "ALL")
+        t0 = time.perf_counter()
+        r = client.post("/v1/answer", json={"query": "Who painted the Mona Lisa?"})
+        assert r.status_code == 200, r.text
+        assert r.json()["answer"]
+        r2 = client.post("/v1/answer", json={"query": "Who painted the Mona Lisa?"})
+        assert r2.status_code == 200 and r2.json()["cached"]  # memory cache while Redis is out
+        assert time.perf_counter() - t0 < 6  # about 1 s per Redis-backed part, then memory
+        h = client.get("/health")
+        assert h.status_code == 200 and h.json()["status"] == "degraded"
+        assert h.json()["checks"]["redis"] is False
+
+        time.sleep(max(0.0, 8.5 - (time.perf_counter() - t0)))  # pause over
+        assert client.get("/health").json()["checks"]["redis"] is True
+        r3 = client.post("/v1/answer", json={"query": "What is the capital of Japan?"})
+        assert r3.status_code == 200

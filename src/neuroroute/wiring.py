@@ -28,6 +28,7 @@ from neuroroute.providers.gateway import Gateway
 from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.providers.openrouter_provider import OpenRouterProvider
 from neuroroute.providers.replay import ReplayCache
+from neuroroute.resilient import Resilient
 from neuroroute.router.features import FeatureBuilder
 from neuroroute.router.model import HeuristicRouter, LearnedRouter, Router, RouterBundle
 from neuroroute.routes import Executor
@@ -56,8 +57,15 @@ async def connect_redis(url: str | None) -> Redis | None:
         return None
     # Blocking pool: a burst waits up to 5 s for a free connection. The default pool raises
     # MaxConnectionsError past 100 connections, which would fail requests under load.
+    # Short socket timeouts: if Redis stops mid-run, a call fails in about a second and the
+    # in-memory fallback answers (resilient.py) instead of the request hanging.
     pool = BlockingConnectionPool.from_url(
-        url, max_connections=REDIS_MAX_CONNECTIONS, timeout=5, decode_responses=True
+        url,
+        max_connections=REDIS_MAX_CONNECTIONS,
+        timeout=5,
+        decode_responses=True,
+        socket_connect_timeout=1,
+        socket_timeout=1,
     )
     r = Redis.from_pool(pool)  # closing the client also closes its pool
     try:
@@ -103,7 +111,11 @@ async def build(
     bc = cfg.budgets.circuit_breaker
     breakers: dict[str, Breaker] = {
         name: (
-            RedisBreaker(redis, name, bc.failure_threshold, bc.reset_after_s)
+            Resilient(
+                RedisBreaker(redis, name, bc.failure_threshold, bc.reset_after_s),
+                MemoryBreaker(bc.failure_threshold, bc.reset_after_s),
+                f"breaker:{name}",
+            )
             if redis
             else MemoryBreaker(bc.failure_threshold, bc.reset_after_s)
         )
@@ -147,20 +159,28 @@ async def build(
         store, cache, bucket = NullStore(), NoCache(), None
     else:
         if settings.daily_budget_usd is not None:
-            daily = RedisDailySpend(redis) if redis else MemoryDailySpend()
+            daily = (
+                Resilient(RedisDailySpend(redis), MemoryDailySpend(), "daily_spend")
+                if redis
+                else MemoryDailySpend()
+            )
         ts = TraceStore(settings.database_url)
         await ts.init()
         store = ts
+        ttl = cfg.routing.cache.ttl_s
         cache = (
-            RedisCache(redis, cfg.routing.cache.ttl_s)
+            Resilient(RedisCache(redis, ttl), MemoryCache(ttl), "cache")
             if redis
-            else MemoryCache(cfg.routing.cache.ttl_s)
+            else MemoryCache(ttl)
         )
         tb = cfg.budgets.token_bucket
+        local_bucket = MemoryTokenBucket(tb.capacity, tb.refill_per_s)
         bucket = (
-            RedisTokenBucket(redis, tb.capacity, tb.refill_per_s)
+            Resilient(
+                RedisTokenBucket(redis, tb.capacity, tb.refill_per_s), local_bucket, "rate_limit"
+            )
             if redis
-            else MemoryTokenBucket(tb.capacity, tb.refill_per_s)
+            else local_bucket
         )
 
     engine = Engine(

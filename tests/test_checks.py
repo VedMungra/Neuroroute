@@ -33,3 +33,37 @@ def test_real_answers_pass(query, answer):
 )
 def test_non_answers_are_caught(query, answer, problem):
     assert problem in (answer_problem(query, answer) or "")
+
+
+@pytest.mark.parametrize(
+    "transcript",
+    [
+        "",
+        " ",
+        ".",
+        "...",
+        "Thank you.",
+        "Thank you. Thank you. Thank you.",
+        "You",
+        "Thanks for watching!",
+    ],
+)
+def test_silence_transcripts_hold_no_question(transcript):
+    from neuroroute.checks import heard_nothing
+
+    assert heard_nothing(transcript)
+
+
+@pytest.mark.parametrize(
+    "transcript",
+    [
+        "What is the capital of France?",
+        "Thank you, who won the match?",
+        "So what time is it?",
+        "por obra",
+    ],
+)
+def test_real_transcripts_are_kept(transcript):
+    from neuroroute.checks import heard_nothing
+
+    assert not heard_nothing(transcript)

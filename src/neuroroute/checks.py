@@ -30,6 +30,32 @@ _NUMBER_WORDS = {
 }
 
 
+# What Whisper tends to "hear" in silence or background noise: it was trained on subtitles.
+_SILENCE_PHRASES = {
+    "thank you",
+    "thank you very much",
+    "thanks",
+    "thanks for watching",
+    "thank you for watching",
+    "please subscribe",
+    "subscribe",
+    "you",
+    "bye",
+    "okay",
+    "ok",
+    "so",
+}
+
+
+def heard_nothing(transcript: str) -> bool:
+    """True when a transcript holds no question: empty, punctuation only, or only the
+    phrases Whisper produces for silence ("Thank you. Thank you.")."""
+    rest = re.sub(r"[^a-z' ]+", " ", (transcript or "").lower())
+    for phrase in sorted(_SILENCE_PHRASES, key=len, reverse=True):
+        rest = re.sub(rf"\b{phrase}\b", " ", rest)
+    return not rest.replace("'", "").strip()
+
+
 def answer_problem(query: str, answer: str) -> str | None:
     """None when the answer looks like an answer; otherwise what is wrong with it."""
     a = (answer or "").strip()

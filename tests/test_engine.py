@@ -258,3 +258,14 @@ async def test_latency_cap_cuts_a_running_escalation(cfg, gateway, providers):
     stop = [s for s in res.steps if s["kind"] == "budget"]
     assert stop and "latency cap: 300 ms reached during rung 1" in stop[0]["detail"]["reason"]
     assert "latency cap" in res.reason
+
+
+async def test_a_silent_recording_is_not_answered(cfg, gateway, providers):
+    async def silence(audio, filename, cfg_):
+        return "Thank you. Thank you.", 0.0001
+
+    providers["groq"].transcribe = silence
+    eng = make_engine(cfg, gateway)
+    with pytest.raises(BadRequest, match="No question heard"):
+        await eng.answer(None, "auto", audio=b"fake-bytes")
+    assert not any("messages" in c for c in providers["groq"].calls)  # no model was asked

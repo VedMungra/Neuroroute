@@ -15,7 +15,7 @@ from typing import Any
 
 from neuroroute.budget import DailySpend, RequestBudget, TokenBucket
 from neuroroute.cache import NoCache, ResponseCache
-from neuroroute.checks import answer_problem
+from neuroroute.checks import answer_problem, heard_nothing
 from neuroroute.confidence import Confidence, ConfidenceScorer
 from neuroroute.config import AppConfig
 from neuroroute.db.models import StepRow, TraceRow
@@ -157,6 +157,15 @@ class Engine:
                 )
             )
             transcript = text
+            if not query and heard_nothing(text):
+                # Silence or noise: answering "Thank you." would only spend money.
+                await self._spend(trace.cost_usd)
+                heard = text.strip()[:60]
+                raise BadRequest(
+                    "No question heard in the recording"
+                    + (f' (it sounded like "{heard}")' if heard else "")
+                    + ". Try again, a little closer to the microphone."
+                )
             query = f"{query}\n{text}".strip() if query else text
             trace.query = query
 

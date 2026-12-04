@@ -36,7 +36,7 @@ NeuroRoute designs a computational path for each input:
 2. **Choose.** It takes the cheapest route whose predicted success is at least τ = 0.80 and
    plans the escalation ladder behind it.
 3. **Execute.** Tools run, then the model, through a gateway with retries, a circuit breaker per
-   provider and cross-provider fallback.
+   model and fallback to another model tier.
 4. **Check.** When the router was confident, a free check catches non-answers. When it was
    unsure, the small model answers three times, a model from a different family (Claude Haiku)
    gives a second opinion in borderline cases, and an isotonic calibrator turns the signals
@@ -55,9 +55,9 @@ NeuroRoute designs a computational path for each input:
   input (a vision route).
 - Cost and latency on every step of every request: tokens, model cost, web search fees,
   milliseconds. A live Metrics page and a Benchmark page.
-- Reliability: retries, circuit breakers, cross-provider fallback (chaos test: 5/5 answered with
-  the large model blocked), in-memory fallback when Redis stops, response cache, rate limit and
-  a daily spending cap.
+- Reliability: retries, a circuit breaker per model, fallback to another model tier (chaos test:
+  5/5 answered with the large model blocked), in-memory fallback when Redis stops, response
+  cache, per-visitor and shared rate limits and daily spending caps.
 - A dashboard that explains each answer in plain English, works on a phone, and shows the router's
   estimate, the planned path and every step.
 - An honest benchmark: a fresh held-out split, a design frozen before testing, significance
@@ -137,7 +137,7 @@ as accurate and 38% cheaper. Every step, cost and decision is traced and shown o
 | Isn't the gain just web search? | Mostly, and we say so: without current events NeuroRoute is as accurate and 38% cheaper. Choosing web search only when needed is the point of routing. |
 | What about web search fees? | Free up to 1,000 searches a month; at the paid rate NeuroRoute costs more per question. Shown on the Benchmark page and counted in live traces. |
 | How do images and audio work? | Audio is transcribed and then routed as text. An image goes to the vision route by rule, since the router was trained on text. |
-| What if a provider goes down? | Circuit breaker and fallback to another provider; the chaos test answered 5 of 5 with the large model blocked. |
+| What if a provider goes down? | If a model fails, its circuit breaker opens and another model tier answers; the chaos test answered 5 of 5 with the large model blocked. All tiers currently go through OpenRouter, so an OpenRouter outage would stop answers: a second provider (a Groq key) is the next step. |
 | What if Redis goes down? | Answers continue from in-memory state on each server and switch back when Redis returns; tested by freezing the real Redis. |
 | How do you stop runaway cost? | $0.01 and 20 seconds per question, a daily cap that serves only cached answers once reached, and a shared rate limit. |
 | How fast is it? | About 0.6 s median; every call crosses the network, and cached answers return in milliseconds. p95 latency showed no clear change against the fixed pipeline. |

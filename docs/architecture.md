@@ -28,7 +28,7 @@ flowchart TD
     E2 --> S
 
     subgraph Every model call
-      G[Gateway: retries with backoff → circuit breaker → fallback Groq ⇄ OpenRouter]
+      G[Gateway: retries with backoff → circuit breaker per model → fallback to another model]
     end
 ```
 
@@ -36,7 +36,7 @@ flowchart TD
 
 | Part | File | What it does |
 | --- | --- | --- |
-| Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per provider, cross-provider fallback, replay, a trace step per call |
+| Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per model (only real outages count), fallback to another model tier, replay, a trace step per call |
 | Adapters | `providers/groq_provider.py`, `providers/openrouter_provider.py`, `providers/anthropic_provider.py` (optional) | Thin wrappers: Groq SDK, OpenRouter over httpx, Anthropic SDK; token and cost accounting |
 | Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel. Web prompts carry today's date; recent-events questions search the past year's news first |
 | Router | `src/neuroroute/router/` | kNN over bge-small embeddings + 11 signals (chosen by cross-validation over logistic regression and XGBoost); its estimate gives the complexity label |
@@ -54,5 +54,7 @@ flowchart TD
 
 The API holds no state. The token bucket, response cache and circuit-breaker state live in
 Redis, so replicas can be added behind Caddy without coordination. Traces go to Postgres.
-Provider outages are absorbed by the breaker and the cross-provider fallback; the chaos test
-(`neuroroute-eval chaos`, or `CHAOS_BLOCK_TIERS=large` on the API) shows it.
+A model outage is absorbed by its breaker and the fallback to another model tier; the chaos
+test (`neuroroute-eval chaos`, or `CHAOS_BLOCK_TIERS=large` on the API) shows it. Every tier is
+currently reached through OpenRouter, so an outage of OpenRouter itself is not covered until a
+second provider is configured.

@@ -4,16 +4,33 @@
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build
 #
 # Set DOMAIN in .env to the server's DNS name; Caddy then gets an HTTPS certificate for it.
+# Bounded logs, so weeks of traffic cannot fill the VM's disk.
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "3" }
+
 services:
   api:
     ports: !reset []
     environment:
       # Paid requests stop for the day once this much is spent; cached answers still work.
       DAILY_BUDGET_USD: ${DAILY_BUDGET_USD:-0.50}
+      # Each visitor's own share of that, so one client cannot spend it all.
       DAILY_BUDGET_PER_CLIENT_USD: ${DAILY_BUDGET_PER_CLIENT_USD:-0.05}
+    mem_limit: 1536m
+    logging: *logging
+  web:
+    mem_limit: 256m
+    logging: *logging
   redis:
     ports: !reset []
+    mem_limit: 256m
+    logging: *logging
   qdrant:
     ports: !reset []
+    mem_limit: 1g
+    logging: *logging
   postgres:
     ports: !reset []
+    mem_limit: 512m
+    logging: *logging

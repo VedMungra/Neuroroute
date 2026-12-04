@@ -76,7 +76,10 @@ Escalation: rung 1 is the same tool on the large model; rung 2 is Claude Haiku 5
 provider) with retrieval and web context together. Audio is an input step: Whisper transcribes
 it, then routing continues as text. An image goes to the `vision` route in one call, followed
 by the free answer check; it has no fallback, because the other models cannot read images. Every model call goes through a gateway with retries, a
-circuit breaker per provider and a Groq ⇄ OpenRouter fallback.
+circuit breaker per model and a fallback to another model when one is down (small and large
+fall back to Claude Haiku, Claude Haiku to the large model). All model tiers are currently
+reached through OpenRouter, so an OpenRouter outage stops answers; a second provider (for
+example a Groq key for the small and large models) is a change in `config/models.yaml`.
 
 More: [docs/architecture.md](docs/architecture.md) ·
 [docs/design-decisions.md](docs/design-decisions.md) ·

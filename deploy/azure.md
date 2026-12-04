@@ -124,6 +124,14 @@ echo "DOMAIN=<dns-name>" >> .env
 echo "DAILY_BUDGET_USD=0.50" >> .env
 ```
 
+Each visitor also gets their own share of that, $0.05 a day by default
+(`DAILY_BUDGET_PER_CLIENT_USD`). Visitors see only their own questions on the Traces page. To
+see everyone's, set an admin token and send it as an `X-Admin-Token` header:
+
+```bash
+echo "ADMIN_TOKEN=$(openssl rand -hex 24)" >> .env
+```
+
 ## 5. Start it
 
 ```bash
@@ -146,6 +154,11 @@ uv run pytest -m smoke tests/smoke -q
 ```
 
 To update the server after a push, run `bash deploy/up.sh` on the VM again; it pulls first.
+
+**Get told when it goes down (5 minutes, free):** add an HTTP monitor for
+`https://<dns-name>/health` in an uptime service such as UptimeRobot or Better Stack, with
+email alerts. `/health` answers 200 when the database is up (`"status": "degraded"` if Redis
+is out) and 503 when it is not.
 
 ## After judging
 

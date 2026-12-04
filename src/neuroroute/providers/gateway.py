@@ -1,5 +1,6 @@
-"""The only door to a model. Adds retries with backoff, a circuit breaker per provider,
-cross-provider fallback (Groq <-> Anthropic), replay, and a trace step for every call."""
+"""The only door to a model. Adds retries with backoff, a circuit breaker per model, fallback
+to another model tier (across providers when the tiers use different ones), replay, and a
+trace step for every call."""
 
 from __future__ import annotations
 

@@ -50,7 +50,9 @@ Redis token bucket limits total load across replicas. Redis holds only shared st
 mid-run each part switches to an in-memory copy on that replica and answers continue; it
 switches back when Redis returns (`resilient.py`). Every model call has a timeout, retries
 with exponential backoff on retryable errors (429, 5xx, timeouts), and a circuit breaker per
-provider that sends calls to the other provider (Groq ⇄ OpenRouter) while it is open.
+model that sends calls to another model tier while it is open. Only real outages (timeouts,
+429, 5xx) count toward it: a refusal or a rejected request does not. Every tier is currently
+reached through OpenRouter, so this covers a model's outage, not OpenRouter's.
 OpenRouter only carries the requests; every routing decision is NeuroRoute's own.
 
 ## 5. Current events need today's date

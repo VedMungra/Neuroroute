@@ -37,6 +37,9 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
   cost: the router alone was as accurate at 56% below the fixed pipeline. See
   [design-decisions.md](docs/design-decisions.md), section 9.
 - Calibration error (ECE) of the reported confidence: 0.044.
+- After the freeze, five ideas to raise accuracy were tested by cross-validation; the best gained
+  about 5 points there but nothing on the held-out split, so the frozen router stays. See
+  [design-decisions.md](docs/design-decisions.md), section 11.
 - An earlier design lost on the first test split (79.0% against 82.3%); that run is kept in
   [docs/results_first_test.md](docs/results_first_test.md).
 

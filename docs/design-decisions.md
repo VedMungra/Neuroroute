@@ -145,6 +145,35 @@ results in `results.md` stand as measured.
   Image answers are cached by question plus a hash of the image. They are not part of the
   benchmark.
 
+## 11. Trying to raise accuracy after the freeze
+
+Five ideas were tested in parallel, each chosen by 5-fold cross-validation on the 310
+development questions only, from stored answers (every development question had already been
+answered by every route, so no model calls were needed). Each result was repeated with three
+different fold shuffles.
+
+| Idea | Dev accuracy (3 shuffles) | Cost per question | Extra calls |
+| --- | --- | --- | --- |
+| Current kNN router | 79.7 / 80.0 / 81.9% | $0.000168 | 0 |
+| kNN on the embedding only, k = 30, distance-weighted | 85.2 / 85.8 / 85.2% | $0.000211 | 0 |
+| ...plus a nearest-indexed-passage similarity signal | 84.5 / 85.2 / 85.5% | $0.000207 | 0 |
+| Per-route ExtraTrees with Platt calibration | 84.8 / 85.2 / 85.5% | $0.000241 | 0 |
+| Embedding-only kNN plus a check of cheap picks (3 samples; disagreement escalates) | 86.8 / 87.1 / 86.5% | $0.000298 | 0.9 |
+
+The largest gain came from a flaw: the 11 simple signals (length, digit counts and so on) have
+about five times the norm of the unit-length embedding, so the kNN router's cosine neighbours
+were chosen mostly by question length. Dropping them from the distance gained about 5 points in
+cross-validation. Two other findings: retrieval finds the right passage in the top 4 for 95 of
+100 development document questions, so most document errors are reading errors, not retrieval
+errors; and majority voting over samples alone does not pay for itself.
+
+The best simple candidate (embedding-only kNN) was fixed on development data and then evaluated
+once, post hoc, on the fresh split from stored answers: **84.8% at $0.000207, against 84.8% at
+$0.000166 for the frozen router** (fact 85% against 82%, document 68% against 70%). The
+cross-validation gain did not carry over to the held-out questions, so the frozen router stays.
+Confirming any of these ideas would need a new held-out split that neither design has seen.
+Scripts and per-idea results were kept with the session's working files, not in the repository.
+
 ## Things deliberately left out
 
 - **LiteLLM**: its PyPI package was compromised twice in 2026. The adapters are about 100 lines

@@ -41,26 +41,31 @@ docker run --rm -d --name neuroroute-site --network neuroroute_default -e DOMAIN
 
 ## 1. Read an answer (Playground)
 
-Ask **What is the capital of Australia?** in `auto (router)` mode.
+Before you ask, the right side shows **How NeuroRoute answers** in four steps. Ask **What is
+the capital of Australia?** with the mode menu on **Auto: NeuroRoute chooses (recommended)**.
 
-- [ ] **Answer:** Canberra.
-- [ ] **Chips:** `complexity: easy`, `route: …`, and `no large model` when only the 20B model
-  was used. Complexity is the router's estimate before anything runs: `easy` (small model
-  alone), `moderate` (needs retrieval, web search or the large model), `high-risk` (no route
-  reaches τ, so the full check runs).
+- [ ] **Answer:** Canberra, with a one-line summary under it, for example "Answered by the
+  small model. The router was confident, so one answer and a free check were enough."
+- [ ] **Answered by / Cost / Time:** the route in plain words (its id underneath), the cost in
+  $ and ₹, and the time.
+- [ ] **Chips:** `complexity: easy` and `no large model` when only the 20B model was used.
+  Hover a chip for what it means. Complexity is the router's estimate before anything runs:
+  `easy` (small model alone), `moderate` (needs documents, web search or the large model),
+  `high-risk` (no route reaches τ, so the full check runs).
 - [ ] **Planned path:** for example `small → large → top_rag_web`, with the route that answered
-  highlighted. Later steps run only if the confidence check fails.
-- [ ] **Confidence bar** with the `accept ≥ 0.75` mark.
-- [ ] **Cost** in $ and ₹, **latency**, and a **trace** link.
-- [ ] **Reason line**, for example `cheapest route with p ≥ τ (0.80 ≥ 0.80); checks skipped
-  (router p 0.80 ≥ 0.80), answer check passed`.
-- [ ] **Router chart** on the right: predicted success for each of the 6 routes, with the τ = 0.8
-  line. The chosen route is the cheapest one at or above the line.
-- [ ] **Route timeline:** router decision → (retrieval or web search) → answer, each step with
-  model, tokens, cost and time.
-- [ ] The timeline's **router** step adds `complexity …` and `plan …`; its **confidence** step
-  reads `sampling and verifier skipped (router p … ≥ 0.80) · answer check passed`. (Before
-  the rebuild it showed `calibrated NaN · raw NaN`.)
+  highlighted. Later steps run only if the check fails.
+- [ ] **Confidence bar:** "Confidence 80%" and "above the 75% bar".
+- [ ] **Technical details** (click to open): the raw reason, for example `cheapest route with
+  p ≥ τ (0.80 ≥ 0.80); checks skipped (router p 0.80 ≥ 0.80), answer check passed`, the mode,
+  the route ids and a link to the trace.
+- [ ] **Router estimate** chart on the right: the chance each of the 6 routes gets it right,
+  with the τ = 0.8 dashed line. The chosen route (blue) is the cheapest at or above the line.
+- [ ] **Every step it took:** router decision → (retrieval or web search) → answer → check,
+  each step with model, tokens, cost and time. The router step adds `complexity …` and
+  `plan …`; the confidence step reads `sampling and verifier skipped (router p … ≥ 0.80) ·
+  answer check passed`.
+- [ ] Narrow the window (or open the site on a phone): the menu fits, the mode menu takes the
+  full width, and the answer comes before the chart and the steps.
 
 ## 2. One question per route (auto mode)
 
@@ -132,17 +137,25 @@ timeline shows a **budget** step `latency cap: 20000 ms reached during rung …`
 - [ ] Click **Record**, allow the microphone, say "What is the capital of France?", click **Stop**.
 - [ ] Expect `heard: "What is the capital of France?"` above the answer **Paris**, and a
   **transcribe** step (Whisper) at the top of the timeline.
-- [ ] Record silence or noise → either an answer to whatever Whisper heard, or a plain error
-  ("the audio could not be transcribed"); never a raw provider message.
+- [ ] While recording, the button shows **Stop** and a running timer.
+- [ ] Record a few seconds of silence → a red box "Couldn't get an answer: No question heard in
+  the recording (it sounded like "Thank you.")…", and no model is asked. Whisper turns silence
+  into "Thank you." or "."; these used to be answered, and one took 18 s and $0.0018.
+- [ ] A recording that cannot be decoded gives a plain error ("the audio could not be
+  transcribed"), never a raw provider message.
 
 ## 8. Traces, Metrics and Benchmark pages
 
-- [ ] **Traces:** your questions are listed newest first, with route, cost and cache hits.
-  Click one → its full step list on the right. The URL changes to `#/traces/<id>`; reloading
-  that URL opens the same trace.
-- [ ] **Metrics:** the request count includes your questions; also cost saved against the fixed
-  pipeline, p50/p95 latency, escalation rate, cache hit rate and the route-mix chart.
-- [ ] **Benchmark:** "Held-out fresh test split · 158 queries"; the headline (9.5 points more
+- [ ] **Traces:** your questions are listed newest first, each with time, route in plain words,
+  confidence, time taken and cost, plus chips (audio, cache hit, escalations, failed). Type in
+  **Filter by question** to narrow the list. Click one → its answer, facts and every step on
+  the right (on a phone it opens in place, with **← All traces** to go back). The URL changes
+  to `#/traces/<id>`; reloading that URL opens the same trace.
+- [ ] **Metrics:** the request count includes your questions; each number has a one-line
+  explanation (cost saved against the fixed pipeline, typical and slow-case time, large model
+  avoided, escalation rate, cache hit rate, average cost); the route chart uses plain names.
+- [ ] **Benchmark:** four summary tiles at the top (+9.5 pts, 36%, 20%, 0.044), then
+  "Held-out fresh test split · 158 queries"; the headline (9.5 points more
   accurate, 36% cheaper); the **Without current events** card (82.9% vs 84.3%, 38% cheaper);
   the **What the confidence checks added** card; the results table; the cost-vs-accuracy chart
   with the τ sweep; significance; route mix.

@@ -75,7 +75,7 @@ const ANSWER = {
 } as unknown as Answer;
 
 async function ask(question: string) {
-  fireEvent.change(screen.getByPlaceholderText(/Ask anything/), { target: { value: question } });
+  fireEvent.change(screen.getByLabelText("Your question"), { target: { value: question } });
   fireEvent.click(screen.getByRole("button", { name: "Ask" }));
 }
 
@@ -83,11 +83,16 @@ describe("Playground", () => {
   it("asks a question and shows the answer, route, cost and router state", async () => {
     const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(ANSWER) });
     render(<Playground />);
-    expect(await screen.findByText(/router:/)).toHaveProperty("textContent", expect.stringContaining("knn"));
+    expect(await screen.findByText(/Router:/)).toHaveProperty("textContent", expect.stringContaining("knn"));
+    expect(screen.getByTestId("how-it-works")).toBeTruthy(); // guidance before the first answer
 
     await ask("What is the capital of Australia?");
     expect(await screen.findByText("Canberra")).toBeTruthy();
-    expect(screen.getByText("route: small")).toBeTruthy();
+    expect(screen.queryByTestId("how-it-works")).toBeNull();
+    const card = screen.getByTestId("answer");
+    expect(card.textContent).toContain("Small model"); // plain route name, not only the id
+    expect(card.textContent).toContain("Answered by the small model. The router was confident");
+    expect(card.textContent).toContain("Confidence 93%");
     expect(screen.getByText("no large model")).toBeTruthy();
     expect(screen.getAllByText("$0.000047").length).toBeGreaterThan(0); // card and timeline
     expect(screen.getAllByText("578 ms").length).toBeGreaterThan(0);
@@ -111,21 +116,48 @@ describe("Playground", () => {
     render(<Playground />);
     await ask("Who won the most recent F1 title?");
     expect(await screen.findByText(/daily budget/)).toBeTruthy();
-    expect(screen.queryByText("Answer")).toBeNull();
+    expect(screen.getByRole("alert").textContent).toContain("Questions asked before still work from the cache");
+    expect(screen.queryByTestId("answer")).toBeNull();
   });
 
-  it("keeps Ask disabled for a blank question", async () => {
+  it("keeps Ask disabled for a blank or too long question", async () => {
     stubFetch({ "/v1/config": () => json(CONFIG) });
     render(<Playground />);
-    fireEvent.change(screen.getByPlaceholderText(/Ask anything/), { target: { value: "   " } });
+    const box = screen.getByLabelText("Your question");
+    fireEvent.change(box, { target: { value: "   " } });
     expect(screen.getByRole("button", { name: "Ask" })).toHaveProperty("disabled", true);
+    fireEvent.change(box, { target: { value: "x".repeat(4001) } });
+    expect(screen.getByRole("button", { name: "Ask" })).toHaveProperty("disabled", true);
+    expect(screen.getByText("4,001 / 4,000")).toBeTruthy();
+  });
+
+  it("explains an escalated, low-confidence answer in plain words", async () => {
+    const escalated = {
+      ...ANSWER,
+      route: "small_rag",
+      final_route: "large_rag",
+      escalations: 1,
+      low_confidence: true,
+      confidence: 0.41,
+      complexity: "high-risk",
+      used_large: true,
+    };
+    stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(escalated) });
+    render(<Playground />);
+    await ask("Hard one");
+    const card = await screen.findByTestId("answer");
+    expect(card.textContent).toContain(
+      "NeuroRoute started with the small model with document search, was not confident enough, and escalated once",
+    );
+    expect(card.textContent).toContain("treat this answer with care");
+    expect(card.textContent).toContain("below the 75% bar");
   });
 
   it("fills the box from a demo button and offers every mode from the config", async () => {
     stubFetch({ "/v1/config": () => json(CONFIG) });
     render(<Playground />);
     fireEvent.click(screen.getByRole("button", { name: "Math" }));
-    expect((screen.getByPlaceholderText(/Ask anything/) as HTMLTextAreaElement).value).toMatch(/muffins/);
+    expect((screen.getByLabelText("Your question") as HTMLTextAreaElement).value).toMatch(/muffins/);
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(CONFIG.modes.length));
   });
 

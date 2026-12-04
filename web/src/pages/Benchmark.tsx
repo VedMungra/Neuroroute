@@ -11,11 +11,12 @@ import {
   YAxis,
 } from "recharts";
 import { ApiError, api, ms, pct } from "../api";
+import { routeName, routeOrder } from "../labels";
 import type { Benchmark } from "../types";
 
 const LABELS: Record<string, string> = {
   always_small: "Always small",
-  fixed: "Always large + RAG (fixed)",
+  fixed: "Fixed pipeline (large model + documents)",
   knn: "kNN router",
   neuroroute_no_escalation: "NeuroRoute, router only",
   neuroroute: "NeuroRoute",
@@ -113,8 +114,32 @@ export default function BenchmarkPage() {
     .map(([k, s]) => ({ k, x: s.avg_cost_usd * 1000, y: 100 * s.accuracy }));
   const sig = b.significance;
 
+  const nr = b.strategies.neuroroute;
+  const fx = b.strategies.fixed;
+  const gain = nr && fx ? 100 * (nr.accuracy - fx.accuracy) : null;
   return (
     <div className="space-y-6">
+      <div>
+        <h1 className="text-lg font-semibold">Benchmark</h1>
+        <p className="text-sm text-slate-600">
+          NeuroRoute against a fixed pipeline that sends every question to the large model with document search, on{" "}
+          {b.n_test} questions that no part of the design saw. Every number below comes from that one run.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="benchmark-summary">
+        {[
+          [gain != null ? `${gain >= 0 ? "+" : ""}${gain.toFixed(1)} pts` : "–", "more accurate than the fixed pipeline", `p = ${sig.mcnemar.p_value.toFixed(3)}`],
+          [`${sig.cost_saving.saving_pct.toFixed(0)}%`, "lower model cost per question", `95% CI ${sig.cost_saving.ci95[0].toFixed(0)}–${sig.cost_saving.ci95[1].toFixed(0)}%`],
+          [nr ? pct(nr.large_calls_rate) : "–", "of questions used the large model", fx ? `fixed pipeline: ${pct(fx.large_calls_rate)}` : ""],
+          [b.calibration.ece.toFixed(3), "calibration error of the confidence", "lower is better; 0 is perfect"],
+        ].map(([big, label, sub]) => (
+          <div key={label} className="card p-4">
+            <div className="text-2xl font-bold tabular-nums text-blue-900">{big}</div>
+            <div className="text-sm text-slate-700">{label}</div>
+            <div className="mt-0.5 text-xs text-slate-500">{sub}</div>
+          </div>
+        ))}
+      </div>
       <div className="card border-blue-200 bg-blue-50">
         <div className="text-xs uppercase tracking-wide text-blue-700">
           Held-out {b.split === "fresh" ? "fresh test" : "test"} split · {b.n_test} queries · {b.date}
@@ -158,7 +183,7 @@ export default function BenchmarkPage() {
         </table>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-[1.6fr_1fr]">
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <div className="card">
           <h3 className="mb-2 text-sm font-semibold">Cost vs accuracy (τ sweep)</h3>
           <ResponsiveContainer width="100%" height={340}>
@@ -198,16 +223,18 @@ export default function BenchmarkPage() {
           <p>
             Expected calibration error: <b>{b.calibration.ece.toFixed(3)}</b> at τ = {b.tau}, accept = {b.accept}.
           </p>
-          <h3 className="pt-2 font-semibold">Route mix</h3>
-          {Object.entries(b.route_mix).map(([r, v]) => (
-            <div key={r} className="flex items-center gap-2">
-              <span className="w-24 font-mono text-xs">{r}</span>
-              <div className="h-2 flex-1 rounded bg-slate-100">
-                <div className="h-2 rounded bg-blue-500" style={{ width: `${100 * v}%` }} />
+          <h3 className="pt-2 font-semibold">Which route answered</h3>
+          {Object.entries(b.route_mix)
+            .sort(([a], [c]) => routeOrder(a) - routeOrder(c))
+            .map(([r, v]) => (
+              <div key={r} className="flex items-center gap-2" title={r}>
+                <span className="w-40 shrink-0 text-xs">{routeName(r)}</span>
+                <div className="h-2 flex-1 rounded bg-slate-100">
+                  <div className="h-2 rounded bg-blue-500" style={{ width: `${100 * v}%` }} />
+                </div>
+                <span className="w-10 text-right text-xs tabular-nums">{pct(v)}</span>
               </div>
-              <span className="w-10 text-right text-xs tabular-nums">{pct(v)}</span>
-            </div>
-          ))}
+            ))}
         </div>
       </div>
     </div>

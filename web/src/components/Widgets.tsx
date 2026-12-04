@@ -15,7 +15,14 @@ export function ConfidenceMeter({ value, accept }: { value: number | null; accep
   const ok = value >= accept;
   return (
     <div className="w-full">
-      <div className="relative h-2.5 w-full rounded-full bg-slate-200">
+      <div
+        className="relative h-2.5 w-full rounded-full bg-slate-200"
+        role="meter"
+        aria-label="Confidence"
+        aria-valuemin={0}
+        aria-valuemax={1}
+        aria-valuenow={value}
+      >
         <div
           className={`h-2.5 rounded-full ${ok ? "bg-emerald-500" : "bg-amber-500"}`}
           style={{ width: `${Math.max(2, value * 100)}%` }}
@@ -27,8 +34,12 @@ export function ConfidenceMeter({ value, accept }: { value: number | null; accep
         />
       </div>
       <div className="mt-1 flex justify-between text-xs text-slate-500">
-        <span className="font-semibold text-slate-800">{value.toFixed(2)}</span>
-        <span>accept ≥ {accept.toFixed(2)}</span>
+        <span>
+          Confidence <span className="font-semibold text-slate-800">{Math.round(100 * value)}%</span>
+        </span>
+        <span>
+          {ok ? "above" : "below"} the {Math.round(100 * accept)}% bar{ok ? "" : ", so it escalated or was flagged"}
+        </span>
       </div>
     </div>
   );

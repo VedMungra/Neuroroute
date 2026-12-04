@@ -76,7 +76,10 @@ by the free answer check; it has no fallback, because the other models cannot re
 circuit breaker per provider and a Groq ⇄ OpenRouter fallback.
 
 More: [docs/architecture.md](docs/architecture.md) ·
-[docs/design-decisions.md](docs/design-decisions.md)
+[docs/design-decisions.md](docs/design-decisions.md) ·
+[docs/submission.md](docs/submission.md) (submission write-up, pitch, judge Q&A) ·
+[docs/demo-script.md](docs/demo-script.md) ·
+[docs/manual-testing.md](docs/manual-testing.md)
 
 ## SNH-AI-02 compatibility
 
@@ -227,7 +230,7 @@ expected result at each step.
 | Unit | Router policy, confidence, escalation, budgets, cache, gateway retries and fallback, circuit breaker, scorers, calculator |
 | Property-based (Hypothesis) | Thousands of generated inputs: the calculator only returns finite numbers or refuses (never runs code), the policy always picks the cheapest route at τ, budgets never overspend, the calibrator stays monotonic |
 | API contract | Published routes and fields; blank, oversized or malformed input refused before any model call; 503 on provider outage; answers survive a trace-store outage |
-| Integration | Real Redis (atomic token bucket under 50 concurrent requests, breaker shared across replicas, daily cap), Postgres (migrations up and down, concurrent trace writes), Qdrant (retrieval with the real embedding model), the whole app through its real wiring, Redis down at start-up |
+| Integration | Real Redis (atomic token bucket under 50 concurrent requests, breaker shared across replicas, daily cap), Postgres (migrations up and down, concurrent trace writes), Qdrant (retrieval with the real embedding model), the whole app through its real wiring, Redis down at start-up, Redis frozen mid-run (answers keep coming from in-memory state) |
 | Dashboard (Vitest) | API client errors, Playground answer and error states, Benchmark page rendered from the real `docs/results.json` |
 | Smoke | A deployment end to end: health, frozen router, security headers, 16 MB body limit, internal ports closed |
 | Security | Ruff's bandit rules, pip-audit, npm audit, gitleaks over the full history |
@@ -243,7 +246,8 @@ build on every push, with actions pinned to commit SHAs.
 | Item | Use | Licence or terms |
 | --- | --- | --- |
 | openai/gpt-oss-20b, openai/gpt-oss-120b via Groq | Small and large rungs | Apache 2.0 weights; Groq API terms |
-| anthropic/claude-haiku-5.5 via OpenRouter | Top rung, verifier, fallback | OpenRouter and Anthropic terms |
+| anthropic/claude-haiku-5.5 via OpenRouter | Top rung, verifier, vision route, fallback | OpenRouter and Anthropic terms |
+| Tavily Search API | Web search route | Tavily terms; free plan 1,000 searches a month |
 | whisper-large-v3-turbo via Groq | Audio transcription | MIT weights; Groq API terms |
 | BAAI/bge-small-en-v1.5 via fastembed | Embeddings for retrieval and router features | MIT |
 | TriviaQA | Fact questions | Check the dataset card (listed as Apache 2.0) |

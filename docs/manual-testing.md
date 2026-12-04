@@ -211,7 +211,7 @@ This blocks the large model as if its provider were down.
 
 1. Add `DAILY_BUDGET_USD=0.0005` to `.env`, save, run `docker compose up -d api`.
 2. - [ ] Ask two or three **new** questions → once about $0.0005 has been spent, the red box
-     says "this demo's daily budget ($0.00) is used up; it resets at 00:00 UTC".
+     says "this demo's daily budget ($0.0005) is used up; it resets at 00:00 UTC".
    - [ ] Ask a question you asked before → still answered from the cache.
    - Web search fees count toward the cap, so a single web question ($0.008 fee) uses it up.
 3. Remove the line, save, run `docker compose up -d api`.
@@ -226,9 +226,12 @@ Run these in PowerShell in `D:\neuroroute`, one at a time, and bring each servic
 - [ ] **Qdrant down:** `docker compose stop qdrant` → **force: small_rag** + the Genghis Khan
   question is still answered, without sources; the retrieval step in the timeline shows the
   error. Then `docker compose start qdrant`.
-- [ ] **Redis down:** `docker compose stop redis` → known gap: requests are expected to fail
-  while Redis is down, because the rate limiter and cache need it. Then `docker compose start
-  redis`. (Redis missing at start-up is handled: the API falls back to in-memory state.)
+- [ ] **Redis down:** `docker compose stop redis` → questions are still answered (the first
+  one may take a second or two longer). The cache, rate limit, circuit breakers and daily cap
+  switch to in-memory state on this server, so a question you asked before Redis stopped is
+  answered again, and the repeat after that is a cache hit. `/health` reports `degraded` with
+  `redis: false`. Then `docker compose start redis` → within a few seconds `/health` is `ok`
+  again and Redis is used again.
 
 ## Found something?
 

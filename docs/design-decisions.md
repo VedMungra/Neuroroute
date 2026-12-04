@@ -46,7 +46,9 @@ route reaches τ, and the checks run on the 12% of questions where none does.
 
 Each request has a cost cap and a latency cap; a rung starts only if its estimated cost fits.
 When the budget runs out, the best answer so far is returned with `low_confidence: true`. A
-Redis token bucket limits total load across replicas. Every model call has a timeout, retries
+Redis token bucket limits total load across replicas. Redis holds only shared state (cache, rate limit, breakers, daily spend), so if it stops
+mid-run each part switches to an in-memory copy on that replica and answers continue; it
+switches back when Redis returns (`resilient.py`). Every model call has a timeout, retries
 with exponential backoff on retryable errors (429, 5xx, timeouts), and a circuit breaker per
 provider that sends calls to the other provider (Groq ⇄ OpenRouter) while it is open.
 OpenRouter only carries the requests; every routing decision is NeuroRoute's own.

@@ -72,7 +72,8 @@ def test_full_stack_answer_trace_cache_and_health(settings):
         h = client.get("/health").json()
         assert h["status"] == "ok"
         assert h["checks"]["redis"] and h["checks"]["database"] and h["checks"]["qdrant"]
-        assert set(h["checks"]["breakers"]) == set(comp.gateway.providers)
+        models = {f"{m.provider}:{m.id}" for m in comp.cfg.models.models.values()}
+        assert set(h["checks"]["breakers"]) == models  # one breaker per model
 
 
 def test_daily_cap_through_redis(settings):

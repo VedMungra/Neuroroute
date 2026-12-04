@@ -109,22 +109,18 @@ async def build(
 
     redis = None if for_eval else await connect_redis(settings.redis_url)
     bc = cfg.budgets.circuit_breaker
-    breakers: dict[str, Breaker] = {
-        name: (
-            Resilient(
-                RedisBreaker(redis, name, bc.failure_threshold, bc.reset_after_s),
-                MemoryBreaker(bc.failure_threshold, bc.reset_after_s),
-                f"breaker:{name}",
-            )
-            if redis
-            else MemoryBreaker(bc.failure_threshold, bc.reset_after_s)
-        )
-        for name in providers
-    }
+
+    def new_breaker(name: str) -> Breaker:
+        mem = MemoryBreaker(bc.failure_threshold, bc.reset_after_s)
+        if redis is None:
+            return mem
+        shared = RedisBreaker(redis, name, bc.failure_threshold, bc.reset_after_s)
+        return Resilient(shared, mem, f"breaker:{name}")
+
     gateway = Gateway(
         cfg,
         providers,
-        breakers,
+        breaker_factory=new_breaker,
         replay=replay,
         blocked_tiers=set(settings.chaos_block_tiers),
         allow_fallback=fallback,

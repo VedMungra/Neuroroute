@@ -3,6 +3,8 @@ cross-provider fallback (Groq <-> Anthropic), replay, and a trace step for every
 
 from __future__ import annotations
 
+from collections.abc import Callable
+
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
 from neuroroute.config import AppConfig
@@ -21,12 +23,20 @@ def _retryable(e: BaseException) -> bool:
     return isinstance(e, ProviderError) and e.retryable
 
 
+def is_outage(e: ProviderError) -> bool:
+    """A failure that says the model is unhealthy: timeouts, transport errors, 429, 5xx. A
+    refusal or a rejected request (4xx, such as an unreadable image) is about that request
+    only; counting it would let a few bad requests switch a model off for everyone."""
+    return e.retryable or (e.status is not None and e.status >= 500)
+
+
 class Gateway:
     def __init__(
         self,
         cfg: AppConfig,
         providers: dict[str, Provider],
         breakers: dict[str, Breaker] | None = None,
+        breaker_factory: Callable[[str], Breaker] | None = None,
         replay: ReplayCache | None = None,
         attempts: int = 3,
         backoff_initial: float = 0.5,
@@ -36,9 +46,14 @@ class Gateway:
         self.cfg = cfg
         self.providers = providers
         bc = cfg.budgets.circuit_breaker
-        self.breakers = breakers or {
-            name: MemoryBreaker(bc.failure_threshold, bc.reset_after_s) for name in providers
-        }
+        # One breaker per model ("openrouter:openai/gpt-oss-20b"): one model's trouble must not
+        # switch off the others served by the same provider.
+        self._new_breaker = breaker_factory or (
+            lambda _name: MemoryBreaker(bc.failure_threshold, bc.reset_after_s)
+        )
+        self.breakers: dict[str, Breaker] = dict(breakers or {})
+        for m in cfg.models.models.values():
+            self.breaker_for(m)
         self.replay = replay
         self.attempts = attempts
         self.backoff_initial = backoff_initial
@@ -50,6 +65,12 @@ class Gateway:
 
     def model_for(self, tier: str):
         return self.cfg.models.models[tier]
+
+    def breaker_for(self, model) -> Breaker:
+        key = f"{model.provider}:{model.id}"
+        if key not in self.breakers:
+            self.breakers[key] = self._new_breaker(key)
+        return self.breakers[key]
 
     async def _call(
         self, provider: Provider, tier: str, messages, system, temperature, max_tokens
@@ -104,7 +125,7 @@ class Gateway:
                     return hit
 
             provider = self.providers[model.provider]
-            breaker = self.breakers[model.provider]
+            breaker = self.breaker_for(model)
             if not await breaker.allow():
                 last = ProviderError(
                     f"{model.provider} circuit open", provider=model.provider, retryable=False
@@ -114,7 +135,8 @@ class Gateway:
             try:
                 c = await self._call(provider, t, messages, system, temperature, max_tokens)
             except ProviderError as e:
-                await breaker.record_failure()
+                if is_outage(e):
+                    await breaker.record_failure()
                 last = e
                 log.warning("provider_failed", tier=t, provider=model.provider, error=str(e))
                 self._fallback_step(trace, t, model.provider, str(e)[:200], rung)

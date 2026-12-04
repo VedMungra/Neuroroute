@@ -33,6 +33,37 @@ async def test_redis_token_bucket():
     assert not await tb.acquire()
 
 
+@pytest.mark.parametrize(
+    ("a", "b"),
+    [
+        ("What is 2+2?", "What is 22?"),
+        ("What is 12-5?", "What is 125?"),
+        ("Is 3*4 = 12?", "Is 34 = 12?"),
+        ("C++ or C#?", "C or C?"),
+        ("Who is Smith?", "Who is Smith's?"),
+    ],
+)
+def test_different_questions_never_share_a_cache_key(a, b):
+    from neuroroute.cache import cache_key
+
+    assert cache_key(a, "auto") != cache_key(b, "auto")
+
+
+@pytest.mark.parametrize(
+    "variant",
+    [
+        "what is the capital of france",
+        "  What is the capital of France ?",
+        "WHAT IS THE CAPITAL OF FRANCE!",
+        "What is the capital of France…",
+    ],
+)
+def test_harmless_differences_still_hit_the_cache(variant):
+    from neuroroute.cache import cache_key
+
+    assert cache_key(variant, "auto") == cache_key("What is the capital of France?", "auto")
+
+
 async def test_caches_normalise_query():
     for cache in (MemoryCache(), RedisCache(pytest.importorskip("fakeredis").FakeAsyncRedis())):
         await cache.set("What is the capital of France?", "auto", {"answer": "Paris"})

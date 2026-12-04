@@ -4,16 +4,29 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 from typing import Any, Protocol
 
 from redis.asyncio import Redis
 
-from neuroroute.answers import normalize
+from neuroroute.answers import plain
+
+# Bump to start a fresh cache when answers would change (scorer, prompts, routing).
+CACHE_VERSION = "2"
+_TRAILING = re.compile(r"[\s?.!,;:]+$")
+
+
+def cache_text(query: str) -> str:
+    """The question as the cache sees it: case, spacing, typographic characters and trailing
+    punctuation do not matter, but everything inside does ("2+2" and "22" stay apart). The
+    scoring normaliser cannot be used here: it drops every punctuation character."""
+    return _TRAILING.sub("", " ".join(plain(query).casefold().split()))
 
 
 def cache_key(query: str, mode: str) -> str:
-    return "nr:cache:" + hashlib.sha256(f"{mode}|{normalize(query)}".encode()).hexdigest()
+    raw = f"v{CACHE_VERSION}|{mode}|{cache_text(query)}"
+    return "nr:cache:" + hashlib.sha256(raw.encode()).hexdigest()
 
 
 class ResponseCache(Protocol):

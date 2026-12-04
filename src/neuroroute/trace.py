@@ -32,6 +32,7 @@ class Trace:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     started: float = field(default_factory=time.perf_counter)
     steps: list[Step] = field(default_factory=list)
+    session: str | None = None  # anonymous browser session that asked
 
     def add(self, step: Step) -> Step:
         self.steps.append(step)

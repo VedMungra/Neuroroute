@@ -39,6 +39,8 @@ class TraceRow(Base):
     baseline_cost_usd: Mapped[float] = mapped_column(Float, default=0.0)
     latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
     status: Mapped[str] = mapped_column(String(16), default="ok")
+    # Anonymous browser session that asked: each visitor sees only their own traces.
+    session_id: Mapped[str | None] = mapped_column(String(64), index=True)
     router_probs: Mapped[dict | None] = mapped_column(JSON)
     sources: Mapped[list | None] = mapped_column(JSON)
 

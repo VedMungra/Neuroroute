@@ -17,6 +17,8 @@ class Settings(BaseSettings):
 
     groq_api_key: SecretStr = SecretStr("")
     anthropic_api_key: SecretStr = SecretStr("")  # optional: direct Anthropic access
+    # Optional: sent as X-Admin-Token, lets the operator see every visitor's traces.
+    admin_token: SecretStr = SecretStr("")
     openrouter_api_key: SecretStr = SecretStr("")
     tavily_api_key: SecretStr = SecretStr("")
 

@@ -151,7 +151,8 @@ export default function Traces() {
       <div className={sel ? "hidden lg:block" : ""}>
         <h1 className="text-lg font-semibold">Traces</h1>
         <p className="text-sm text-slate-600">
-          Every question asked, newest first, with the route it took, its confidence, cost and time. Updates every 5 seconds.
+          The questions you asked from this browser, newest first, with the route each took, its confidence, cost and
+          time. Other visitors' questions stay private. Updates every 5 seconds.
           Select one to see each step.
         </p>
       </div>
@@ -178,7 +179,7 @@ export default function Traces() {
           </ul>
           {rows.length === 0 && !err && (
             <div className="px-3 py-8 text-center text-sm text-slate-500">
-              No traces yet. Ask something in the{" "}
+              No questions from this browser yet. Ask something in the{" "}
               <a className="text-blue-700 underline" href="#/playground">
                 Playground
               </a>

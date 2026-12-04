@@ -4,7 +4,10 @@ so any number of replicas can run behind the proxy."""
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
+import re
+import secrets
 import uuid
 from contextlib import asynccontextmanager
 
@@ -56,6 +59,26 @@ def create_app(components: Components | None = None) -> FastAPI:
     )
 
     @app.middleware("http")
+    async def session_cookie(request: Request, call_next):
+        """An anonymous id per browser (random, HttpOnly, 30 days): it ties traces to the
+        visitor who asked, so the Traces page shows only their own questions."""
+        sid = request.cookies.get(SESSION_COOKIE, "")
+        known = bool(_SESSION_RE.fullmatch(sid))
+        request.state.session = sid if known else secrets.token_urlsafe(18)
+        response = await call_next(request)
+        if not known:
+            https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+            response.set_cookie(
+                SESSION_COOKIE,
+                request.state.session,
+                max_age=30 * 86400,
+                httponly=True,
+                samesite="lax",
+                secure=https,
+            )
+        return response
+
+    @app.middleware("http")
     async def request_id(request: Request, call_next):
         rid = request.headers.get("x-request-id") or str(uuid.uuid4())
         structlog.contextvars.bind_contextvars(request_id=rid)
@@ -103,6 +126,7 @@ def create_app(components: Components | None = None) -> FastAPI:
                 image=image,
                 image_type=image_type,
                 client=_client_id(request),
+                session=request.state.session,
             )
         except BadRequest as e:
             raise HTTPException(400, str(e)) from e
@@ -120,13 +144,16 @@ def create_app(components: Components | None = None) -> FastAPI:
 
     @app.get("/v1/traces")
     async def traces(request: Request, limit: int = 50):
-        rows = await store(request).recent(min(max(limit, 1), 500))
+        """This browser's own requests, newest first (every visitor's with the admin token)."""
+        who = None if _is_admin(request) else request.state.session
+        rows = await store(request).recent(min(max(limit, 1), 500), session_id=who)
         return [trace_to_dict(r, with_steps=False) for r in rows]
 
     @app.get("/v1/traces/{trace_id}")
     async def trace(request: Request, trace_id: str):
         row = await store(request).get(trace_id)
-        if row is None:
+        # Another visitor's trace looks the same as a missing one.
+        if row is None or (row.session_id != request.state.session and not _is_admin(request)):
             raise HTTPException(404, "trace not found")
         return trace_to_dict(row)
 
@@ -179,6 +206,16 @@ def create_app(components: Components | None = None) -> FastAPI:
         return JSONResponse({"status": status, "checks": checks}, status_code=200 if ok else 503)
 
     return app
+
+
+SESSION_COOKIE = "nr_session"
+_SESSION_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
+
+
+def _is_admin(request: Request) -> bool:
+    token = get_settings().admin_token.get_secret_value()
+    sent = request.headers.get("x-admin-token", "")
+    return bool(token) and hmac.compare_digest(sent.encode(), token.encode())
 
 
 def _client_id(request: Request) -> str:

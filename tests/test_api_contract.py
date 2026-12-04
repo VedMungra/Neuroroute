@@ -195,3 +195,44 @@ def test_visitor_is_the_last_forwarded_address():
     assert _client_id(req({"x-forwarded-for": "203.0.113.7"})) == "203.0.113.7"
     assert _client_id(req({"x-forwarded-for": "6.6.6.6, 203.0.113.7"})) == "203.0.113.7"
     assert _client_id(req({})) == "10.0.0.5"
+
+
+def test_each_visitor_sees_only_their_own_traces(api):
+    a = api.post("/v1/answer", json={"query": "Who wrote Hamlet?"}).json()
+    sid = api.cookies.get("nr_session")
+    assert sid and len(sid) >= 16
+    assert a["trace_id"] in [t["id"] for t in api.get("/v1/traces").json()]
+    assert api.get(f"/v1/traces/{a['trace_id']}").status_code == 200
+
+    api.cookies.clear()  # now a different visitor
+    b = api.post("/v1/answer", json={"query": "Who wrote Macbeth?"}).json()
+    theirs = [t["id"] for t in api.get("/v1/traces").json()]
+    assert b["trace_id"] in theirs and a["trace_id"] not in theirs
+    assert api.get(f"/v1/traces/{a['trace_id']}").status_code == 404  # looks missing
+
+
+def test_session_cookie_is_httponly_and_not_reissued(api):
+    first = api.get("/health")
+    assert "httponly" in first.headers["set-cookie"].lower()
+    again = api.get("/health")
+    assert "set-cookie" not in again.headers  # a known session is kept
+
+
+def test_admin_token_sees_every_visitors_traces(api, monkeypatch):
+    from pydantic import SecretStr
+
+    import neuroroute.api.app as app_module
+
+    base = app_module.get_settings()
+    monkeypatch.setattr(
+        app_module,
+        "get_settings",
+        lambda: base.model_copy(update={"admin_token": SecretStr("op-secret-123")}),
+    )
+    a = api.post("/v1/answer", json={"query": "Who wrote Hamlet?"}).json()
+    api.cookies.clear()
+    assert a["trace_id"] not in [t["id"] for t in api.get("/v1/traces").json()]
+    every = api.get("/v1/traces", headers={"x-admin-token": "op-secret-123"}).json()
+    assert a["trace_id"] in [t["id"] for t in every]
+    wrong = api.get("/v1/traces", headers={"x-admin-token": "guess"}).json()
+    assert a["trace_id"] not in [t["id"] for t in wrong]

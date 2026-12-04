@@ -154,6 +154,7 @@ class Engine:
         image: bytes | None = None,
         image_type: str | None = None,
         client: str | None = None,
+        session: str | None = None,
     ) -> AnswerResult:
         if mode not in self.modes:
             raise BadRequest(f"mode must be one of {self.modes}")
@@ -167,7 +168,7 @@ class Engine:
             if not image_type:
                 raise BadRequest("unsupported image: send PNG, JPEG, WebP or GIF")
             query = query or DEFAULT_QUESTION
-        trace = Trace(query=query or "", mode=mode)
+        trace = Trace(query=query or "", mode=mode, session=session)
         transcript = None
         kind = "audio" if audio else "image" if image is not None else "text"
 
@@ -610,6 +611,7 @@ class Engine:
             baseline_cost_usd=self.baseline_cost(),
             latency_ms=res.latency_ms,
             status=status,
+            session_id=trace.session,
             router_probs=res.router_probs,
             sources=res.sources,
             steps=[

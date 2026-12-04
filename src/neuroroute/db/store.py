@@ -94,11 +94,13 @@ class TraceStore:
         async with self.session() as s:
             return await s.get(TraceRow, trace_id)
 
-    async def recent(self, limit: int = 50) -> list[TraceRow]:
+    async def recent(self, limit: int = 50, session_id: str | None = None) -> list[TraceRow]:
+        """Newest first; only one browser session's traces when session_id is given."""
+        q = select(TraceRow).order_by(TraceRow.created_at.desc()).limit(limit)
+        if session_id is not None:
+            q = q.where(TraceRow.session_id == session_id)
         async with self.session() as s:
-            res = await s.execute(
-                select(TraceRow).order_by(TraceRow.created_at.desc()).limit(limit)
-            )
+            res = await s.execute(q)
             return list(res.scalars())
 
     async def metrics(self, window: int = 1000) -> dict[str, Any]:

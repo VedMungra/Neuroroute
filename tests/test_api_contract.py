@@ -1,33 +1,11 @@
 """API contract and input limits: the routes, status codes and error shapes a client relies on,
 and the requests a public server must refuse before they reach a model."""
 
-import asyncio
-
 import pytest
-from fastapi.testclient import TestClient
 
-from neuroroute.api.app import MAX_AUDIO_BYTES, create_app
+from neuroroute.api.app import MAX_AUDIO_BYTES
 from neuroroute.api.schemas import MAX_QUERY_CHARS
-from neuroroute.budget import MemoryTokenBucket
-from neuroroute.cache import MemoryCache
-from neuroroute.db.store import TraceStore
 from neuroroute.providers.base import ProviderError
-from neuroroute.wiring import Components
-from tests.conftest import FakeRetriever, make_engine
-
-
-@pytest.fixture
-def api(cfg, gateway, providers, tmp_path):
-    pytest.importorskip("aiosqlite")
-    store = TraceStore(f"sqlite+aiosqlite:///{tmp_path / 't.db'}")
-    eng = make_engine(cfg, gateway)
-    eng.store, eng.cache, eng.bucket = store, MemoryCache(), MemoryTokenBucket(1000, 100)
-    comp = Components(cfg, eng, gateway, FakeRetriever(), store, None, "test", True)
-    asyncio.run(store.init())
-    with TestClient(create_app(comp)) as c:
-        c.providers = providers
-        yield c
-    asyncio.run(store.engine.dispose())
 
 
 def model_calls(providers) -> int:

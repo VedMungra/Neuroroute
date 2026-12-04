@@ -21,6 +21,10 @@ function describe(s: Step): string {
     return String(d.reason ?? "") + (d.complexity ? ` · complexity ${d.complexity}` : "") + plan;
   }
   if (s.kind === "confidence") {
+    if (d.calibrated == null && !d.skipped && d.answer_check != null)
+      return d.answer_check === "ok"
+        ? "answer check passed (one vision model, so no second opinion)"
+        : `answer check failed: ${d.answer_check}`;
     if (d.skipped)
       return (
         `sampling and verifier skipped (router p ${Number(d.router_p).toFixed(2)} ≥ ${Number(d.skip_above).toFixed(2)})` +

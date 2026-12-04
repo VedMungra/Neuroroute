@@ -2,7 +2,16 @@ import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api, inr, ms, usd } from "../api";
 import RouteTimeline from "../components/RouteTimeline";
 import { ConfidenceMeter, RouterProbs } from "../components/Widgets";
-import { COMPLEXITY_HELP, COMPLEXITY_STYLE, modeHelp, modeLabel, routeName, routePhrase } from "../labels";
+import {
+  COMPLEXITY_HELP,
+  COMPLEXITY_STYLE,
+  IMAGE_TYPES,
+  MAX_IMAGE_BYTES,
+  modeHelp,
+  modeLabel,
+  routeName,
+  routePhrase,
+} from "../labels";
 import type { Answer, AppConfig } from "../types";
 
 const MAX_CHARS = 4000;
@@ -24,11 +33,24 @@ const DEMOS: { label: string; query: string }[] = [
   },
 ];
 
+// The image example: a chart in web/public, read by the vision route.
+const IMAGE_DEMO = {
+  url: "/examples/revenue-chart.png",
+  name: "revenue-chart.png",
+  query: "Which quarter had the highest revenue, and how much was it?",
+};
+
 type Failure = { msg: string; status?: number };
+
+const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** One or two plain sentences on what happened, for people who don't read the timeline. */
 export function summarize(res: Answer): string {
   if (res.cached) return "Served from the cache: this question was answered recently, so it cost nothing this time.";
+  if (res.route === "vision")
+    return res.low_confidence
+      ? "An image was attached, so Claude Haiku, which can read images, answered. The answer did not pass the free check, so treat it with care."
+      : "An image was attached, so NeuroRoute sent it to Claude Haiku, which can read images. The learned router scores text questions only.";
   const by = routePhrase(res.final_route);
   const out: string[] = [];
   if (res.mode === "auto") {
@@ -80,10 +102,16 @@ function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
   );
 }
 
-function AnswerCard({ res, accept }: { res: Answer; accept: number }) {
+function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image: string | null }) {
   const checked = res.confidence != null;
   return (
     <div className="card space-y-4" data-testid="answer">
+      {image && (
+        <figure className="flex items-center gap-3 text-xs text-slate-500">
+          <img src={image} alt="The image you sent" className="h-16 w-auto max-w-[8rem] rounded-md border border-slate-200 object-contain" />
+          <figcaption>The image you sent</figcaption>
+        </figure>
+      )}
       {res.transcript && (
         <div className="text-xs text-slate-500">
           Heard: <span className="italic">“{res.transcript}”</span>
@@ -132,7 +160,13 @@ function AnswerCard({ res, accept }: { res: Answer; accept: number }) {
       {checked ? (
         <ConfidenceMeter value={res.confidence} accept={accept} />
       ) : (
-        <p className="text-xs text-slate-500">Confidence: not checked (fixed and forced modes give one answer).</p>
+        <p className="text-xs text-slate-500">
+          {res.route === "vision"
+            ? `Confidence: not scored. One model reads the image, so there is no second opinion; the free answer check ${
+                res.low_confidence ? "failed" : "passed"
+              }.`
+            : "Confidence: not checked (fixed and forced modes give one answer)."}
+        </p>
       )}
 
       {res.sources.length > 0 && (
@@ -259,6 +293,11 @@ export default function Playground() {
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const box = useRef<HTMLTextAreaElement | null>(null);
+  const picker = useRef<HTMLInputElement | null>(null);
+  const [image, setImage] = useState<File | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
+  const [sentImage, setSentImage] = useState<string | null>(null);
+  const [dragging, setDragging] = useState(false);
 
   useEffect(() => {
     api.config().then(setCfg).catch(() => setCfg(null));
@@ -270,6 +309,41 @@ export default function Playground() {
     const t = setInterval(() => setRecSecs((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, [recording]);
+
+  useEffect(() => {
+    if (!image) {
+      setPreview(null);
+      return;
+    }
+    const url = URL.createObjectURL(image);
+    setPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [image]);
+
+  function attach(f: File | null | undefined) {
+    if (!f) return;
+    if (!IMAGE_TYPES.includes(f.type)) {
+      setErr({ msg: "That file is not a supported image. Use PNG, JPEG, WebP or GIF." });
+      return;
+    }
+    if (f.size > MAX_IMAGE_BYTES) {
+      setErr({ msg: `The image is ${kb(f.size)}; the limit is 5 MB.` });
+      return;
+    }
+    setErr(null);
+    setImage(f);
+  }
+
+  async function loadImageDemo() {
+    try {
+      const blob = await (await fetch(IMAGE_DEMO.url)).blob();
+      attach(new File([blob], IMAGE_DEMO.name, { type: blob.type || "image/png" }));
+      setQuery(IMAGE_DEMO.query);
+      box.current?.focus();
+    } catch (e) {
+      setErr({ msg: `Couldn't load the example image: ${(e as Error).message}` });
+    }
+  }
 
   async function run(fn: () => Promise<Answer>) {
     setBusy(true);
@@ -283,9 +357,26 @@ export default function Playground() {
     }
   }
 
+  // The answer card keeps its own copy of the sent image; free the previous one.
+  const showSent = (url: string | null) =>
+    setSentImage((old) => {
+      if (old) URL.revokeObjectURL(old);
+      return url;
+    });
+
   const tooLong = query.length > MAX_CHARS;
-  const canAsk = !busy && !!query.trim() && !tooLong;
-  const ask = () => canAsk && run(() => api.answer(query, mode));
+  const canAsk = !busy && !tooLong && (!!query.trim() || !!image);
+  const ask = () => {
+    if (!canAsk) return;
+    if (image) {
+      const sent = image;
+      showSent(URL.createObjectURL(sent));
+      run(() => api.answerImage(sent, query, "auto"));
+    } else {
+      showSent(null);
+      run(() => api.answer(query, mode));
+    }
+  };
 
   async function toggleRecord() {
     if (recording) {
@@ -324,7 +415,21 @@ export default function Playground() {
             model only when it has to.
           </p>
         </div>
-        <div className="card space-y-3">
+        <div
+          className={`card space-y-3 ${dragging ? "border-blue-400 ring-2 ring-blue-100" : ""}`}
+          onDragOver={(e) => {
+            if (Array.from(e.dataTransfer.items).some((i) => i.kind === "file")) {
+              e.preventDefault();
+              setDragging(true);
+            }
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragging(false);
+            attach(e.dataTransfer.files[0]);
+          }}
+        >
           <div>
             <textarea
               ref={box}
@@ -334,8 +439,17 @@ export default function Playground() {
               onKeyDown={(e) => {
                 if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
               }}
+              onPaste={(e) => {
+                const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
+                if (f) {
+                  e.preventDefault();
+                  attach(f);
+                }
+              }}
               rows={4}
-              placeholder="Type a question, or press Record and ask it out loud…"
+              placeholder={
+                image ? "Ask about the image (optional)…" : "Type a question, press Record, or add an image…"
+              }
               className={`w-full resize-y rounded-lg border p-3 text-sm outline-none focus:ring-2 ${
                 tooLong ? "border-rose-400 focus:ring-rose-100" : "border-slate-300 focus:border-blue-500 focus:ring-blue-100"
               }`}
@@ -352,10 +466,34 @@ export default function Playground() {
               )}
             </div>
           </div>
+          {image && preview && (
+            <div className="flex items-center gap-3 rounded-lg border border-violet-200 bg-violet-50 p-2" data-testid="attached-image">
+              <img src={preview} alt="Attached image" className="h-12 w-12 rounded object-cover" />
+              <div className="min-w-0 flex-1 text-xs">
+                <div className="truncate font-medium text-slate-800">{image.name || "pasted image"}</div>
+                <div className="text-slate-500">{kb(image.size)} · read by the vision route</div>
+              </div>
+              <button className="btn px-2 py-1 text-xs text-slate-600 hover:bg-violet-100" onClick={() => setImage(null)}>
+                Remove
+              </button>
+            </div>
+          )}
+          <input
+            ref={picker}
+            type="file"
+            accept={IMAGE_TYPES.join(",")}
+            className="hidden"
+            aria-label="Choose an image"
+            onChange={(e) => {
+              attach(e.target.files?.[0]);
+              e.target.value = "";
+            }}
+          />
           <div className="flex flex-wrap items-center gap-2">
             <select
               aria-label="Mode"
-              value={mode}
+              disabled={!!image}
+              value={image ? "auto" : mode}
               onChange={(e) => setMode(e.target.value)}
               className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm sm:w-auto"
             >
@@ -376,15 +514,27 @@ export default function Playground() {
             </button>
             <button
               className={`btn border ${recording ? "border-rose-300 bg-rose-50 text-rose-700" : "border-slate-300 bg-white hover:bg-slate-50"}`}
-              disabled={busy && !recording}
+              disabled={(busy && !recording) || !!image}
+              title={image ? "Remove the image to record a question" : undefined}
               onClick={toggleRecord}
               aria-pressed={recording}
             >
               <span className={`h-2.5 w-2.5 rounded-full ${recording ? "animate-pulse bg-rose-600" : "bg-slate-400"}`} />
               {recording ? `Stop · 0:${String(recSecs).padStart(2, "0")}` : "Record"}
             </button>
+            <button
+              className="btn border border-slate-300 bg-white hover:bg-slate-50"
+              disabled={busy || recording}
+              onClick={() => picker.current?.click()}
+            >
+              {image ? "Change image" : "Add image"}
+            </button>
           </div>
-          <p className="text-xs text-slate-500">{modeHelp(mode)}</p>
+          <p className="text-xs text-slate-500">
+            {image
+              ? "An image is attached, so NeuroRoute uses the vision route: Claude Haiku reads it. Remove the image to choose a mode."
+              : `${modeHelp(mode)} You can also paste or drop an image.`}
+          </p>
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-slate-500">Try an example:</span>
             {DEMOS.map((d) => (
@@ -400,13 +550,16 @@ export default function Playground() {
                 {d.label}
               </button>
             ))}
+            <button title={IMAGE_DEMO.query} className="chip bg-violet-100 text-violet-800 hover:bg-violet-200" onClick={loadImageDemo}>
+              Image
+            </button>
           </div>
         </div>
 
         <div aria-live="polite" className="space-y-4">
           {busy && <Thinking />}
           {err && !busy && <ErrorBox err={err} />}
-          {res && !busy && <AnswerCard res={res} accept={accept} />}
+          {res && !busy && <AnswerCard res={res} accept={accept} image={res.route === "vision" ? sentImage : null} />}
         </div>
       </section>
 

@@ -67,10 +67,12 @@ flowchart LR
 | `small_web` | 20B + Tavily search | Current events |
 | `large` | openai/gpt-oss-120b (Groq) | Hard reasoning |
 | `large_rag` | 120B + Qdrant retrieval | Hard document question; also the fixed baseline |
+| `vision` | Claude Haiku 5.5 (OpenRouter), reads the image | A question about an attached image |
 
 Escalation: rung 1 is the same tool on the large model; rung 2 is Claude Haiku 5.5 through OpenRouter (a different
 provider) with retrieval and web context together. Audio is an input step: Whisper transcribes
-it, then routing continues as text. Every model call goes through a gateway with retries, a
+it, then routing continues as text. An image goes to the `vision` route in one call, followed
+by the free answer check; it has no fallback, because the other models cannot read images. Every model call goes through a gateway with retries, a
 circuit breaker per provider and a Groq ⇄ OpenRouter fallback.
 
 More: [docs/architecture.md](docs/architecture.md) ·
@@ -82,8 +84,8 @@ More: [docs/architecture.md](docs/architecture.md) ·
 
 | Stage in the brief | NeuroRoute | Code | Visible in the dashboard |
 | --- | --- | --- | --- |
-| Input | Text or audio; Whisper transcribes audio, and the router knows the question was spoken | `api/app.py` | `transcribe` step, "heard:" line |
-| Complexity Estimator | kNN router: each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk` | `router/`, `engine.py` | `complexity:` chip, router chart |
+| Input | Text, audio or an image; Whisper transcribes audio, and the router knows the question was spoken; an image's type is checked from its bytes (PNG, JPEG, WebP, GIF, up to 5 MB) | `api/app.py`, `tools/vision.py` | `transcribe` step, "Heard:" line, attached image |
+| Complexity Estimator | kNN router: each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk`. An attached image is `vision`: the router scores text only, so the input itself says vision processing is required | `router/`, `engine.py` | `complexity:` chip, router chart |
 | Model/Tool Graph Generation | The cheapest route (model + tool) the router trusts, then its escalation ladder: a path through 6 routes × 3 rungs. NeuroRoute selects from this fixed graph rather than inventing new ones, which is what makes the choice learnable and testable. | `router/policy.py`, `escalation.py` | `planned path:` line |
 | Execution | Tools (retrieval, web search, calculator), then model calls with retries, a circuit breaker per provider and provider fallback | `routes.py`, `providers/gateway.py` | Route timeline |
 | Confidence Check | Every auto answer is checked: a free answer check on the fast path; self-consistency over 3 samples, a Claude Haiku verifier in the borderline band and an isotonic calibrator when the router is unsure | `checks.py`, `confidence.py` | Confidence bar, `confidence` step |
@@ -104,14 +106,14 @@ half a second; cached answers return in milliseconds.
 
 | The brief asks for | Evidence |
 | --- | --- |
-| At least 3 components/models | gpt-oss-20b, gpt-oss-120b, Claude Haiku 5.5, Whisper; Qdrant retrieval, Tavily web search, a calculator |
+| At least 3 components/models | gpt-oss-20b, gpt-oss-120b, Claude Haiku 5.5 (verifier, top rung and vision), Whisper; Qdrant retrieval, Tavily web search, a calculator |
 | Dynamic routing | Learned kNN router, τ chosen by cross-validation ([design-decisions.md](docs/design-decisions.md), section 3) |
 | Confidence estimation | Calibrated: expected calibration error 0.044 on the fresh split |
 | Cost/latency tracking | Tokens, cost (model calls and web search fees) and milliseconds on every step of every trace; Metrics page |
 | Automatic escalation | Up to 2 rungs; 4 test questions escalated |
 | Measurable improvement over a fixed pipeline | 9.5 points more accurate (McNemar p = 0.006) and 36% cheaper on model costs; see [Results](#results) for the two caveats |
 
-Not covered: **vision**. Images are not accepted; audio is.
+**Vision and audio:** both are covered as inputs. The learned router and the benchmark cover text questions only: there is no labelled image set to learn or measure the vision route on, so an image is routed by rule, and its answers are not part of the results above.
 
 ## Run it
 
@@ -147,7 +149,7 @@ cd web && npm install && npm run dev    # http://localhost:5173
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| POST | `/v1/answer` | JSON `{query, mode}` or multipart with `audio`. `mode`: `auto`, `fixed`, or a route name |
+| POST | `/v1/answer` | JSON `{query, mode}`, or multipart with `audio` or `image` (PNG, JPEG, WebP or GIF up to 5 MB; images use `auto` mode). `mode`: `auto`, `fixed`, or a route name |
 | GET | `/v1/traces/{id}` | One request's step-by-step trace |
 | GET | `/v1/traces` | Recent traces |
 | GET | `/v1/metrics` | Cost saved, p50/p95 latency, escalation rate, route mix |

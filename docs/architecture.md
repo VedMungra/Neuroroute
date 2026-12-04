@@ -6,7 +6,7 @@ budget.
 
 ```mermaid
 flowchart TD
-    Q[Request: text or audio] --> A{Audio?}
+    Q[Request: text, audio or image] --> A{Audio?}
     A -- yes --> W[Whisper transcribes] --> L
     A -- no --> L{Token bucket<br/>Redis}
     L -- over limit --> X[429]
@@ -42,6 +42,7 @@ flowchart TD
 | Router | `src/neuroroute/router/` | kNN over bge-small embeddings + 11 signals (chosen by cross-validation over logistic regression and XGBoost); its estimate gives the complexity label |
 | Policy | `router/policy.py` | Cheapest route with predicted success ≥ τ, else the highest |
 | Confidence | `src/neuroroute/confidence.py` | Self-consistency agreement, verifier only in the borderline band, isotonic calibration |
+| Vision | `src/neuroroute/tools/vision.py` | An attached image (type checked from its bytes) goes to Claude Haiku 5.5 in one call; no fallback, cached by question plus image hash |
 | Answer check | `src/neuroroute/checks.py` | Free check of fast-path answers: empty, refusal, or a how-many question without a number escalates |
 | Ladder | `src/neuroroute/escalation.py` | Up to two rungs: large model with the same tool, then Haiku with retrieval + web |
 | Budget | `src/neuroroute/budget.py` | Per-request caps ($0.01 of model calls; 20 s, which also cancels a running escalation); daily cap; Redis token bucket shared by all replicas |

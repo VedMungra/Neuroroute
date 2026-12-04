@@ -11,6 +11,7 @@ const ROUTES: Record<string, string> = {
   large_math: "Large model + calculator",
   large_web: "Large model + web search",
   top_rag_web: "Claude Haiku + documents + web",
+  vision: "Claude Haiku (vision)",
 };
 
 export const routeName = (id: string | null | undefined) => (id ? (ROUTES[id] ?? id) : "–");
@@ -31,6 +32,7 @@ const PHRASES: Record<string, string> = {
   large_math: "the large model with a calculator",
   large_web: "the large model with web search",
   top_rag_web: "Claude Haiku with documents and web search",
+  vision: "Claude Haiku reading the image",
 };
 
 /** A route as it reads inside a sentence: "the small model with web search". */
@@ -54,10 +56,15 @@ export const COMPLEXITY_STYLE: Record<string, string> = {
   easy: "bg-emerald-100 text-emerald-800",
   moderate: "bg-sky-100 text-sky-800",
   "high-risk": "bg-amber-100 text-amber-900",
+  vision: "bg-violet-100 text-violet-800",
 };
 
 export const COMPLEXITY_HELP: Record<string, string> = {
   easy: "The small model alone is predicted to get this right",
   moderate: "Needs documents, web search or the large model, and the router is confident about which",
   "high-risk": "The router is unsure, so the answer gets the full confidence check",
+  vision: "An image is attached, so vision processing is required: a model that reads images answers",
 };
+
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;

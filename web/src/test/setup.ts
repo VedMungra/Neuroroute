@@ -9,6 +9,10 @@ class ResizeObserverStub {
 }
 globalThis.ResizeObserver ??= ResizeObserverStub as unknown as typeof ResizeObserver;
 
+// jsdom has no object URLs; image previews only need a string back.
+URL.createObjectURL ??= () => "blob:test-image";
+URL.revokeObjectURL ??= () => {};
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();

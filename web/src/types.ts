@@ -41,7 +41,7 @@ export interface Answer {
   sources: Source[];
   steps: Step[];
   /** The router's estimate before anything runs (auto mode only). */
-  complexity?: "easy" | "moderate" | "high-risk" | null;
+  complexity?: "easy" | "moderate" | "high-risk" | "vision" | null;
   /** The chosen route, then the rungs it escalates to if the confidence check fails. */
   plan?: string[];
 }

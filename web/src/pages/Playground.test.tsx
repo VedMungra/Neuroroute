@@ -161,6 +161,49 @@ describe("Playground", () => {
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(CONFIG.modes.length));
   });
 
+  it("sends an attached image to the vision route and shows it with the answer", async () => {
+    const vision = {
+      ...ANSWER,
+      answer: "Q3, $2.6 million",
+      route: "vision",
+      final_route: "vision",
+      confidence: null,
+      complexity: "vision",
+      plan: ["vision"],
+      router_probs: null,
+      used_large: true,
+      reason: "image attached: read by the vision model; answer check passed",
+    };
+    const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(vision) });
+    render(<Playground />);
+    const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "chart.png", { type: "image/png" });
+    fireEvent.change(screen.getByLabelText("Choose an image"), { target: { files: [png] } });
+    expect(await screen.findByTestId("attached-image")).toBeTruthy();
+    expect(screen.getByLabelText("Mode")).toHaveProperty("disabled", true);
+    fireEvent.click(screen.getByRole("button", { name: "Ask" })); // no question needed with an image
+
+    const card = await screen.findByTestId("answer");
+    expect(card.textContent).toContain("Claude Haiku (vision)");
+    expect(card.textContent).toContain("An image was attached, so NeuroRoute sent it to Claude Haiku");
+    expect(screen.getByAltText("The image you sent")).toBeTruthy();
+    expect(screen.getByText("complexity: vision")).toBeTruthy();
+    const call = f.mock.calls.find(([u]) => u === "/v1/answer");
+    const body = call?.[1]?.body as FormData;
+    expect(body.get("image")).toBeInstanceOf(File);
+    expect(body.get("mode")).toBe("auto");
+    expect(body.get("query")).toBeNull();
+  });
+
+  it("refuses a file that is not a supported image, before sending anything", async () => {
+    const f = stubFetch({ "/v1/config": () => json(CONFIG) });
+    render(<Playground />);
+    const pdf = new File(["%PDF"], "notes.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Choose an image"), { target: { files: [pdf] } });
+    expect((await screen.findByRole("alert")).textContent).toContain("not a supported image");
+    expect(screen.queryByTestId("attached-image")).toBeNull();
+    expect(f.mock.calls.some(([u]) => u === "/v1/answer")).toBe(false);
+  });
+
   it("still works when the config endpoint is down", async () => {
     stubFetch({ "/v1/config": () => json({ detail: "down" }, 503), "/v1/answer": () => json(ANSWER) });
     render(<Playground />);

@@ -13,6 +13,7 @@ import contextlib
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from neuroroute.answers import parse_answer
 from neuroroute.budget import DailySpend, RequestBudget, TokenBucket
 from neuroroute.cache import NoCache, ResponseCache
 from neuroroute.checks import answer_problem, heard_nothing
@@ -27,13 +28,15 @@ from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route
 from neuroroute.routes import Attempt, Executor, Plan, plan_for_route
+from neuroroute.tools.vision import DEFAULT_QUESTION, SYSTEM_VISION, image_digest, vision_message
 from neuroroute.trace import Step, Trace
 
 # What the router's estimate says about a question, before anything runs:
 #   easy      - the small model alone (or with the calculator) is predicted to succeed
 #   moderate  - a confident route needs retrieval, web search or the large model
 #   high-risk - no route reaches tau, so the full confidence check runs
-COMPLEXITY = ("easy", "moderate", "high-risk")
+#   vision    - an image is attached, so the vision route runs (the router scores text only)
+COMPLEXITY = ("easy", "moderate", "high-risk", "vision")
 
 
 class RateLimited(Exception):
@@ -130,13 +133,24 @@ class Engine:
         mode: str = "auto",
         audio: bytes | None = None,
         filename: str = "audio.webm",
+        image: bytes | None = None,
+        image_type: str | None = None,
     ) -> AnswerResult:
         if mode not in self.modes:
             raise BadRequest(f"mode must be one of {self.modes}")
-        if not query and not audio:
-            raise BadRequest("send a query or an audio file")
+        if not query and not audio and not image:
+            raise BadRequest("send a query, an audio file or an image")
+        if image is not None:
+            if audio:
+                raise BadRequest("send either a recording or an image, not both")
+            if mode != "auto":
+                raise BadRequest("images are answered by the vision route: use auto mode")
+            if not image_type:
+                raise BadRequest("unsupported image: send PNG, JPEG, WebP or GIF")
+            query = query or DEFAULT_QUESTION
         trace = Trace(query=query or "", mode=mode)
         transcript = None
+        kind = "audio" if audio else "image" if image is not None else "text"
 
         if self.bucket is not None and not await self.bucket.acquire():
             raise RateLimited("too many requests; try again shortly")
@@ -169,7 +183,9 @@ class Engine:
             query = f"{query}\n{text}".strip() if query else text
             trace.query = query
 
-        cached = await self.cache.get(query, mode)
+        # An image request is cached under its question plus the image's content hash.
+        cache_key = query if image is None else f"{query} image {image_digest(image)}"
+        cached = await self.cache.get(cache_key, mode)
         if cached is not None:
             trace.add(Step(kind="cache", name="response cache hit"))
             res = AnswerResult(
@@ -186,13 +202,16 @@ class Engine:
                     "steps": [s.to_dict() for s in trace.steps],
                 }
             )
-            await self._save(res, trace, audio is not None)
+            await self._save(res, trace, kind)
             await self._spend(trace.cost_usd)
             return res
 
         await self._check_daily()
         try:
-            res = await self._route_and_answer(query, mode, trace, audio is not None)
+            if image is not None and image_type is not None:
+                res = await self._vision(query, image, image_type, trace)
+            else:
+                res = await self._route_and_answer(query, mode, trace, audio is not None)
         except AllProvidersFailed as e:
             await self._spend(trace.cost_usd)
             log.error("all_providers_failed", trace_id=trace.id, error=str(e))
@@ -210,14 +229,14 @@ class Engine:
                 status="error",
             )
             res.answer = ""
-            await self._save(res, trace, audio is not None, status="error")
+            await self._save(res, trace, kind, status="error")
             raise
         res.transcript = transcript
         await self._spend(trace.cost_usd)
-        await self._save(res, trace, audio is not None)
+        await self._save(res, trace, kind)
         if not res.low_confidence and res.answer:
             await self.cache.set(
-                query,
+                cache_key,
                 mode,
                 {
                     k: v
@@ -240,6 +259,55 @@ class Engine:
                 },
             )
         return res
+
+    async def _vision(
+        self, query: str, image: bytes, image_type: str, trace: Trace
+    ) -> AnswerResult:
+        """Vision route. The router scores text only, so the input decides: an image is read by
+        the vision model in one call, then gets the free answer check. There is no stronger
+        vision model to escalate to, so a failed check is returned flagged low confidence."""
+        extra: dict[str, Any] = {"complexity": "vision", "plan": ["vision"]}
+        trace.add(
+            Step(
+                kind="route",
+                name="decision",
+                detail={
+                    "route": "vision",
+                    "reason": "an image is attached, so vision processing is required",
+                    **extra,
+                },
+            )
+        )
+        c = await self.executor.gw.complete(
+            "vision",
+            [vision_message(query, image, image_type)],
+            system=SYSTEM_VISION,
+            trace=trace,
+            kind="route",
+            name="vision",
+        )
+        answer = parse_answer(c.text)
+        problem = answer_problem(query, answer)
+        trace.add(Step(kind="confidence", name="vision", detail={"answer_check": problem or "ok"}))
+        attempt = Attempt(
+            plan=Plan("vision", "vision"), rung=0, answer=answer, samples=[answer], agreement=None
+        )
+        reason = "image attached: read by the vision model; answer check " + (
+            "passed" if problem is None else f"failed ({problem})"
+        )
+        return self._result(
+            trace,
+            query,
+            "auto",
+            "vision",
+            "vision",
+            None,
+            attempt,
+            0,
+            reason,
+            low=problem is not None,
+            **extra,
+        )
 
     def _complexity(self, route: str, p: float) -> str:
         if p < self.tau:
@@ -462,7 +530,8 @@ class Engine:
     ) -> AnswerResult:
         steps = [s.to_dict() for s in trace.steps]
         used_large = any(
-            s["kind"] in ("route", "sample") and s["detail"].get("tier") in ("large", "top")
+            s["kind"] in ("route", "sample")
+            and s["detail"].get("tier") in ("large", "top", "vision")
             for s in steps
         )
         return AnswerResult(
@@ -493,14 +562,14 @@ class Engine:
         return large.cost(est.tokens_in, est.tokens_out)
 
     async def _save(
-        self, res: AnswerResult, trace: Trace, is_audio: bool, status: str = "ok"
+        self, res: AnswerResult, trace: Trace, input_kind: str, status: str = "ok"
     ) -> None:
         res.latency_ms = trace.elapsed_ms
         res.steps = [s.to_dict() for s in trace.steps]
         row = TraceRow(
             id=res.trace_id,
             query=res.query or "",
-            input_kind="audio" if is_audio else "text",
+            input_kind=input_kind,
             mode=res.mode,
             route=res.route,
             final_route=res.final_route,

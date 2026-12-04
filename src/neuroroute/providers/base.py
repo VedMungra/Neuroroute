@@ -3,11 +3,12 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Protocol
+from typing import Any, Protocol
 
 from neuroroute.config import ModelConfig
 
-Message = dict[str, str]  # {"role": "user" | "assistant", "content": str}
+# {"role": "user" | "assistant", "content": str, or a list of text and image_url parts}
+Message = dict[str, Any]
 
 
 @dataclass

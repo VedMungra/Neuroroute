@@ -115,3 +115,28 @@ def make_engine(cfg, gateway, probs=None, **kw) -> Engine:
     scorer = ConfidenceScorer(cfg.routing.confidence, gateway, Calibrator(None))
     probs = probs or dict.fromkeys(cfg.route_names, 0.9)
     return Engine(cfg, ex, scorer, FixedRouter(probs), audio=gateway.providers["groq"], **kw)
+
+
+@pytest.fixture
+def api(cfg, gateway, providers, tmp_path):
+    """The real FastAPI app over fake providers, an in-memory cache and a SQLite trace store."""
+    import asyncio
+
+    from fastapi.testclient import TestClient
+
+    from neuroroute.api.app import create_app
+    from neuroroute.budget import MemoryTokenBucket
+    from neuroroute.cache import MemoryCache
+    from neuroroute.db.store import TraceStore
+    from neuroroute.wiring import Components
+
+    pytest.importorskip("aiosqlite")
+    store = TraceStore(f"sqlite+aiosqlite:///{tmp_path / 't.db'}")
+    eng = make_engine(cfg, gateway)
+    eng.store, eng.cache, eng.bucket = store, MemoryCache(), MemoryTokenBucket(1000, 100)
+    comp = Components(cfg, eng, gateway, FakeRetriever(), store, None, "test", True)
+    asyncio.run(store.init())
+    with TestClient(create_app(comp)) as c:
+        c.providers = providers
+        yield c
+    asyncio.run(store.engine.dispose())

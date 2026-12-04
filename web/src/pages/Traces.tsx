@@ -24,6 +24,7 @@ function Flags({ r }: { r: TraceSummary }) {
     <>
       {r.status !== "ok" && <span className="chip bg-rose-100 text-rose-800">failed</span>}
       {r.input_kind === "audio" && <span className="chip bg-fuchsia-100 text-fuchsia-800">audio</span>}
+      {r.input_kind === "image" && <span className="chip bg-violet-100 text-violet-800">image</span>}
       {r.cached && <span className="chip bg-lime-100 text-lime-900">cache hit</span>}
       {r.escalations > 0 && (
         <span className="chip bg-amber-100 text-amber-900">

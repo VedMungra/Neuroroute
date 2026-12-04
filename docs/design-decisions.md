@@ -134,7 +134,14 @@ results in `results.md` stand as measured.
   answer so far is returned. That question's answer came from rung 0, so it would be the same,
   only faster. The first rung always gets its full chance, bounded by each model's timeout.
 
-Still missing from the brief: vision input.
+- **Vision input.** The brief asks the system to decide whether vision processing is needed.
+  The router was trained on text questions and there is no labelled image set, so the input
+  decides: an attached image (checked by its first bytes, up to 5 MB) goes to a `vision` route,
+  Claude Haiku 5.5 through OpenRouter at low effort, in one call. The free answer check runs on
+  its reply; a failed check is returned flagged low confidence, since no stronger vision model
+  exists to escalate to. The route has no fallback, because the text models cannot read images.
+  Image answers are cached by question plus a hash of the image. They are not part of the
+  benchmark.
 
 ## Things deliberately left out
 

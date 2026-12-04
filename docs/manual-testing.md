@@ -144,6 +144,29 @@ timeline shows a **budget** step `latency cap: 20000 ms reached during rung …`
 - [ ] A recording that cannot be decoded gives a plain error ("the audio could not be
   transcribed"), never a raw provider message.
 
+## 7b. Images (vision route)
+
+Each image question is one Claude Haiku call, about $0.0001 to $0.0005 depending on the
+image size.
+
+- [ ] Click the violet **Image** example → a sample chart is attached (thumbnail, name, 20 KB,
+  **Remove**) and the box asks "Which quarter had the highest revenue, and how much was it?".
+  The mode menu and **Record** are greyed out, and the line under them says the vision route
+  will be used.
+- [ ] **Ask** → the answer is **Q3, $2.6 million**; above it, "The image you sent"; **Answered by:
+  Claude Haiku (vision)**; the `complexity: vision` chip; **Planned path: vision**; and
+  "Confidence: not scored… the free answer check passed". The timeline shows the router step
+  ("an image is attached, so vision processing is required"), the vision answer with its
+  tokens and cost, and the answer check.
+- [ ] Ask the same image and question again → `cache hit`, $0. Change the question → a new
+  answer.
+- [ ] **Add image** with your own PNG or JPEG, or paste a screenshot into the box (Ctrl+V), or
+  drag a file onto the card. With no question typed, **Ask** still works and the image is
+  described.
+- [ ] Choose a PDF or a text file → "That file is not a supported image" and nothing is sent.
+  An image over 5 MB is refused the same way.
+- [ ] **Traces** shows the request with an `image` chip.
+
 ## 8. Traces, Metrics and Benchmark pages
 
 - [ ] **Traces:** your questions are listed newest first, each with time, route in plain words,

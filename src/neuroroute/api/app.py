@@ -21,6 +21,7 @@ from neuroroute.logs import configure_logging, log
 from neuroroute.providers.base import ProviderError
 from neuroroute.providers.gateway import AllProvidersFailed
 from neuroroute.settings import get_settings
+from neuroroute.tools.vision import MAX_IMAGE_BYTES, image_media_type
 from neuroroute.wiring import Components, build
 
 MAX_AUDIO_BYTES = 15 * 1024 * 1024
@@ -76,14 +77,15 @@ def create_app(components: Components | None = None) -> FastAPI:
 
     @app.post("/v1/answer", response_model=AnswerResponse)
     async def answer(request: Request):
-        """JSON {query, mode}, or multipart with an `audio` file and optional `query`, `mode`."""
+        """JSON {query, mode}, or multipart with an `audio` or `image` file and optional
+        `query`, `mode`."""
         ctype = request.headers.get("content-type", "")
-        audio = None
+        audio = image = image_type = None
         filename = "audio.webm"
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
             try:  # close the upload's temp file even when the request is refused
-                query, mode, audio, filename = await _read_form(form, filename)
+                query, mode, audio, filename, image, image_type = await _read_form(form, filename)
             finally:
                 await form.close()
         else:
@@ -93,7 +95,9 @@ def create_app(components: Components | None = None) -> FastAPI:
                 raise HTTPException(422, f"invalid body: {e}") from e
             query, mode = body.query, body.mode
         try:
-            res = await c(request).engine.answer(query, mode, audio=audio, filename=filename)
+            res = await c(request).engine.answer(
+                query, mode, audio=audio, filename=filename, image=image, image_type=image_type
+            )
         except BadRequest as e:
             raise HTTPException(400, str(e)) from e
         except RateLimited as e:
@@ -169,9 +173,11 @@ def create_app(components: Components | None = None) -> FastAPI:
     return app
 
 
-async def _read_form(form, filename: str) -> tuple[str | None, str, bytes | None, str]:
-    """query, mode, audio bytes and filename from a multipart form, with the same limits as
-    the JSON body."""
+async def _read_form(
+    form, filename: str
+) -> tuple[str | None, str, bytes | None, str, bytes | None, str | None]:
+    """query, mode, audio bytes and filename, and image bytes and type, from a multipart form,
+    with the same limits as the JSON body."""
     q, mode = form.get("query"), form.get("mode") or "auto"
     if not isinstance(q or "", str) or not isinstance(mode, str):
         raise HTTPException(422, "query and mode must be text fields")
@@ -187,7 +193,20 @@ async def _read_form(form, filename: str) -> tuple[str | None, str, bytes | None
         audio = await f.read()
         if len(audio) > MAX_AUDIO_BYTES:
             raise HTTPException(413, "audio file is larger than 15 MB")
-    return query, mode, audio, filename
+    image = image_type = None
+    g = form.get("image")
+    if g is not None and hasattr(g, "read"):
+        if audio is not None:
+            raise HTTPException(400, "send either a recording or an image, not both")
+        if (getattr(g, "size", None) or 0) > MAX_IMAGE_BYTES:
+            raise HTTPException(413, "image is larger than 5 MB")
+        image = await g.read()
+        if len(image) > MAX_IMAGE_BYTES:
+            raise HTTPException(413, "image is larger than 5 MB")
+        image_type = image_media_type(image)  # from the bytes, not the client's claim
+        if image_type is None:
+            raise HTTPException(415, "unsupported image: send PNG, JPEG, WebP or GIF")
+    return query, mode, audio, filename, image, image_type
 
 
 # Formats Whisper accepts; it decides by file extension.

@@ -44,15 +44,16 @@ docker run --rm -d --name neuroroute-site --network neuroroute_default -e DOMAIN
 Before you ask, the right side shows **How NeuroRoute answers** in four steps. Ask **What is
 the capital of Australia?** with the mode menu on **Auto: NeuroRoute chooses (recommended)**.
 
-- [ ] **Answer:** Canberra, with a one-line summary under it, for example "Answered by the
-  small model. The router was confident, so one answer and a free check were enough."
+- [ ] **Answer:** Canberra, with a one-line summary under it: "Answered by the small model with
+  document search. The router was confident, so one answer and a free check were enough."
 - [ ] **Answered by / Cost / Time:** the route in plain words (its id underneath), the cost in
   $ and ₹, and the time.
-- [ ] **Chips:** `complexity: easy` and `no large model` when only the 20B model was used.
-  Hover a chip for what it means. Complexity is the router's estimate before anything runs:
+- [ ] **Chips:** `complexity: moderate` (the router adds document retrieval for trivia: on its
+  training questions the small model alone often got trivia wrong) and `no large model`.
+  Hover a chip for what it means. The **Math** example is the one that shows `easy`. Complexity is the router's estimate before anything runs:
   `easy` (small model alone), `moderate` (needs documents, web search or the large model),
   `high-risk` (no route reaches τ, so the full check runs).
-- [ ] **Planned path:** for example `small → large → top_rag_web`, with the route that answered
+- [ ] **Planned path:** `small_rag → large_rag → top_rag_web`, with the route that answered
   highlighted. Later steps run only if the check fails.
 - [ ] **Confidence bar:** "Confidence 80%" and "above the 75% bar".
 - [ ] **Technical details** (click to open): the raw reason, for example `cheapest route with
@@ -71,7 +72,7 @@ the capital of Australia?** with the mode menu on **Auto: NeuroRoute chooses (re
 
 | Ask | Expect |
 | --- | --- |
-| A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make? (the **Math** button) | **$480**, small model, about 1 s |
+| A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make? (the **Math** button) | **$480**, small model alone, `complexity: easy`, about 1 s |
 | How did Genghis Khan observe the surrender terms after Samarkand fell? (the **Document** button) | Route **small_rag**, `complexity: moderate`; **Sources** shows the indexed passage; the answer says he reneged or executed the soldiers |
 | How high is Victoria's Mount Bogong? | small_rag; **1,986 m** |
 | Who won the most recent Formula 1 drivers' championship? (the **Current events** button) | Route **small_web**; **Kimi Antonelli**; Sources list dated news articles; cost about $0.0082, of which $0.008 is the web search fee (the timeline's web_search step shows `1 search`) |

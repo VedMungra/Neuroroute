@@ -313,6 +313,7 @@ def write(results: dict) -> None:
         "",
         f"**{results['headline']}**",
         "",
+        *[line for n in results.get("notes", []) for line in (f"> {n}", "")],
         "| Strategy | Accuracy | Avg cost per query | p50 latency | p95 latency | "
         "Large-model calls |",
         "| --- | --- | --- | --- | --- | --- |",

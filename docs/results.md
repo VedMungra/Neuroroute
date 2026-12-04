@@ -4,6 +4,8 @@ Held-out fresh test split, 158 queries, run on 2026-12-02. τ = 0.80, accept = 0
 
 **Against the fixed pipeline, NeuroRoute was 9.5 points more accurate (McNemar p = 0.006) and 36% cheaper (95% CI 16% to 52%); p95 latency showed no clear change (95% CI -206% to 39% reduction).**
 
+> **Scorer correction (5 December):** after publication, typographic characters (non-breaking hyphens, curly quotes, subscripts) were found to make some correct answers fail. Rescoring the stored answers of every strategy the same way: NeuroRoute 85.4%, fixed pipeline 76.6% (McNemar p = 0.013); without current events 83.6% against 85.7% (p = 0.55). The tables keep the original scoring.
+
 | Strategy | Accuracy | Avg cost per query | p50 latency | p95 latency | Large-model calls |
 | --- | --- | --- | --- | --- | --- |
 | Always small (gpt-oss-20b) | 57.6% | $0.000047 (₹0.0044) | 578 ms | 908 ms | 0% |

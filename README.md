@@ -37,6 +37,11 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
   cost: the router alone was as accurate at 56% below the fixed pipeline. See
   [design-decisions.md](docs/design-decisions.md), section 9.
 - Calibration error (ECE) of the reported confidence: 0.044.
+- **Scorer correction (5 December).** A bug was found after publication: typographic characters
+  the models write (non-breaking hyphens, curly quotes, subscripts) made some correct answers
+  fail. Rescoring the stored answers of every strategy the same way gives NeuroRoute 85.4% and
+  the fixed pipeline 76.6% (+8.9 points, McNemar p = 0.013); without current events 83.6%
+  against 85.7% (p = 0.55). The tables keep the original scoring.
 - After the freeze, five ideas to raise accuracy were tested by cross-validation; the best gained
   about 5 points there but nothing on the held-out split, so the frozen router stays. See
   [design-decisions.md](docs/design-decisions.md), section 11.

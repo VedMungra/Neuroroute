@@ -145,6 +145,11 @@ export default function BenchmarkPage() {
           Held-out {b.split === "fresh" ? "fresh test" : "test"} split · {b.n_test} queries · {b.date}
         </div>
         <div className="mt-1 text-lg font-semibold text-blue-950">{b.headline}</div>
+        {(b.notes ?? []).map((n) => (
+          <p key={n} className="mt-2 border-t border-blue-200 pt-2 text-sm text-blue-900" data-testid="benchmark-note">
+            {n.replace(/\*\*/g, "")}
+          </p>
+        ))}
       </div>
 
       {b.breakdown && <Breakdown b={b.breakdown} />}

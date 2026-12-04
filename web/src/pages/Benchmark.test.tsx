@@ -27,6 +27,7 @@ describe("Benchmark page", () => {
     const fees = screen.getByTestId("web-search-fees").textContent;
     expect(fees).toContain(`${ws.strategies.neuroroute.questions} of ${ws.strategies.neuroroute.n} questions`);
     expect(fees).toContain("$0.001862");
+    expect(screen.getByTestId("benchmark-note").textContent).toContain("Scorer correction");
   });
 
   it("explains how to create results when there are none yet", async () => {

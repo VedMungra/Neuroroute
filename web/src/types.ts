@@ -103,6 +103,8 @@ export interface Benchmark {
   route_mix: Record<string, number>;
   sweep: (StrategySummary & { tau: number })[];
   split?: string;
+  /** Corrections published after the run, shown under the headline. */
+  notes?: string[];
   breakdown?: {
     without_current: {
       n: number;

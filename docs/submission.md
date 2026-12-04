@@ -28,8 +28,9 @@ cases.
 
 NeuroRoute designs a computational path for each input:
 
-1. **Estimate.** A learned router (k-nearest neighbours over a sentence embedding and 11 simple
-   signals) predicts how likely each of six routes is to answer correctly: the small model
+1. **Estimate.** A learned router (per-route ExtraTrees with Platt calibration over a sentence
+   embedding and 11 simple signals, trained on 1,000 practice questions) predicts how likely
+   each of six routes is to answer correctly: the small model
    alone, with a calculator, with document retrieval or with web search, and the large model
    alone or with retrieval. Its estimate is labelled `easy`, `moderate` or `high-risk`. An
    attached image goes to a vision model, and a recording is transcribed first.
@@ -82,6 +83,11 @@ part of the design saw; the design was frozen in a commit before any model answe
 - Costs count model tokens. Web search is free on Tavily's plan up to 1,000 searches a month;
   at the paid rate ($0.008 a search) NeuroRoute would cost more per question than the fixed
   pipeline. This is reported on the Benchmark page.
+- **A better router, validated on new questions:** retrained on 1,000 practice questions
+  instead of 310, the router scored 84.0% against 78.7% for the original on 150 new held-out
+  questions (McNemar p = 0.021), at $0.000208 per question. On those trivia, maths and document
+  questions the fixed pipeline scores 88.7% at $0.000367. It is the live router since 5
+  December.
 - The full confidence check changed no answer on this split and added 46% to the cost; the
   router alone was the better trade. The frozen design is reported as it was.
 - Vision is routed by rule (an image means the vision route) and is not part of the benchmark,
@@ -103,7 +109,7 @@ part of the design saw; the design was frozen in a commit before any model answe
 
 ```mermaid
 flowchart LR
-    I[Input: text, audio or image] --> C{Complexity estimator<br/>kNN router}
+    I[Input: text, audio or image] --> C{Complexity estimator<br/>learned router}
     C -- image --> V[Vision route<br/>Claude Haiku]
     C -- text --> G[Graph: cheapest route with p ≥ τ<br/>+ escalation ladder]
     G --> E[Execution<br/>tools, then model, via gateway]
@@ -132,7 +138,7 @@ as accurate and 38% cheaper. Every step, cost and decision is traced and shown o
 | --- | --- |
 | Why a classifier and not an LLM as the router? | It decides in milliseconds, costs nothing, gives the same answer every time, and can be retrained when prices change. |
 | How was τ = 0.80 chosen? | 5-fold cross-validation on 310 development questions: the cheapest τ whose accuracy stays within one point of the fixed pipeline. Frozen before the test. |
-| Why kNN? | Lowest out-of-fold Brier score (0.150) against XGBoost (0.164) and logistic regression (0.205). |
+| Why this router? | Chosen by out-of-fold Brier score. On the first 310 practice questions kNN won (0.150, against 0.164 for XGBoost and 0.205 for logistic regression); on 1,000, ExtraTrees won (0.146), and on 150 new held-out questions it beat the original router 84.0% to 78.7% (p = 0.021). |
 | Did the confidence checks help? | Not on the fresh test: they changed no answer and added 46% to the cost. On development data they did. We report that instead of hiding it; the next step is to check less, chosen by cross-validation. |
 | Isn't the gain just web search? | Mostly, and we say so: without current events NeuroRoute is as accurate and 38% cheaper. Choosing web search only when needed is the point of routing. |
 | What about web search fees? | Free up to 1,000 searches a month; at the paid rate NeuroRoute costs more per question. Shown on the Benchmark page and counted in live traces. |

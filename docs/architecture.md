@@ -12,7 +12,7 @@ flowchart TD
     L -- over limit --> X[429]
     L -- ok --> C{Response cache}
     C -- hit --> OUT[Answer + trace]
-    C -- miss --> R[Complexity estimator: kNN router<br/>P success per route, embedding + signals]
+    C -- miss --> R[Complexity estimator: learned router<br/>P success per route, embedding + signals]
     R --> P[Graph: cheapest route with p ≥ τ<br/>+ its escalation ladder]
     P -- "p ≥ skip_above (0.80)" --> ONE[One answer] --> FC{Free answer check<br/>empty, refusal, missing number}
     FC -- passed --> OUT
@@ -39,7 +39,7 @@ flowchart TD
 | Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per model (only real outages count), fallback to another model tier, replay, a trace step per call |
 | Adapters | `providers/groq_provider.py`, `providers/openrouter_provider.py`, `providers/anthropic_provider.py` (optional) | Thin wrappers: Groq SDK, OpenRouter over httpx, Anthropic SDK; token and cost accounting |
 | Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel. Web prompts carry today's date; recent-events questions search the past year's news first |
-| Router | `src/neuroroute/router/` | kNN over bge-small embeddings + 11 signals (chosen by cross-validation over logistic regression and XGBoost); its estimate gives the complexity label |
+| Router | `src/neuroroute/router/` | Per-route ExtraTrees with Platt calibration over bge-small embeddings + 11 signals, trained on 1,000 practice questions (v2, live; about 75 ms per question). The benchmark measured v1, kNN on 310. Its estimate gives the complexity label |
 | Policy | `router/policy.py` | Cheapest route with predicted success ≥ τ, else the highest |
 | Confidence | `src/neuroroute/confidence.py` | Self-consistency agreement, verifier only in the borderline band, isotonic calibration |
 | Vision | `src/neuroroute/tools/vision.py` | An attached image (type checked from its bytes) goes to Claude Haiku 5.5 in one call; no fallback, cached by question plus image hash |

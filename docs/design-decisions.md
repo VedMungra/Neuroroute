@@ -176,6 +176,37 @@ cross-validation gain did not carry over to the held-out questions, so the froze
 Confirming any of these ideas would need a new held-out split that neither design has seen.
 Scripts and per-idea results were kept with the session's working files, not in the repository.
 
+## 12. A bigger practice set, and router v2
+
+The router had learned from 310 practice questions. 690 more (260 trivia, 170 maths, 260
+document, chosen where it made most mistakes) and a new held-out split of 150 (50 of each, no
+current events) were drawn from TriviaQA, GSM8K and SQuAD items no earlier split had used
+(`neuroroute-eval build-more`), and every route answered them ($1.64). Before any held-out
+answer existed, the comparison and the rule were fixed (`neuroroute-eval compare-routers`): the
+frozen router against the same kNN retrained on 1,000 and against the kind with the lowest
+out-of-fold Brier score on 1,000; a retrained router replaces the frozen one only if it is
+more accurate with McNemar p < 0.05.
+
+| Router (router-only, τ = 0.80, 150 held-out questions) | Accuracy | Model cost per question | Large model |
+| --- | --- | --- | --- |
+| v1: kNN on 310 (frozen, benchmarked) | 78.7% | $0.000154 | 29% |
+| kNN retrained on 1,000 | 79.3% | $0.000138 | 17% |
+| **v2: ExtraTrees + Platt on 1,000** (Brier 0.146 against 0.156 for kNN) | **84.0%** | $0.000208 | 49% |
+| Fixed pipeline (always large + documents) | 88.7% | $0.000367 | 100% |
+
+v2 beat v1 by 5.3 points (McNemar p = 0.021): trivia 70% to 78%, documents 68% to 76%, maths
+98% for both. It is the live router since 5 December (`models/router_v2.joblib`, hash in
+`models/frozen.sha256`); the benchmark in `results.md` still describes v1.
+
+What it costs: v2 sends trivia to the large model with documents far more often, because its
+practice questions showed the small model alone gets trivia right only 30-45% of the time,
+and it cannot tell easy trivia from hard. Model cost per question rises about 35% against v1
+and stays about 43% under the fixed pipeline. Scoring one question takes about 75 ms instead of
+4 ms (trees, predicting single-threaded). On these trivia, maths and document questions the
+fixed pipeline is still more accurate (88.7% against 84.0%) at 77% higher cost; NeuroRoute's
+accuracy lead comes from current events. The calibrator was fitted with v1's probabilities as
+one of its inputs and has not been refitted.
+
 ## Things deliberately left out
 
 - **LiteLLM**: its PyPI package was compromised twice in 2026. The adapters are about 100 lines

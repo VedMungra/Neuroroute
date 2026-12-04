@@ -33,19 +33,23 @@ def http():
         pytest.skip(f"{URL} is not reachable: {e}")
 
 
-def test_health_is_ok_with_the_frozen_router(http):
+# Router v2: ExtraTrees trained on 1,000 practice questions (design decisions, section 12).
+SHIPPED_ROUTER = "extratrees"
+
+
+def test_health_is_ok_with_the_shipped_router(http):
     r = http.get("/health")
     assert r.status_code == 200, r.text
     checks = r.json()["checks"]
     assert checks["database"] and checks["redis"] and checks["qdrant"]
-    assert checks["router"] == "knn" and checks["calibrated"] is True
+    assert checks["router"] == SHIPPED_ROUTER and checks["calibrated"] is True
     # half_open lets traffic through; open would mean a provider is being skipped
     assert "open" not in checks["breakers"].values(), checks["breakers"]
 
 
 def test_config_matches_the_tested_design(http):
     cfg = http.get("/v1/config").json()
-    assert cfg["tau"] == 0.8 and cfg["router"] == "knn" and cfg["calibrated"]
+    assert cfg["tau"] == 0.8 and cfg["router"] == SHIPPED_ROUTER and cfg["calibrated"]
     assert {"auto", "fixed", "small", "large_rag"} <= set(cfg["modes"])
 
 

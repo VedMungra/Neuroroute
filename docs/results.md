@@ -6,6 +6,8 @@ Held-out fresh test split, 158 queries, run on 2026-12-02. τ = 0.80, accept = 0
 
 > **Scorer correction (5 December):** after publication, typographic characters (non-breaking hyphens, curly quotes, subscripts) were found to make some correct answers fail. Rescoring the stored answers of every strategy the same way: NeuroRoute 85.4%, fixed pipeline 76.6% (McNemar p = 0.013); without current events 83.6% against 85.7% (p = 0.55). The tables keep the original scoring.
 
+> **Router v2 (live since 5 December):** the tables describe the benchmarked router (kNN on 310 practice questions). A router retrained on 1,000 practice questions (ExtraTrees with Platt calibration) scored 84.0% against 78.7% on 150 new held-out trivia, maths and document questions (McNemar p = 0.021), at $0.000208 per question; the fixed pipeline scores 88.7% on them at $0.000367. See docs/practice-1000.md.
+
 | Strategy | Accuracy | Avg cost per query | p50 latency | p95 latency | Large-model calls |
 | --- | --- | --- | --- | --- | --- |
 | Always small (gpt-oss-20b) | 57.6% | $0.000047 (₹0.0044) | 578 ms | 908 ms | 0% |

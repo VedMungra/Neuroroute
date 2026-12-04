@@ -37,6 +37,11 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
   cost: the router alone was as accurate at 56% below the fixed pipeline. See
   [design-decisions.md](docs/design-decisions.md), section 9.
 - Calibration error (ECE) of the reported confidence: 0.044.
+- **Router v2 (live since 5 December).** Retrained on 1,000 practice questions instead of 310,
+  it scored **84.0% against 78.7%** for the benchmarked router on 150 new held-out questions
+  (McNemar p = 0.021), at $0.000208 per question against $0.000154. On these trivia, maths and
+  document questions the fixed pipeline scores 88.7% at $0.000367. Details:
+  [practice-1000.md](docs/practice-1000.md) and design decisions section 12.
 - **Scorer correction (5 December).** A bug was found after publication: typographic characters
   the models write (non-breaking hyphens, curly quotes, subscripts) made some correct answers
   fail. Rescoring the stored answers of every strategy the same way gives NeuroRoute 85.4% and
@@ -99,7 +104,7 @@ More: [docs/architecture.md](docs/architecture.md) ·
 | Stage in the brief | NeuroRoute | Code | Visible in the dashboard |
 | --- | --- | --- | --- |
 | Input | Text, audio or an image; Whisper transcribes audio, and the router knows the question was spoken; an image's type is checked from its bytes (PNG, JPEG, WebP, GIF, up to 5 MB) | `api/app.py`, `tools/vision.py` | `transcribe` step, "Heard:" line, attached image |
-| Complexity Estimator | kNN router: each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk`. An attached image is `vision`: the router scores text only, so the input itself says vision processing is required | `router/`, `engine.py` | `complexity:` chip, router chart |
+| Complexity Estimator | Learned router (v2: per-route ExtraTrees, trained on 1,000 practice questions): each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk`. An attached image is `vision`: the router scores text only, so the input itself says vision processing is required | `router/`, `engine.py` | `complexity:` chip, router chart |
 | Model/Tool Graph Generation | The cheapest route (model + tool) the router trusts, then its escalation ladder: a path through 6 routes × 3 rungs. NeuroRoute selects from this fixed graph rather than inventing new ones, which is what makes the choice learnable and testable. | `router/policy.py`, `escalation.py` | `planned path:` line |
 | Execution | Tools (retrieval, web search, calculator), then model calls with retries, a circuit breaker per provider and provider fallback | `routes.py`, `providers/gateway.py` | Route timeline |
 | Confidence Check | Every auto answer is checked: a free answer check on the fast path; self-consistency over 3 samples, a Claude Haiku verifier in the borderline band and an isotonic calibrator when the router is unsure | `checks.py`, `confidence.py` | Confidence bar, `confidence` step |
@@ -121,7 +126,7 @@ half a second; cached answers return in milliseconds.
 | The brief asks for | Evidence |
 | --- | --- |
 | At least 3 components/models | gpt-oss-20b, gpt-oss-120b, Claude Haiku 5.5 (verifier, top rung and vision), Whisper; Qdrant retrieval, Tavily web search, a calculator |
-| Dynamic routing | Learned kNN router, τ chosen by cross-validation ([design-decisions.md](docs/design-decisions.md), section 3) |
+| Dynamic routing | Learned router, τ chosen by cross-validation ([design-decisions.md](docs/design-decisions.md), sections 3 and 12) |
 | Confidence estimation | Calibrated: expected calibration error 0.044 on the fresh split |
 | Cost/latency tracking | Tokens, cost (model calls and web search fees) and milliseconds on every step of every trace; Metrics page |
 | Automatic escalation | Up to 2 rungs; 4 test questions escalated |

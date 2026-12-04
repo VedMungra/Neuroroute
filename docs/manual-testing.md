@@ -44,18 +44,19 @@ docker run --rm -d --name neuroroute-site --network neuroroute_default -e DOMAIN
 Before you ask, the right side shows **How NeuroRoute answers** in four steps. Ask **What is
 the capital of Australia?** with the mode menu on **Auto: NeuroRoute chooses (recommended)**.
 
-- [ ] **Answer:** Canberra, with a one-line summary under it: "Answered by the small model with
+- [ ] **Answer:** Canberra, with a one-line summary under it: "Answered by the large model with
   document search. The router was confident, so one answer and a free check were enough."
 - [ ] **Answered by / Cost / Time:** the route in plain words (its id underneath), the cost in
   $ and ₹, and the time.
-- [ ] **Chips:** `complexity: moderate` (the router adds document retrieval for trivia: on its
-  training questions the small model alone often got trivia wrong) and `no large model`.
-  Hover a chip for what it means. The **Math** example is the one that shows `easy`. Complexity is the router's estimate before anything runs:
+- [ ] **Chips:** `complexity: moderate`. The router (v2, trained on 1,000 practice questions)
+  sends trivia to the large model with documents: on its practice questions the small model
+  alone got trivia right only 30–45% of the time. Hover a chip for what it means. The **Math**
+  example is the one that shows `easy` and the `no large model` chip. Complexity is the router's estimate before anything runs:
   `easy` (small model alone), `moderate` (needs documents, web search or the large model),
   `high-risk` (no route reaches τ, so the full check runs).
-- [ ] **Planned path:** `small_rag → large_rag → top_rag_web`, with the route that answered
+- [ ] **Planned path:** `large_rag → top_rag_web`, with the route that answered
   highlighted. Later steps run only if the check fails.
-- [ ] **Confidence bar:** "Confidence 80%" and "above the 75% bar".
+- [ ] **Confidence bar:** about "Confidence 87%" and "above the 75% bar".
 - [ ] **Technical details** (click to open): the raw reason, for example `cheapest route with
   p ≥ τ (0.80 ≥ 0.80); checks skipped (router p 0.80 ≥ 0.80), answer check passed`, the mode,
   the route ids and a link to the trace.
@@ -74,9 +75,9 @@ the capital of Australia?** with the mode menu on **Auto: NeuroRoute chooses (re
 | --- | --- |
 | A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make? (the **Math** button) | **$480**, small model alone, `complexity: easy`, about 1 s |
 | How did Genghis Khan observe the surrender terms after Samarkand fell? (the **Document** button) | Route **small_rag**, `complexity: moderate`; **Sources** shows the indexed passage; the answer says he reneged or executed the soldiers |
-| How high is Victoria's Mount Bogong? | small_rag; **1,986 m** |
+| How high is Victoria's Mount Bogong? | large_rag; **1,986 m** |
 | Who won the most recent Formula 1 drivers' championship? (the **Current events** button) | Route **small_web**; **Kimi Antonelli**; Sources list dated news articles; cost about $0.0082, of which $0.008 is the web search fee (the timeline's web_search step shows `1 search`) |
-| What was the Song dynasty's capital? | **Hangzhou** |
+| What was the Song dynasty's capital? | large_rag; **Hangzhou** |
 
 - [ ] Each answer is right and the route matches the table.
 - [ ] Web answers show source titles, links and dates; retrieval answers show passages.
@@ -114,9 +115,10 @@ escalated in the benchmark; the models sample with some randomness, so the exact
 differ between tries. An escalation that is still running at 20 s is stopped, and the
 timeline shows a **budget** step `latency cap: 20000 ms reached during rung …`.
 
-- [ ] **How is packet mode communication implemented?** → starts on `small_rag`; expect
-  **sample** steps, a **verifier** step, and possibly an **escalate** step to `large_rag`
-  (`answered by: large_rag` and `1 escalation` chips).
+- [ ] **How is packet mode communication implemented?** → `complexity: high-risk`, starts on
+  `large_rag`, which answers once (only the small model takes 3 samples); expect a **verifier**
+  step and possibly an **escalate** step to `top_rag_web`, Claude Haiku with documents and web
+  search (`answered by: Claude Haiku + documents + web` and `1 escalation` chips).
 - [ ] **How many times was Boris Becker runner-up in the Men's Singles at Wimbledon?** → checks
   run on `small_web`; the expected answer is **4**.
 - [ ] **If a train leaves at 14:35 and the trip takes 3 hours 50 minutes with a 25-minute delay,
@@ -194,7 +196,7 @@ Invoke-RestMethod http://localhost:8000/v1/config
 Invoke-RestMethod http://localhost:8000/v1/answer -Method Post -ContentType application/json -Body '{"query": "What is the capital of Japan?"}'
 ```
 
-- [ ] `/health` → `status: ok`, `router: knn`, `calibrated: True`.
+- [ ] `/health` → `status: ok`, `router: extratrees` (v2), `calibrated: True`.
 - [ ] `{"query": "   "}` → HTTP 422; `{"query": "hi", "mode": "nope"}` → HTTP 400.
 
 ## 10. Provider fallback (chaos test)

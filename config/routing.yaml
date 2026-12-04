@@ -12,7 +12,10 @@ routes:
 fixed_route: large_rag
 
 router:
-  path: models/router_v1.joblib
+  # v2 (live since 5 Dec): ExtraTrees with Platt calibration, trained on 1,000 practice
+  # questions and validated on 150 held-out ones (docs/practice-1000.md). The benchmark in
+  # docs/results.md measured v1 (kNN on 310), kept as models/router_v1.joblib.
+  path: models/router_v2.joblib
   tau: 0.80            # minimum predicted success for the cheapest route
 
 confidence:

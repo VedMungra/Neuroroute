@@ -58,7 +58,12 @@ def _fit_one(kind: str, X: np.ndarray, y: np.ndarray, seed: int = 0):
             n_estimators=300, min_samples_leaf=3, max_features="sqrt", random_state=seed, n_jobs=-1
         )
         # Platt scaling fitted on internal folds; ensemble=False keeps one calibrated model
-        return CalibratedClassifierCV(trees, method="sigmoid", cv=4, ensemble=False).fit(X, y)
+        model = CalibratedClassifierCV(trees, method="sigmoid", cv=4, ensemble=False).fit(X, y)
+        # Trained in parallel, but the live router scores one question at a time, where
+        # starting threads costs more than it saves (about 240 ms against 60 ms).
+        for cc in model.calibrated_classifiers_:
+            cc.estimator.n_jobs = 1
+        return model
     raise ValueError(kind)
 
 

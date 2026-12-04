@@ -27,7 +27,9 @@ describe("Benchmark page", () => {
     const fees = screen.getByTestId("web-search-fees").textContent;
     expect(fees).toContain(`${ws.strategies.neuroroute.questions} of ${ws.strategies.neuroroute.n} questions`);
     expect(fees).toContain("$0.001862");
-    expect(screen.getByTestId("benchmark-note").textContent).toContain("Scorer correction");
+    const notes = screen.getAllByTestId("benchmark-note").map((n) => n.textContent ?? "");
+    expect(notes.some((n) => n.includes("Scorer correction"))).toBe(true);
+    expect(notes.some((n) => n.includes("Router v2"))).toBe(true);
   });
 
   it("explains how to create results when there are none yet", async () => {

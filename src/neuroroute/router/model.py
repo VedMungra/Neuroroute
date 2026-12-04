@@ -45,7 +45,7 @@ class RouterBundle:
 
     def save(self, path: Path | str) -> None:
         Path(path).parent.mkdir(parents=True, exist_ok=True)
-        joblib.dump(self, path)
+        joblib.dump(self, path, compress=("zlib", 3))  # tree models shrink about 5x
 
     @staticmethod
     def load(path: Path | str) -> RouterBundle:

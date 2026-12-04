@@ -450,32 +450,41 @@ def compare_routers(
 
 @app.command()
 def train(
-    pool: str = typer.Option("train", help="train (fit on train, pick on val) | dev (all dev)"),
-    kind: str = typer.Option("", help="router kind for --pool dev; default: the one cv chose"),
+    pool: str = typer.Option(
+        "train", help="train (fit on train, pick on val) | dev (all 310) | dev+ (all 1,000)"
+    ),
+    kind: str = typer.Option("", help="router kind for --pool dev/dev+; default: cv's choice"),
+    out: str = typer.Option("", help="where to save; default: the router path in the config"),
 ):
-    """Fit per-route classifiers (logistic regression, XGBoost, kNN). --pool train keeps the
-    best on validation as router_v1.joblib; --pool dev fits the kind `cv` chose on every
-    development question."""
+    """Fit per-route classifiers. --pool train keeps the best on validation; --pool dev fits
+    the kind `cv` chose on the 310 development questions; --pool dev+ fits on the 1,000 practice
+    questions (dev plus dev2), as `compare-routers` validated."""
     comp, _ = _components()
     cfg = comp.cfg
     routes = cfg.route_names
     table = oracle_table(dataset.read_jsonl(ORACLE))
-    if pool == "dev":
+    if pool in ("dev", "dev+"):
         from neuroroute.eval.train import fit_router, label_matrix
 
-        chosen = kind or json.loads(CV_JSON.read_text())["kind"]
-        dev = [q for q in dataset.load_queries("dev") if q.get("input") != "audio"]
+        if pool == "dev":
+            chosen, evidence = kind or json.loads(CV_JSON.read_text())["kind"], "cv"
+            report_ = json.loads(CV_JSON.read_text())
+        else:
+            report_ = json.loads(COMPARE_JSON.read_text())
+            chosen, evidence = kind or report_["chosen_kind"], "compare_routers"
+        items = [q for q in dataset.load_queries(pool) if q.get("input") != "audio"]
         feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))
-        X = feats.build([q["query"] for q in dev])
-        Y = label_matrix(dev, table, routes)
+        X = feats.build([q["query"] for q in items])
+        Y = label_matrix(items, table, routes)
         bundle = fit_router(chosen, X, Y, routes, feats.uses_embedding)
-        bundle.metrics = {"pool": "dev", "n_train": len(dev), "cv": json.loads(CV_JSON.read_text())}
-        path = Path(cfg.routing.router.path)
+        bundle.metrics = {"pool": pool, "n_train": len(items), evidence: report_}
+        path = Path(out or cfg.routing.router.path)
         bundle.save(path)
-        knn = bundle if chosen == "knn" else fit_router("knn", X, Y, routes, feats.uses_embedding)
-        knn.save(KNN_PATH)
+        if pool == "dev":  # the kNN baseline the benchmark compares against
+            knn = bundle if chosen == "knn" else fit_router("knn", X, Y, routes, True)
+            knn.save(KNN_PATH)
         path.with_suffix(".metrics.json").write_text(json.dumps(bundle.metrics, indent=2))
-        typer.echo(f"saved {chosen} router fitted on {len(dev)} dev questions to {path}")
+        typer.echo(f"saved {chosen} router fitted on {len(items)} {pool} questions to {path}")
         return
     tr, va = dataset.load_queries("train"), dataset.load_queries("val")
     feats = FeatureBuilder(Embedder(cfg.routing.retrieval.embed_model))

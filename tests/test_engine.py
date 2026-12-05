@@ -309,3 +309,75 @@ async def test_per_visitor_daily_allowance(cfg, gateway):
         await eng.answer("Who wrote Macbeth?", "auto", client="1.1.1.1")
     assert (await eng.answer("Who wrote Hamlet?", "auto", client="1.1.1.1")).cached
     assert (await eng.answer("Who wrote Macbeth?", "auto", client="2.2.2.2")).answer
+
+
+class _QuotaGone:
+    """Web search with its quota used up: every call fails, like Tavily's plan-limit error."""
+
+    def __init__(self):
+        self.calls = 0
+
+    async def search(self, query, max_results=4, recent_window=None, on_call=None):
+        self.calls += 1
+        if on_call is not None:
+            on_call()
+        raise RuntimeError("432 plan usage limit exceeded")
+
+
+def _engine_with_web(cfg, gateway, web, probs):
+    from neuroroute.confidence import ConfidenceScorer
+    from neuroroute.engine import Engine
+    from neuroroute.routes import Executor
+    from tests.conftest import FakeRetriever, FixedRouter
+
+    ex = Executor(cfg, gateway, FakeRetriever(), web)
+    scorer = ConfidenceScorer(cfg.routing.confidence, gateway, Calibrator(None))
+    return Engine(cfg, ex, scorer, FixedRouter(probs))
+
+
+async def test_failed_web_search_is_not_a_silent_success(cfg, gateway, providers):
+    """The fast path used to return the small model's context-free guess as if the search
+    had worked. Now the failed search counts as a failed check: it escalates, and the answer
+    comes back flagged and explained."""
+    cfg.routing.confidence.skip_above = 0.80
+    providers["groq"].script = lambda m, msgs, s, t: "Answer: Somebody"
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.95"
+    web = _QuotaGone()
+    probs = dict.fromkeys(cfg.route_names, 0.1) | {"small_web": 0.9}
+    res = await _engine_with_web(cfg, gateway, web, probs).answer("Who won yesterday?", "auto")
+    assert res.route == "small_web" and res.escalations >= 1
+    esc = [s for s in res.steps if s["kind"] == "escalate"]
+    assert esc[0]["detail"]["reason"] == "answer check failed: web search failed"
+    assert res.low_confidence  # every rung lost its web results
+    assert "web search failed, so this answer had no such context" in res.reason
+    search = [s for s in res.steps if s["name"] == "web_search"]
+    assert all("432" in s["detail"]["error"] for s in search)
+
+
+async def test_answer_without_its_context_is_never_accepted_outright(cfg, gateway, providers):
+    """Full check path: the samples agree and the verifier is sure, but the search failed, so
+    the engine climbs instead of accepting; a rung that had its context would win."""
+    providers["groq"].script = lambda m, msgs, s, t: "Answer: Somebody"
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.99"
+    probs = dict.fromkeys(cfg.route_names, 0.1) | {"small_web": 0.7}
+    res = await _engine_with_web(cfg, gateway, _QuotaGone(), probs).answer(
+        "Who won the latest final?", "auto"
+    )
+    conf = [s for s in res.steps if s["kind"] == "confidence"]
+    assert conf and all(s["detail"]["tool_problem"] == "web search failed" for s in conf)
+    assert res.escalations == len(conf) - 1 >= 1  # climbed past rung 0
+    assert res.low_confidence
+
+
+async def test_flagged_answers_are_not_cached(cfg, gateway, providers):
+    from neuroroute.cache import MemoryCache
+
+    cfg.routing.confidence.skip_above = 0.80
+    providers["groq"].script = lambda m, msgs, s, t: "Answer: Somebody"
+    providers["openrouter"].script = lambda m, msgs, s, t: "0.95"
+    probs = dict.fromkeys(cfg.route_names, 0.1) | {"small_web": 0.9}
+    eng = _engine_with_web(cfg, gateway, _QuotaGone(), probs)
+    eng.cache = MemoryCache()
+    await eng.answer("Who won yesterday?", "auto")
+    res = await eng.answer("Who won yesterday?", "auto")
+    assert not res.cached

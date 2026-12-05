@@ -9,6 +9,17 @@ def test_parse_answer():
     assert parse_answer("**Answer:** 42\n") == "42"
     assert parse_answer("answer: first\nmore\nAnswer: second") == "second"
     assert parse_answer("just a line") == "just a line"
+    # the answer repeated after "Answer:" on the same line
+    assert (
+        parse_answer("South Carolina is the Palmetto State. Answer: South Carolina.")
+        == "South Carolina."
+    )
+    assert parse_answer("<expr>1/2</expr> Answer: 0.5") == "0.5"
+    assert parse_answer("Final answer: 42") == "42"
+    assert parse_answer("**Answer**: Paris") == "Paris"
+    # an empty "Answer:" line falls back to the last line
+    assert parse_answer("Answer:\nParis") == "Paris"
+    assert parse_answer("") == ""
 
 
 def test_majority_and_agreement():

@@ -392,7 +392,7 @@ class Engine:
         # unsure. The answer still gets a free check: a non-answer escalates.
         if conf_cfg.skip_above is not None and p >= conf_cfg.skip_above:
             attempt = await self.executor.run(rungs[0], query, trace, rung=0, samples=1)
-            problem = answer_problem(query, attempt.answer)
+            problem = attempt.tool_problem or answer_problem(query, attempt.answer)
             trace.add(
                 Step(
                     kind="confidence",
@@ -504,12 +504,19 @@ class Engine:
                         "agreement": conf.agreement,
                         "verifier": conf.verifier,
                         "router_p": conf.router_p,
+                        **({"tool_problem": attempt.tool_problem} if attempt.tool_problem else {}),
                     },
                 )
             )
-            if best is None or conf.calibrated > best[1].calibrated:
+            # An answer given without the context its tool should have found is never
+            # accepted outright, and loses to any answer that had its context.
+            has_context = attempt.tool_problem is None
+            if best is None or (has_context, conf.calibrated) > (
+                best[0].tool_problem is None,
+                best[1].calibrated,
+            ):
                 best = (attempt, conf)
-            if conf.calibrated >= conf_cfg.accept:
+            if has_context and conf.calibrated >= conf_cfg.accept:
                 stop_reason = (
                     why if rung == 0 else (f"{why}; accepted at rung {rung} ({plan.name})")
                 )
@@ -554,6 +561,10 @@ class Engine:
         complexity: str | None = None,
         plan: list[str] | None = None,
     ) -> AnswerResult:
+        if attempt is not None and attempt.tool_problem:
+            # Say so, and keep the answer out of the cache (only confident answers go there).
+            low = True
+            reason = f"{reason}; {attempt.tool_problem}, so this answer had no such context"
         steps = [s.to_dict() for s in trace.steps]
         used_large = any(
             s["kind"] in ("route", "sample")

@@ -64,6 +64,9 @@ class Attempt:
     sources: list[dict] = field(default_factory=list)
     cost_usd: float = 0.0
     error: str | None = None
+    # A tool the plan needs failed or found nothing ("web search failed: ..."), so the answer
+    # came without that context. The engine treats it like a failed answer check.
+    tool_problem: str | None = None
 
 
 def plan_for_route(cfg: AppConfig, route: str) -> Plan:
@@ -92,8 +95,11 @@ class Executor:
 
     # -- context -----------------------------------------------------------------------
     async def _context(self, plan: Plan, query: str, trace: Trace, rung: int):
+        """(context text, sources, problem). problem names a tool that failed or found
+        nothing, so the caller knows the answer came without it."""
         blocks: list[str] = []
         sources: list[dict] = []
+        problems: list[str] = []
         if "rag" in plan.tools and self.retriever is not None:
             t0 = time.perf_counter()
             try:
@@ -110,8 +116,11 @@ class Executor:
                         }
                     )
                 detail = {"hits": len(hits)}
+                if not hits:
+                    problems.append("document search found nothing")
             except Exception as e:  # retrieval down: answer without it, and say so
                 detail = {"error": str(e)[:200]}
+                problems.append("document search failed")
             trace.add(
                 Step(
                     kind="tool",
@@ -150,8 +159,11 @@ class Executor:
                         }
                     )
                 detail = {"results": len(res), "recent_window": recent or None}
-            except Exception as e:
+                if not res:
+                    problems.append("web search found nothing")
+            except Exception as e:  # e.g. the search quota is used up
                 detail = {"error": str(e)[:200]}
+                problems.append("web search failed")
             detail["searches"] = searches  # each one is billed, even if a later one failed
             trace.add(
                 Step(
@@ -163,7 +175,7 @@ class Executor:
                     detail=detail,
                 )
             )
-        return "\n\n".join(blocks), sources
+        return "\n\n".join(blocks), sources, "; ".join(problems) or None
 
     # -- one sample --------------------------------------------------------------------
     async def _sample(
@@ -235,7 +247,7 @@ class Executor:
         self, plan: Plan, query: str, trace: Trace, rung: int = 0, samples: int = 1
     ) -> Attempt:
         cost_before = trace.cost_usd
-        context, sources = await self._context(plan, query, trace, rung)
+        context, sources, tool_problem = await self._context(plan, query, trace, rung)
         results = await asyncio.gather(
             *[self._sample(plan, query, context, trace, rung, i) for i in range(samples)],
             return_exceptions=True,
@@ -254,6 +266,7 @@ class Executor:
             sources=sources,
             cost_usd=trace.cost_usd - cost_before,
             error=str(errors[0])[:200] if errors else None,
+            tool_problem=tool_problem,
         )
 
     def estimate_cost(self, plan: Plan, samples: int = 1) -> float:

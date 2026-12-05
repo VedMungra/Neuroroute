@@ -7,7 +7,9 @@ import string
 import unicodedata
 from collections import Counter
 
-_ANSWER_RE = re.compile(r"^\s*[*_#>\s]*answer\s*[*_]*\s*[:：]\s*(.+?)\s*$", re.I | re.M)
+# "Answer:" anywhere, not only at the start of a line: models also write the answer twice on
+# one line ("South Carolina is the Palmetto State. Answer: South Carolina.").
+_ANSWER_TAG = re.compile(r"\banswer\s*[*_]*\s*[:：]", re.I)
 _ARTICLES = re.compile(r"\b(a|an|the)\b", re.I)
 _NUM_RE = re.compile(r"-?\$?\d[\d,]*(?:\.\d+)?")
 
@@ -41,12 +43,15 @@ def plain(s: str) -> str:
 
 
 def parse_answer(text: str) -> str:
-    """The text after the last 'Answer:' line, else the last non-empty line."""
-    m = _ANSWER_RE.findall(text or "")
-    if m:
-        ans = m[-1]
-    else:
-        lines = [ln.strip() for ln in (text or "").splitlines() if ln.strip()]
+    """What follows the last 'Answer:' on its line, else the last non-empty line."""
+    text = text or ""
+    ans = ""
+    for m in reversed(list(_ANSWER_TAG.finditer(text))):
+        ans = text[m.end() :].split("\n", 1)[0].strip().strip("*_`").strip()
+        if ans:
+            break
+    if not ans:
+        lines = [ln.strip() for ln in text.splitlines() if ln.strip()]
         ans = lines[-1] if lines else ""
     return ans.strip().strip("*_`").strip()
 

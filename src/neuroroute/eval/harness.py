@@ -116,7 +116,9 @@ async def run_oracle(
                     "tokens_in": sum(s["tokens_in"] for s in steps if s["kind"] == "route"),
                     "tokens_out": sum(s["tokens_out"] for s in steps if s["kind"] == "route"),
                     "transcript": query if audio is not None else None,
-                    "error": att.error,
+                    # A failed search is an error too: the cell is re-run, not stored as if the
+                    # route had its context (the web quota ran out mid-run once, unnoticed).
+                    "error": att.error or att.tool_problem,
                 }
             except Exception as e:
                 row = {

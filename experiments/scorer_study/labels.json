@@ -1,0 +1,5146 @@
+[
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-17870",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The Warren Commission was seated to investigate the assassination of President John F. Kennedy.",
+  "gold": [
+   "Assassanation of John F. Kennedy",
+   "Assassination Information Bureau",
+   "Assassination of JFK",
+   "Assassination of John F Kennedy",
+   "Assassination of John F. Kennedy"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-09115",
+  "category": "fact",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "Third‑Party Fire and Theft (TPFT) insurance.",
+  "gold": [
+   "Third Party Fire and Theft"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-09115",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Third‑Party Fire and Theft.",
+  "gold": [
+   "Third Party Fire and Theft"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-03349",
+  "category": "fact",
+  "routes": [
+   "large"
+  ],
+  "answer": "Sugarloaf Mountain. Answer: Sugarloaf Mountain.",
+  "gold": [
+   "SUGAR LOAF",
+   "Sugar loaf",
+   "Sugarloaf",
+   "Sugarloaf Mountain Rd.",
+   "Sugarloaf Mountain, Ireland"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-03349",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "Sugarloaf Mountain (Pão de Açúcar)",
+  "gold": [
+   "SUGAR LOAF",
+   "Sugar loaf",
+   "Sugarloaf",
+   "Sugarloaf Mountain Rd.",
+   "Sugarloaf Mountain, Ireland"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-04090",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "Who Want To Be A Millionaire.",
+  "gold": [
+   "Who Wants To Be a Millionaire?"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-05329",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Ralph Vaughan Williams. Answer: Ralph Vaughan Williams.",
+  "gold": [
+   "%22Ralph Vaughn-Williams%22",
+   "Ballets by Ralph Vaughan Williams",
+   "Ralph Vaughan WIlliams",
+   "Ralph Vaughan Williams",
+   "Ralph Vaughan Williams OM"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-12433",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "From the eastern U.S. to the western frontier.",
+  "gold": [
+   "'merica",
+   "(US)",
+   "(USA)",
+   "AMERICA",
+   "Amarica"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-12449",
+  "category": "fact",
+  "routes": [
+   "small"
+  ],
+  "answer": "International Red Cross and Red Crescent Movement",
+  "gold": [
+   "Red Cross (disambiguation)",
+   "Red cross (disambiguation)",
+   "The Red Cross"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "math-00611",
+  "category": "math",
+  "routes": [
+   "small_rag",
+   "large_rag"
+  ],
+  "answer": "$1.45 million",
+  "gold": [
+   "1450000"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726c61ff1498d1400e8eae3",
+  "category": "doc",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "He reneged on promises, executed surrendered soldiers, used captives as shields, and massacred the populace.",
+  "gold": [
+   "executed every soldier",
+   "reneged"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5725e1c4271a42140099d2d8",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "second‑ and third‑run movies, plus classic films.",
+  "gold": [
+   "second and third run",
+   "second and third run movies",
+   "second and third run movies, along with classic films"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5725e1c4271a42140099d2d8",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "second‑run and third‑run movies, plus classic films.",
+  "gold": [
+   "second and third run",
+   "second and third run movies",
+   "second and third run movies, along with classic films"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5730b07c8ab72b1400f9c698",
+  "category": "doc",
+  "routes": [
+   "small_rag",
+   "large_rag"
+  ],
+  "answer": "United Methodist Church",
+  "gold": [
+   "UMC",
+   "the UMC"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-56f8c2ee9b226e1400dd0f47",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "Kidney and bladder stones, arthritis, and an ear infection that ruptured an ear drum.",
+  "gold": [
+   "kidney and bladder stones",
+   "kidney and bladder stones, and arthritis,"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-573735e8c3c5551400e51e74",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "about 300 years.",
+  "gold": [
+   "nearly three hundred years",
+   "three hundred years"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-02204",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The Parthenon was dedicated to the Greek goddess Athena.",
+  "gold": [
+   "Asána",
+   "AthenA",
+   "Athena",
+   "Athena (mythology)",
+   "Athena Areia"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-10733",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The craniotomy involves removing a portion of the **skull**.",
+  "gold": [
+   "Animal skull",
+   "Animal skulls",
+   "Crania",
+   "Cranial bone",
+   "Cranial ridge"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-01165",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Oasis released their debut album “Definitely Maybe” in 1994. Answer: Oasis.",
+  "gold": [
+   "Oases",
+   "Oasis",
+   "Oasis (Geography)"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-04284",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "William McKinley was assassinated in 1901 when anarchist Leon Czolgosz shot him in the abdomen.",
+  "gold": [
+   "Asassin",
+   "Asassination",
+   "Assasin",
+   "Assasinated",
+   "Assasination"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-15915",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The granadilla is a type of **passion fruit**.",
+  "gold": [
+   "Golden Passionfruit",
+   "Guavadilla",
+   "Lilikoi",
+   "Maracock",
+   "Maracuja"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-08572",
+  "category": "fact",
+  "routes": [
+   "large"
+  ],
+  "answer": "In the skull (base of the cranium).",
+  "gold": [
+   "Animal skull",
+   "Animal skulls",
+   "Crania",
+   "Cranial bone",
+   "Cranial ridge"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-08572",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "Base of the skull (middle cranial fossa).",
+  "gold": [
+   "Animal skull",
+   "Animal skulls",
+   "Crania",
+   "Cranial bone",
+   "Cranial ridge"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-10303",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Ecuador borders Peru and Colombia. Answer: Colombia.",
+  "gold": [
+   "Colombia",
+   "Colombiá",
+   "Etymology of Colombia",
+   "ISO 3166-1:CO",
+   "Name of Colombia"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-14134",
+  "category": "fact",
+  "routes": [
+   "large",
+   "large_rag"
+  ],
+  "answer": "cheek, from zygomatic bone to mouth corner.",
+  "gold": [
+   "Buccal gland",
+   "Buccal glands",
+   "Buckle cavity",
+   "Buckle pouch",
+   "Cheek"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-14134",
+  "category": "fact",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "In the cheek, attaching from the zygomatic bone to the mandible.",
+  "gold": [
+   "Buccal gland",
+   "Buccal glands",
+   "Buckle cavity",
+   "Buckle pouch",
+   "Cheek"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-06509",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "Apricot kernels (often with almonds).",
+  "gold": [
+   "Almendrado",
+   "Almond",
+   "Almond Bitter Oil",
+   "Almond extract",
+   "Almond oil"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-04580",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "The Iceni tribe in East Anglia (modern Norfolk/Suffolk).",
+  "gold": [
+   "Anglia (kingdom)",
+   "East Anglia",
+   "East Anglia (England)",
+   "East Anglia, England",
+   "East Anglian"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-13594",
+  "category": "fact",
+  "routes": [
+   "small",
+   "small_rag",
+   "large",
+   "large_rag",
+   "small_web"
+  ],
+  "answer": "Robert Devereux, 2nd Earl of Essex.",
+  "gold": [
+   "Robert Devereux",
+   "Robert Devereux (disambiguation)",
+   "Robert Devereux Essex"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-10239",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "A baby marsupial is called a **joey**.",
+  "gold": [
+   "Joey",
+   "Joey (disambiguation)",
+   "Joey (film)",
+   "Joey (song)"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-17527",
+  "category": "fact",
+  "routes": [
+   "small",
+   "small_rag"
+  ],
+  "answer": "A large breed of domestic rabbit.",
+  "gold": [
+   "A Rabbit",
+   "Bunneh",
+   "Bunnie",
+   "Bunnie rabbit",
+   "Bunnies"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-17527",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "The largest breed of domestic rabbit.",
+  "gold": [
+   "A Rabbit",
+   "Bunneh",
+   "Bunnie",
+   "Bunnie rabbit",
+   "Bunnies"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-05619",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "Atropa Belladonna is better known as **deadly nightshade**.",
+  "gold": [
+   "Atropa Belladonna",
+   "Atropa bella-donna",
+   "Atropa belladona",
+   "Atropa belladonna",
+   "Belladonna (plant)"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-05997",
+  "category": "fact",
+  "routes": [
+   "large"
+  ],
+  "answer": "water‑carrier.",
+  "gold": [
+   "Water carrier",
+   "Water seller"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-05997",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "He was a water‑carrier (a bhishti) for the British troops.",
+  "gold": [
+   "Water carrier",
+   "Water seller"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-05997",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "Water‑carrier (bhisti).",
+  "gold": [
+   "Water carrier",
+   "Water seller"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-00430",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "Will Smith, Rosario Dawson, Woody Harrelson, Barry Pepper, Michael Ealy",
+  "gold": [
+   "Fresh Prince (rapper)",
+   "List of songs recorded by Will Smith",
+   "Sheree Zampino",
+   "Trey Smith (Will Smith)",
+   "Wil smith"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-16604",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The large triangular sail carried forward or opposite the main sail in yachting is called a **spinnaker**.",
+  "gold": [
+   "BIMPA",
+   "SPINNAKER",
+   "SpiNNaker"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-05627",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "South Carolina is nicknamed the Palmetto State. Answer: South Carolina.",
+  "gold": [
+   "8th State",
+   "Economy of South Carolina",
+   "Education in South Carolina",
+   "Eighth State",
+   "Geography of South Carolina"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-06215",
+  "category": "fact",
+  "routes": [
+   "small",
+   "small_rag"
+  ],
+  "answer": "Butterflies",
+  "gold": [
+   "ButterFly",
+   "Butterflies (disambiguation)",
+   "Butterflies (film)",
+   "Butterflies (song)",
+   "Butterfly (album)"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-09755",
+  "category": "fact",
+  "routes": [
+   "small"
+  ],
+  "answer": "The best climber (King of the Mountains).",
+  "gold": [
+   "King Of The Mountain",
+   "King of the Mountain",
+   "King of the Mountain (disambiguation)",
+   "The King of the Mountain",
+   "The king of the mountain"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-09755",
+  "category": "fact",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "The King of the Mountains (climber).",
+  "gold": [
+   "King Of The Mountain",
+   "King of the Mountain",
+   "King of the Mountain (disambiguation)",
+   "The King of the Mountain",
+   "The king of the mountain"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-09755",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "The rider leading the Mountains Classification (King of the Mountains).",
+  "gold": [
+   "King Of The Mountain",
+   "King of the Mountain",
+   "King of the Mountain (disambiguation)",
+   "The King of the Mountain",
+   "The king of the mountain"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-14765",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The Napoleonic war novels featuring Stephen Maturin were written by Patrick O'Brian.",
+  "gold": [
+   "(Patrick) O'Brian",
+   "O'Brian, Patrick",
+   "Patrick O Brian",
+   "Patrick O'Brian",
+   "Patrick O’Brian"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11458",
+  "category": "fact",
+  "routes": [
+   "small"
+  ],
+  "answer": "A stylized fish, often a mullet (star) or a fish shape, used as a charge on a coat of arms.",
+  "gold": [
+   "End of the Sun",
+   "Intermediate mass star",
+   "Intermediate mass stars",
+   "Intermediate star",
+   "Massive star"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11458",
+  "category": "fact",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "A star-shaped charge.",
+  "gold": [
+   "End of the Sun",
+   "Intermediate mass star",
+   "Intermediate mass stars",
+   "Intermediate star",
+   "Massive star"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11458",
+  "category": "fact",
+  "routes": [
+   "large"
+  ],
+  "answer": "a star‑shaped emblem.",
+  "gold": [
+   "End of the Sun",
+   "Intermediate mass star",
+   "Intermediate mass stars",
+   "Intermediate star",
+   "Massive star"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11458",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "A mullet is a star-shaped charge (typically a five‑pointed star) on a coat of arms. Answer: a heraldic star.",
+  "gold": [
+   "End of the Sun",
+   "Intermediate mass star",
+   "Intermediate mass stars",
+   "Intermediate star",
+   "Massive star"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11458",
+  "category": "fact",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "A heraldic star, usually five‑pointed, used as a charge on a coat of arms.",
+  "gold": [
+   "End of the Sun",
+   "Intermediate mass star",
+   "Intermediate mass stars",
+   "Intermediate star",
+   "Massive star"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "math-00906",
+  "category": "math",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "10 (4 blue, 6 red)",
+  "gold": [
+   "10"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57273887dd62a815002e99a2",
+  "category": "doc",
+  "routes": [
+   "small"
+  ],
+  "answer": "Exemption from taxes.",
+  "gold": [
+   "tax exemptions"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57273887dd62a815002e99a2",
+  "category": "doc",
+  "routes": [
+   "large_rag",
+   "small_web"
+  ],
+  "answer": "tax exemption.",
+  "gold": [
+   "tax exemptions"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726965ef1498d1400e8e487",
+  "category": "doc",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "3 years",
+  "gold": [
+   "three years"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57269c26f1498d1400e8e4cc",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "The entrance to studio 5 at ITV Tyne Tees’ City Road complex.",
+  "gold": [
+   "Road complex",
+   "The entrance to studio 5"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572a12381d0469140077972f",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "1960‑2000",
+  "gold": [
+   "between 1960 and 2000"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572a12381d0469140077972f",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "1960–2000",
+  "gold": [
+   "between 1960 and 2000"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5725d662ec44d21400f3d687",
+  "category": "doc",
+  "routes": [
+   "small",
+   "small_rag"
+  ],
+  "answer": "3",
+  "gold": [
+   "three"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57274e0d708984140094dbe8",
+  "category": "doc",
+  "routes": [
+   "small_rag",
+   "small",
+   "large_rag",
+   "small_web"
+  ],
+  "answer": "Design‑build contract.",
+  "gold": [
+   "\"design build\" contract",
+   "design build"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57273dbbf1498d1400e8f508",
+  "category": "doc",
+  "routes": [
+   "small"
+  ],
+  "answer": "1965‑66 season",
+  "gold": [
+   "1965–66",
+   "1965–66 season"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5729f1fcaf94a219006aa6d3",
+  "category": "doc",
+  "routes": [
+   "large"
+  ],
+  "answer": "CD4⁺ helper T cells and CD8⁺ cytotoxic T cells",
+  "gold": [
+   "killer T cell and the helper T cell",
+   "the killer T cell and the helper T cell"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5729f1fcaf94a219006aa6d3",
+  "category": "doc",
+  "routes": [
+   "small_web"
+  ],
+  "answer": "CD8+ cytotoxic T cells and CD4+ helper T cells",
+  "gold": [
+   "killer T cell and the helper T cell",
+   "the killer T cell and the helper T cell"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57268885dd62a815002e886d",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "over 5 million passengers per year.",
+  "gold": [
+   "over five million",
+   "over five million passengers"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572739a75951b619008f86fa",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "He aimed to add legal equality for all people, even women, to his Great Yassa.",
+  "gold": [
+   "Great Yassa",
+   "legal equality of all individuals",
+   "legal equality of all individuals, including women"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5725b888ec44d21400f3d454",
+  "category": "doc",
+  "routes": [
+   "small_math",
+   "small",
+   "small_web"
+  ],
+  "answer": "3",
+  "gold": [
+   "three",
+   "three astronauts"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5725b888ec44d21400f3d454",
+  "category": "doc",
+  "routes": [
+   "large"
+  ],
+  "answer": "3 astronauts.",
+  "gold": [
+   "three",
+   "three astronauts"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-573755afc3c5551400e51eb5",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "the system’s mass.",
+  "gold": [
+   "mass of the system",
+   "the mass of the system"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572fce12a23a5019007fca11",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "The introductory stage where the bill is formally presented with explanatory, policy, and financial documents.",
+  "gold": [
+   "introductory",
+   "introductory stage of the bill"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726414e271a42140099d7e7",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "its expanded, TCP/IP‑enabled network.",
+  "gold": [
+   "Ethernet attached hosts, and eventually TCP/IP and additional public universities in Michigan join the network",
+   "TCP/IP",
+   "the network was enhanced"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-56e76c6a00c9c71400d77110",
+  "category": "doc",
+  "routes": [
+   "small_rag",
+   "large_rag"
+  ],
+  "answer": "an individual-level intervention.",
+  "gold": [
+   "Individual-level interventions"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57283a392ca10214002da11c",
+  "category": "doc",
+  "routes": [
+   "small_rag",
+   "large_rag"
+  ],
+  "answer": "The 50th‑anniversary special.",
+  "gold": [
+   "50th anniversary special"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5737958b1c456719005744c4",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "The rigidity of matter stems from the Pauli exclusion principle, which forces electrons into higher‑energy states when packed together, creating resistance to deformation. Answer: Pauli exclusion principle.",
+  "gold": [
+   "Pauli exclusion principle",
+   "the Pauli exclusion principle"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572a0d21af94a219006aa783",
+  "category": "doc",
+  "routes": [
+   "small",
+   "small_web"
+  ],
+  "answer": "Former RBI Governor, IMF chief economist, Harvard professor, and finance commentator.",
+  "gold": [
+   "economist"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5728fa576aef051400154923",
+  "category": "doc",
+  "routes": [
+   "large_rag",
+   "small_rag"
+  ],
+  "answer": "1.6 million years old.",
+  "gold": [
+   ".6-million-year-old",
+   "1.6-million-year-old"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5730b541396df919000962c5",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "Adoption of free‑trade policy.",
+  "gold": [
+   "free trade"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57288428ff5b5019007da292",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Semu‑class Muslims.",
+  "gold": [
+   "Muslims in the semu class"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726cc11dd62a815002e9088",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "12th–16th centuries.",
+  "gold": [
+   "12th to 16th",
+   "from the 12th to 16th"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726c20fdd62a815002e8fa7",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "3",
+  "gold": [
+   "three",
+   "three groups"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5728667eff5b5019007da1fe",
+  "category": "doc",
+  "routes": [
+   "small",
+   "small_web",
+   "small_rag"
+  ],
+  "answer": "2",
+  "gold": [
+   "two"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726a0205951b619008f781e",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "The Henry Cole Wing houses the V&A’s prints and architectural drawings collection. Answer: prints and architectural drawings.",
+  "gold": [
+   "(prints, drawings, paintings and photographs)",
+   "prints and architectural drawings"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57268739708984140094c8f1",
+  "category": "doc",
+  "routes": [
+   "small",
+   "small_web"
+  ],
+  "answer": "public‑service programming.",
+  "gold": [
+   "public service"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57296fd71d04691400779441",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "2 to 100 granal thylakoids.",
+  "gold": [
+   "anywhere from two to a hundred",
+   "two to a hundred"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57296fd71d04691400779441",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "2–100 (commonly 10–20)",
+  "gold": [
+   "anywhere from two to a hundred",
+   "two to a hundred"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5730c059069b531400832307",
+  "category": "doc",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The Sunday Service of the Methodists in North America was a revised version of **The Book of Common Prayer**.",
+  "gold": [
+   "Book of Common Prayer",
+   "The Book of Common Prayer"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-56e0e5f37aa994140058e78b",
+  "category": "doc",
+  "routes": [
+   "large",
+   "large_rag"
+  ],
+  "answer": "alternating current",
+  "gold": [
+   "AC"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57300a25a23a5019007fcc9a",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "1806‑1814",
+  "gold": [
+   "1806"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-12475",
+  "category": "fact",
+  "routes": [
+   "small",
+   "small_web",
+   "small_rag"
+  ],
+  "answer": "Crowds",
+  "gold": [
+   "Croud",
+   "Crowd"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-10348",
+  "category": "fact",
+  "routes": [
+   "small",
+   "small_web"
+  ],
+  "answer": "Winnie the Pooh, Piglet, Tigger, Eeyore, Rabbit, Owl, Christopher Robin, and friends.",
+  "gold": [
+   "Bear Of Very Little Brain",
+   "Hunny",
+   "List of Winnie-the-Pooh television series",
+   "Poo bear",
+   "Pooh"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-10348",
+  "category": "fact",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Winnie‑the‑Pooh and his friends (Piglet, Tigger, Eeyore, Rabbit, Owl, Kanga, Roo, Christopher Robin).",
+  "gold": [
+   "Bear Of Very Little Brain",
+   "Hunny",
+   "List of Winnie-the-Pooh television series",
+   "Poo bear",
+   "Pooh"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-06765",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The French name for the English Channel is **La Manche**.",
+  "gold": [
+   "Anglo-French Pond",
+   "British Channel",
+   "British Sea",
+   "Channel Swimming",
+   "Dover Traffic Separation System"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-16783",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The newspaper *Süddeutsche Zeitung* is published in Munich.",
+  "gold": [
+   "City of Munich",
+   "DEMUC",
+   "Education in Munich",
+   "MUNICH",
+   "Monachium"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11839",
+  "category": "fact",
+  "routes": [
+   "small_math"
+  ],
+  "answer": "The event is the **Cooper's Hill Cheese‑Rolling and Wake**.",
+  "gold": [
+   "A CHEESE",
+   "Hutt City",
+   "Hutt City Council",
+   "Hutt City, New Zealand",
+   "Lower Hutt"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "fact-11839",
+  "category": "fact",
+  "routes": [
+   "large",
+   "large_rag"
+  ],
+  "answer": "a round of Double Gloucester cheese.",
+  "gold": [
+   "A CHEESE",
+   "Hutt City",
+   "Hutt City Council",
+   "Hutt City, New Zealand",
+   "Lower Hutt"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572a13841d0469140077973f",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "wars and violent economic‑political shocks.",
+  "gold": [
+   "violent economic and political shocks",
+   "wars and \"violent economic and political shocks\""
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57297bc9af94a219006aa4cb",
+  "category": "doc",
+  "routes": [
+   "small",
+   "small_web",
+   "small_math",
+   "large",
+   "small_rag"
+  ],
+  "answer": "3",
+  "gold": [
+   "only for those m that are prime",
+   "only three divisions",
+   "three"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57293d6d1d046914007791b8",
+  "category": "doc",
+  "routes": [
+   "small_rag"
+  ],
+  "answer": "10 to 15 lead authors.",
+  "gold": [
+   "ten to fifteen"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57293d6d1d046914007791b8",
+  "category": "doc",
+  "routes": [
+   "large"
+  ],
+  "answer": "10–15",
+  "gold": [
+   "ten to fifteen"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-57293d6d1d046914007791b8",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "Reasoning: The document states a typical chapter has ten to fifteen lead authors. Answer: ten to fifteen. Answer: ten to fifteen.",
+  "gold": [
+   "ten to fifteen"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5726847f708984140094c8ab",
+  "category": "doc",
+  "routes": [
+   "small",
+   "large",
+   "small_web"
+  ],
+  "answer": "Folk rock.",
+  "gold": [
+   "folk-rock"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-5728e3c33acd2414000e0135",
+  "category": "doc",
+  "routes": [
+   "large_rag"
+  ],
+  "answer": "It wasn’t reported for days, weeks and months—essentially months before it became known.",
+  "gold": [
+   "Thoreau's essay was not published until after the end of the Mexican War",
+   "after the end of the Mexican War",
+   "months",
+   "months after it happened",
+   "until after the end of the Mexican War"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "flipped by fair scorer",
+  "id": "doc-572fc49d04bcaa1900d76ccf",
+  "category": "doc",
+  "routes": [
+   "large"
+  ],
+  "answer": "a fraction of a second",
+  "gold": [
+   "seconds"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-00368",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "New Zealand",
+  "gold": [
+   "AUSTRALIA",
+   "AUSTRALIAN",
+   "Asutralia",
+   "Ausrtalia",
+   "Aussieland"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-11915",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Sir Christopher Wren",
+  "gold": [
+   "Hooke, Robert",
+   "ROBERT HOOKE",
+   "Robert Hook",
+   "Robert Hooke"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-11915",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Sir Christopher Wren",
+  "gold": [
+   "Hooke, Robert",
+   "ROBERT HOOKE",
+   "Robert Hook",
+   "Robert Hooke"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-00463",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Tiger Woods",
+  "gold": [
+   "Angel Cabrera",
+   "El ornitorrinco de Córdoba",
+   "Pato Cabrera",
+   "Pingüino Cabrera",
+   "Ángel Cabrera"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-00063",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Chris Evert",
+  "gold": [
+   "Sarah Virginia Wade",
+   "Virginia Wade"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-10089",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Wellington",
+  "gold": [
+   "City of Bridges",
+   "City of Pittsburgh",
+   "Climate of Pittsburgh, Pennsylvania",
+   "Da burgh",
+   "East End (Pittsburgh)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-10089",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Wellington",
+  "gold": [
+   "City of Bridges",
+   "City of Pittsburgh",
+   "Climate of Pittsburgh, Pennsylvania",
+   "Da burgh",
+   "East End (Pittsburgh)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-04326",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "“Get behind me, Satan!”",
+  "gold": [
+   "Truly this man was the son of God"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-04326",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "“Get behind me, Satan!”",
+  "gold": [
+   "Truly this man was the son of God"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-11367",
+  "category": "fact",
+  "route": "small_rag",
+  "answer": "sedimentary rocks.",
+  "gold": [
+   "Hardness scale",
+   "Mineral hardness",
+   "Moh scale",
+   "Moh's Scale",
+   "Moh's Scale Of Hardness"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-11367",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "calcium minerals.",
+  "gold": [
+   "Hardness scale",
+   "Mineral hardness",
+   "Moh scale",
+   "Moh's Scale",
+   "Moh's Scale Of Hardness"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-00566",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Bethel, New York.",
+  "gold": [
+   "Altamont",
+   "Altamont (disambiguation)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-07335",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Lisbon",
+  "gold": [
+   "FLORENCE",
+   "Firenze",
+   "Firenze, Italy",
+   "Florence",
+   "Florence (Italy)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00184",
+  "category": "math",
+  "route": "small",
+  "answer": "100%",
+  "gold": [
+   "25"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-572967e31d046914007793b1",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "the host nucleus.",
+  "gold": [
+   "dinophyte nucleus",
+   "the dinophyte nucleus"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-572967e31d046914007793b1",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "the host nucleus.",
+  "gold": [
+   "dinophyte nucleus",
+   "the dinophyte nucleus"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-5737a5931c456719005744e7",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "It’s supplied by other forces (e.g., tension, normal, gravity) that keep the object on its curved path.",
+  "gold": [
+   "center of the curving path.",
+   "directed toward the center of the curving path",
+   "the center of the curving path",
+   "toward the center of the curving path"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-5737a5931c456719005744e7",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "It changes direction, not energy.",
+  "gold": [
+   "center of the curving path.",
+   "directed toward the center of the curving path",
+   "the center of the curving path",
+   "toward the center of the curving path"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-5728245b2ca10214002d9ed9",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Celebrated its 60th anniversary.",
+  "gold": [
+   "repeated episodes",
+   "screenings of all available classic episodes",
+   "weekly screenings of all available classic episodes"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-5728245b2ca10214002d9ed9",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Celebrated its 60th anniversary.",
+  "gold": [
+   "repeated episodes",
+   "screenings of all available classic episodes",
+   "weekly screenings of all available classic episodes"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-56e1066be3433e1400422ae6",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Jacksonville voters.",
+  "gold": [
+   "William H. Maxwell"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-56e1066be3433e1400422ae6",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Jacksonville voters.",
+  "gold": [
+   "William H. Maxwell"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-57290b21af94a219006a9fd0",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Corruption perception.",
+  "gold": [
+   "gauge the prevalence of public sector corruption in various countries",
+   "public sector corruption"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-57290b21af94a219006a9fd0",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Corruption perception.",
+  "gold": [
+   "gauge the prevalence of public sector corruption in various countries",
+   "public sector corruption"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-56f88c37aef237190062617a",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "The belief that souls sleep after death.",
+  "gold": [
+   "nature of the Eucharist",
+   "sacrament of the Lord's Supper"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-56f88c37aef237190062617a",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Luther’s belief in soul‑sleep after death.",
+  "gold": [
+   "nature of the Eucharist",
+   "sacrament of the Lord's Supper"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-57376a1bc3c5551400e51ec6",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "The lines of application of the forces.",
+  "gold": [
+   "respective lines of application",
+   "their effects on the motion of the body",
+   "their respective lines of application"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-572a2224af94a219006aa825",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "gender roles, customs, family duties, mobility limits, discrimination.",
+  "gold": [
+   "gender roles and customs"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-572a2224af94a219006aa825",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "gender roles, customs, family duties, mobility limits, discrimination.",
+  "gold": [
+   "gender roles and customs"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-5729517d6aef051400154cc9",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Significant new evidence or events that emerge after the deadline.",
+  "gold": [
+   "significant new evidence or events that change our understanding",
+   "significant new evidence or events that change our understanding of climate science"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-5729517d6aef051400154cc9",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Significant new evidence or events that emerge after the deadline.",
+  "gold": [
+   "significant new evidence or events that change our understanding",
+   "significant new evidence or events that change our understanding of climate science"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "test2",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-5728e3c33acd2414000e0135",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "about three years.",
+  "gold": [
+   "Thoreau's essay was not published until after the end of the Mexican War",
+   "after the end of the Mexican War",
+   "months",
+   "months after it happened",
+   "until after the end of the Mexican War"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-04572",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "smoking.",
+  "gold": [
+   "Tobacco or alcohol"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-02582",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Ziegfeld Follies",
+  "gold": [
+   "FUNNY GIRL",
+   "Funny Girl",
+   "Funny Girl (disambiguation)"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-07164",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Sheffield",
+  "gold": [
+   "Doncaster/Sheffield"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-09606",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Benjamin Franklin",
+  "gold": [
+   "A Smith",
+   "Adam Smith",
+   "Adam smith",
+   "Vile maxim"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-00976",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "KH",
+  "gold": [
+   "K",
+   "K (letter)",
+   "Kay (letter)",
+   "⒦",
+   "ⓚ"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-01041",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "a rabbit.",
+  "gold": [
+   "Domestic Hedgehog",
+   "Erinaceinae",
+   "Hedge Hog",
+   "Hedge hog",
+   "Hedgehog"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-09108",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "The Pointer Sisters.",
+  "gold": [
+   "Ann Lennox",
+   "Annie Lennox",
+   "Annie Lenox",
+   "Annie lennox"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-12433",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "From the East to the western frontier.",
+  "gold": [
+   "'merica",
+   "(US)",
+   "(USA)",
+   "AMERICA",
+   "Amarica"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-08773",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "The Merry Wives of Windsor.",
+  "gold": [
+   "'PETER GRIMES'",
+   "Ellen Orford",
+   "Four Sea Interludes",
+   "Peter Grimes",
+   "Peter Grimes (opera)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-01039",
+  "category": "math",
+  "route": "small",
+  "answer": "80 square feet",
+  "gold": [
+   "160"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-01161",
+  "category": "math",
+  "route": "small",
+  "answer": "$140",
+  "gold": [
+   "170"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "math-00161",
+  "category": "math",
+  "route": "large_rag",
+  "answer": "17",
+  "gold": [
+   "32"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-01316",
+  "category": "math",
+  "route": "small",
+  "answer": "$470",
+  "gold": [
+   "230"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00973",
+  "category": "math",
+  "route": "small_web",
+  "answer": "78",
+  "gold": [
+   "79"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00781",
+  "category": "math",
+  "route": "small",
+  "answer": "$2 each.",
+  "gold": [
+   "17"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-01059",
+  "category": "math",
+  "route": "small",
+  "answer": "6 days",
+  "gold": [
+   "2"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00493",
+  "category": "math",
+  "route": "small",
+  "answer": "50",
+  "gold": [
+   "25"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "math-00234",
+  "category": "math",
+  "route": "large_rag",
+  "answer": "14 vines",
+  "gold": [
+   "21"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-01247",
+  "category": "math",
+  "route": "small",
+  "answer": "2",
+  "gold": [
+   "7"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00539",
+  "category": "math",
+  "route": "small",
+  "answer": "$60",
+  "gold": [
+   "35"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5711119cb654c5140001fae7",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "religious freedom, land grants and economic prospects.",
+  "gold": [
+   "allowed to worship freely",
+   "they were accepted and allowed to worship freely"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57267de1f1498d1400e8e198",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "0 to 255.",
+  "gold": [
+   "Times Square",
+   "bars, cafés and clubs"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-56e10d2dcd28a01900c674d8",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "100 miles.",
+  "gold": [
+   "any terrestrial distance",
+   "over any terrestrial distance"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-56e10d2dcd28a01900c674d8",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Through several buildings.",
+  "gold": [
+   "any terrestrial distance",
+   "over any terrestrial distance"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56e1127bcd28a01900c67549",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Manhattan Storage and Warehouse Company.",
+  "gold": [
+   "Belgrade"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-572961f61d0469140077935c",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "an extra one or two membranes – the engulfed alga’s cell membrane and the host’s phagosomal vacuole.",
+  "gold": [
+   "sometimes the eaten alga's cell membrane",
+   "sometimes the eaten alga's cell membrane, and the phagosomal vacuole from the host's cell membrane",
+   "the two cyanobacterial membranes, sometimes the eaten alga's cell membrane, and the phagosomal vacuole from the host's cell membrane"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-572961f61d0469140077935c",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "the engulfed alga’s cell membrane and a host‑derived phagosomal vacuole membrane (adding a third and sometimes fourth membrane).",
+  "gold": [
+   "sometimes the eaten alga's cell membrane",
+   "sometimes the eaten alga's cell membrane, and the phagosomal vacuole from the host's cell membrane",
+   "the two cyanobacterial membranes, sometimes the eaten alga's cell membrane, and the phagosomal vacuole from the host's cell membrane"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57291a7b1d04691400779041",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Stimulated seed production, dealer networks, and producer‑wholesaler links.",
+  "gold": [
+   "by stimulating the growth of local seed production and agro-dealer networks for distribution and marketing",
+   "stimulating the growth of local seed production"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57296b151d046914007793f2",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "evidence of a lost chloroplast.",
+  "gold": [
+   "for the lost chloroplast's existence",
+   "the lost chloroplast's existence"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5705fd8475f01819005e7842",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Heavily developed urban landscapes.",
+  "gold": [
+   "topographic"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56f86e91aef2371900626067",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Luther’s teachings and writings were in high demand.",
+  "gold": [
+   "German-language publications",
+   "German-language publications,"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5727fdb94b864d190016417f",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "the best TV show ever.",
+  "gold": [
+   "scariest TV show of all time"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57097c8fed30961900e841f6",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "That a man was present in the household.",
+  "gold": [
+   "a man's presence",
+   "betray a man's presence in the household",
+   "mother is wrongly claiming to be living alone"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56f8c2ee9b226e1400dd0f47",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "He began to suffer kidney and bladder stones, arthritis, and an ear infection that ruptured his eardrum. Answer: kidney/bladder stones, arthritis, ear infection.",
+  "gold": [
+   "kidney and bladder stones",
+   "kidney and bladder stones, and arthritis,"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56e77e4a00c9c71400d771b3",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "external",
+  "gold": [
+   "actions-oriented"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56bec7a63aeaaa14008c9418",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Emmanuel Sanders",
+  "gold": [
+   "Andre Caldwell",
+   "Caldwell"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "current-029",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "November 16 2024",
+  "gold": [
+   "April 1",
+   "1 April",
+   "April 1st",
+   "1st April"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-017",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not announced yet.",
+  "gold": [
+   "Francis Halzen",
+   "Halzen"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-002",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not known",
+  "gold": [
+   "Jannik Sinner",
+   "Sinner"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-018",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not known",
+  "gold": [
+   "Henri Kagan",
+   "Kagan",
+   "Kenso Soai",
+   "Soai"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-016",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Unknown",
+  "gold": [
+   "Navi Pillay",
+   "Navanethem Pillay",
+   "Pillay"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-021",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet known.",
+  "gold": [
+   "One Battle After Another"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-000",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Argentina",
+  "gold": [
+   "Spain"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-005",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet known.",
+  "gold": [
+   "Elena Rybakina",
+   "Rybakina"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-024",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "No winner yet.",
+  "gold": [
+   "Luiz Inácio Lula da Silva",
+   "Luiz Inacio Lula da Silva",
+   "Lula"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-008",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Manchester City",
+  "gold": [
+   "Paris Saint-Germain",
+   "PSG"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-001",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet decided.",
+  "gold": [
+   "Kylian Mbappé",
+   "Kylian Mbappe",
+   "Mbappé",
+   "Mbappe"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "current-028",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Terence Tao",
+  "gold": [
+   "Yu Deng",
+   "John Pardon",
+   "Pardon",
+   "Jacob Tsimerman",
+   "Tsimerman"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "current-010",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined.",
+  "gold": [
+   "Norway"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-003",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined.",
+  "gold": [
+   "Linda Nosková",
+   "Linda Noskova",
+   "Nosková",
+   "Noskova"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-012",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet decided.",
+  "gold": [
+   "Kimi Antonelli",
+   "Andrea Kimi Antonelli",
+   "Antonelli"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-006",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "No team yet.",
+  "gold": [
+   "Milwaukee Brewers",
+   "Brewers"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-022",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "No winner yet.",
+  "gold": [
+   "Bulgaria"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-013",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined",
+  "gold": [
+   "Carolina Hurricanes",
+   "Hurricanes"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "current-027",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "No one yet.",
+  "gold": [
+   "Sanae Takaichi",
+   "Takaichi"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-026",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined.",
+  "gold": [
+   "Péter Magyar",
+   "Peter Magyar",
+   "Magyar",
+   "Tisza"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-014",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined.",
+  "gold": [
+   "Javokhir Sindarov",
+   "Sindarov"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-023",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not known.",
+  "gold": [
+   "Democrats",
+   "Democratic Party",
+   "Democratic"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-015",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "I don’t know.",
+  "gold": [
+   "Anne Carson",
+   "Carson"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-004",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "No winner yet.",
+  "gold": [
+   "Tadej Pogačar",
+   "Tadej Pogacar",
+   "Pogačar",
+   "Pogacar"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-025",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "No winner yet.",
+  "gold": [
+   "Abelardo de la Espriella",
+   "de la Espriella",
+   "Espriella"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-007",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined",
+  "gold": [
+   "New York Knicks",
+   "Knicks"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-019",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet announced.",
+  "gold": [
+   "Karl Deisseroth",
+   "Deisseroth",
+   "Peter Hegemann",
+   "Hegemann",
+   "Georg Nagel"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-011",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet determined",
+  "gold": [
+   "India"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-009",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Not yet awarded.",
+  "gold": [
+   "Harry Kane",
+   "Kane"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "current-020",
+  "category": "current",
+  "route": "large_rag",
+  "answer": "Paul Lynch.",
+  "gold": [
+   "M. John Harrison",
+   "M John Harrison",
+   "Harrison"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-03578",
+  "category": "fact",
+  "route": "large",
+  "answer": "Australia II.",
+  "gold": [
+   "Australia II of Australia"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-09132",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "“The Little Drummer Boy”",
+  "gold": [
+   "Human memory",
+   "Memorable",
+   "Memories",
+   "Memory",
+   "Memory (psychology)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-08404",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Eleanor",
+  "gold": [
+   "BILLIE HOLLIDAY",
+   "Billie Holiday",
+   "Billie Holliday",
+   "Billie halliday",
+   "Billy Holiday"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-14036",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "John G. (John G. Miller)",
+  "gold": [
+   "50 states project",
+   "Fifty states project",
+   "Sufjan",
+   "Sufjan Stenves",
+   "Sufjan Stephens"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-05164",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "1818",
+  "gold": [
+   "1818-1848"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-05413",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Goran Ivanišević",
+  "gold": [
+   "Angela Ermakova",
+   "Boris Becker"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-10401",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Mick O'Rourke",
+  "gold": [
+   "James Hazell"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-02959",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "psychoactive substances.",
+  "gold": [
+   "Alcohol and drug consumption",
+   "Doing drugs",
+   "Drugs in moder society",
+   "Drugs in modern society",
+   "Freaked out"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-02592",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Greece",
+  "gold": [
+   "ISO 3166-1:UA",
+   "Kiev compromise",
+   "The Ukraine",
+   "The ukrane",
+   "UKR"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-02592",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Switzerland",
+  "gold": [
+   "ISO 3166-1:UA",
+   "Kiev compromise",
+   "The Ukraine",
+   "The ukrane",
+   "UKR"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-02249",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Solitaire.",
+  "gold": [
+   "Impatience",
+   "Patience",
+   "Patience (character trait)",
+   "Patiency",
+   "Patiently"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-02249",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "solitaire",
+  "gold": [
+   "Impatience",
+   "Patience",
+   "Patience (character trait)",
+   "Patiency",
+   "Patiently"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-14947",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "The Miller’s cottage.",
+  "gold": [
+   "WILLY LOTT"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-11054",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "United Kingdom",
+  "gold": [
+   "Autonomous Province of Wales",
+   "CYMRU",
+   "Climate of Wales",
+   "Communications in Wales",
+   "Cymru"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-12674",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Michael McIntyre",
+  "gold": [
+   "Delbert Wilkins",
+   "LENNY HENRY",
+   "Lenny Henry",
+   "Lenny henry",
+   "Lenworth George Henry"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-06771",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Liverpool and Manchester Railway",
+  "gold": [
+   "Stockton & Darlington",
+   "Stockton & Darlington Railway",
+   "Stockton and Darlington",
+   "Stockton and Darlington Railway",
+   "Stockton and Darlington Railway 150th Anniversary"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-07930",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "The Love Guru",
+  "gold": [
+   "'SO I MARRIED AN AXE MURDERER'",
+   "Harriet Michaels",
+   "SIMAAM",
+   "So I Married An Axe Murderer",
+   "So I Married an Axe Murderer"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-15884",
+  "category": "fact",
+  "route": "small_rag",
+  "answer": "Norwich City.",
+  "gold": [
+   "Blues (Ipswich)",
+   "I.T.F.C.",
+   "ITFC",
+   "Ipswich Town",
+   "Ipswich Town F C"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-07053",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Abdulrazak Gurnah.",
+  "gold": [
+   "Briefing for a Descent into Hell",
+   "Doris Lessig",
+   "Doris Lessing",
+   "Doris May Lessing",
+   "Doris May Lessing CH, OBE"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-11928",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Autobahnen",
+  "gold": [
+   "A 103 motorway (Germany)",
+   "A103 motorway (Germany)",
+   "AUTOBAHN",
+   "Auto-bahn",
+   "Autobahn"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-04605",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Finland",
+  "gold": [
+   "Belle France",
+   "Climate of France",
+   "Etymology of France",
+   "FRANCE",
+   "FRance"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-04605",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "",
+  "gold": [
+   "Belle France",
+   "Climate of France",
+   "Etymology of France",
+   "FRANCE",
+   "FRance"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-08418",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Exeter Chiefs",
+  "gold": [
+   "BRISTOL",
+   "Bristol",
+   "Bristol (England)",
+   "Bristol (district)",
+   "Bristol, England"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-08931",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Sir Chris Hoy",
+  "gold": [
+   "Redgrave, Steven Geoffrey",
+   "Sir Stephen Redgrave",
+   "Sir Steve Redgrave",
+   "Stephen Redgrave",
+   "Steve Geoffrey Redgrave"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-11747",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Debbie West",
+  "gold": [
+   "Anne Elizabeth Alice Louise",
+   "Anne Elizabeth Alice Windsor",
+   "Anne Mountbatten",
+   "Anne Windsor",
+   "Anne Windsor, Princess Royal"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-11747",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Lucinda Green",
+  "gold": [
+   "Anne Elizabeth Alice Louise",
+   "Anne Elizabeth Alice Windsor",
+   "Anne Mountbatten",
+   "Anne Windsor",
+   "Anne Windsor, Princess Royal"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-17428",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Playboy Playmate.",
+  "gold": [
+   "Dianne Belmont",
+   "Lucile ball",
+   "Lucille Ball",
+   "Lucille Desiree Ball",
+   "Lucille Désirée Ball"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-17191",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Henry Gondorff",
+  "gold": [
+   "Henry Gondorf"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-06399",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Patrick “Paddy” McDermott.",
+  "gold": [
+   "PATRICK KIELTY",
+   "PK Tonight",
+   "Paddy Kielty",
+   "Pat Kielty",
+   "Patrick Kielty"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-04595",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Bologna.",
+  "gold": [
+   "Cumberland",
+   "Cumberland (county, England)",
+   "Cumberland (ward)",
+   "Cumberland County (historic)",
+   "Cumberland, England"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-00416",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Bocce ball",
+  "gold": [
+   "Association Croquet",
+   "Association croquet",
+   "Croquet",
+   "Croquet ball",
+   "Croquet mallet"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-08296",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "sounder",
+  "gold": [
+   "A HERD",
+   "The Herd",
+   "The Herd (band)",
+   "The Herd (disambiguation)",
+   "The herd"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-06416",
+  "category": "fact",
+  "route": "large",
+  "answer": "7 % sulphuric‑acid solution.",
+  "gold": [
+   "ATC code N01BC01",
+   "ATC code R02AD03",
+   "ATC code S01HA01",
+   "ATC code S02DA02",
+   "ATCvet code QN01BC01"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-06416",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "a 7 % solution of chloral hydrate.",
+  "gold": [
+   "ATC code N01BC01",
+   "ATC code R02AD03",
+   "ATC code S01HA01",
+   "ATC code S02DA02",
+   "ATCvet code QN01BC01"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-16604",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Jib",
+  "gold": [
+   "BIMPA",
+   "SPINNAKER",
+   "SpiNNaker"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-05733",
+  "category": "fact",
+  "route": "small_rag",
+  "answer": "Asia",
+  "gold": [
+   "(SOUTH EAST) ASIA",
+   "Amphibians in Southeast Asia",
+   "Amphibians of Southeast Asia",
+   "Asia, Southeastern",
+   "Culture of Southeast Asia"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-03101",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Yes.",
+  "gold": [
+   "Christian Humanism",
+   "Christian humanism",
+   "Christian humanist",
+   "Christian humanists"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-03101",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "humanist.",
+  "gold": [
+   "Christian Humanism",
+   "Christian humanism",
+   "Christian humanist",
+   "Christian humanists"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-06903",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Humphrey Lyttelton. Answer: Humphrey Lyttelton.",
+  "gold": [
+   "Dee, Jack",
+   "Jack Dee",
+   "Jack Dee's Saturday Night",
+   "Jack Dee's Sunday Service",
+   "James Andrew Innes %22Jack%22 Dee"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-15652",
+  "category": "fact",
+  "route": "small_rag",
+  "answer": "Brescia to Rome Classic Grand Prix.",
+  "gold": [
+   "Mille Miglia"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-02560",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "The Sorcerer.",
+  "gold": [
+   "PIRATES OF PENZANCE",
+   "Pirates Of Penzance",
+   "Pirates of Penzance",
+   "Pirates of penzance",
+   "Pirates of the Penzance"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-12807",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Richard Nixon",
+  "gold": [
+   "4th President of the United States",
+   "Father of the Constitution",
+   "Fourth President of the United States",
+   "James Madison",
+   "James Madison, Jr."
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-16581",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "1968",
+  "gold": [
+   "'LITTLE ARROWS'",
+   "Little Arrows"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-01954",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Jim Furyk",
+  "gold": [
+   "TOM WATSON",
+   "Thomas Watson",
+   "Thomas Watson (MP)",
+   "Thomas Watson (disambiguation)",
+   "Tom Watson"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-09755",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "The leader of the mountains (best climber) classification.",
+  "gold": [
+   "King Of The Mountain",
+   "King of the Mountain",
+   "King of the Mountain (disambiguation)",
+   "The King of the Mountain",
+   "The king of the mountain"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-17079",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Janine Duvet",
+  "gold": [
+   "Jan Francis"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-00563",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Michele Michele",
+  "gold": [
+   "Wayne Sleep"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-08848",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "John Henshaw",
+  "gold": [
+   "Angus Deayton",
+   "Angus dayton",
+   "Angus deyton",
+   "Deayton",
+   "Gordon Angus Deayton"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-12129",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Expression of a visible reporter such as green fluorescent protein (GFP).",
+  "gold": [
+   "Glow in the Dark",
+   "Glow in the dark",
+   "Glow-in-the-dark",
+   "Glow-in-the-dark (disambiguation)"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-02277",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Maisonneuve",
+  "gold": [
+   "(Jacques) CARTIER",
+   "Jacques Cartier",
+   "Jacques cartier",
+   "Jaques Cartier",
+   "Petite Hermine"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-02277",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Cartier",
+  "gold": [
+   "(Jacques) CARTIER",
+   "Jacques Cartier",
+   "Jacques cartier",
+   "Jaques Cartier",
+   "Petite Hermine"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "fact-14676",
+  "category": "fact",
+  "route": "small_web",
+  "answer": "Philip Archer.",
+  "gold": [
+   "PHIL ARCHER",
+   "Phil Archer"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "fact-05457",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "Chicago, Illinois.",
+  "gold": [
+   "City of Seattle",
+   "Duwamps",
+   "Emerald City, Washington",
+   "Jet City",
+   "SEATTLE"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "fact-06723",
+  "category": "fact",
+  "route": "large_rag",
+  "answer": "",
+  "gold": [
+   "PHIL MICKELSON",
+   "Phil Mickelson",
+   "Phil Mickleson",
+   "Phil Nickelson",
+   "Philip Alfred Mickelson"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00815",
+  "category": "math",
+  "route": "small",
+  "answer": "10/3 ounces",
+  "gold": [
+   "4"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-01012",
+  "category": "math",
+  "route": "small",
+  "answer": "about 56%",
+  "gold": [
+   "94"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-00187",
+  "category": "math",
+  "route": "small",
+  "answer": "$106.12",
+  "gold": [
+   "106"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00782",
+  "category": "math",
+  "route": "small",
+  "answer": "27",
+  "gold": [
+   "54"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "math-00782",
+  "category": "math",
+  "route": "large_rag",
+  "answer": "27 times.",
+  "gold": [
+   "54"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-00906",
+  "category": "math",
+  "route": "small",
+  "answer": "4 blue, 6 red",
+  "gold": [
+   "10"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-01088",
+  "category": "math",
+  "route": "small",
+  "answer": "30.5 hours",
+  "gold": [
+   "30"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00165",
+  "category": "math",
+  "route": "small",
+  "answer": "€67",
+  "gold": [
+   "77"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00962",
+  "category": "math",
+  "route": "small",
+  "answer": "$600",
+  "gold": [
+   "1000"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "math-00962",
+  "category": "math",
+  "route": "large_rag",
+  "answer": "$600.",
+  "gold": [
+   "1000"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-00649",
+  "category": "math",
+  "route": "small",
+  "answer": "160,000",
+  "gold": [
+   "162000"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-00768",
+  "category": "math",
+  "route": "small",
+  "answer": "600",
+  "gold": [
+   "675"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "math-01016",
+  "category": "math",
+  "route": "small",
+  "answer": "139",
+  "gold": [
+   "138"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "math-00467",
+  "category": "math",
+  "route": "small",
+  "answer": "720",
+  "gold": [
+   "1200"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56e75b8237bdd419002c3ed2",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "immediate, fair punishment.",
+  "gold": [
+   "immediate and fair punishment for misbehavior",
+   "immediate and fair punishment for misbehavior and firm, clear boundaries"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57266ec2dd62a815002e84a0",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "the mosaic floors in the Victoria and Albert Museum’s sculpture gallery.",
+  "gold": [
+   "Newcastle",
+   "Tyneside Classical"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-57263c78ec44d21400f3dc7c",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "ARPANET uses a host‑managed, datagram‑style delivery with no network‑level handshake, whereas X.25 is a connection‑oriented virtual‑circuit protocol that requires a handshake and guarantees sequenced delivery.",
+  "gold": [
+   "Two fundamental differences involved the division of functions and tasks between the hosts at the edge of the network and the network core",
+   "division of functions and tasks between the hosts at the edge of the network and the network core",
+   "the division of functions and tasks between the hosts at the edge of the network and the network core."
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-57263c78ec44d21400f3dc7c",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "connection‑oriented vs connection‑less; network‑layer reliability vs host‑managed reliability.",
+  "gold": [
+   "Two fundamental differences involved the division of functions and tasks between the hosts at the edge of the network and the network core",
+   "division of functions and tasks between the hosts at the edge of the network and the network core",
+   "the division of functions and tasks between the hosts at the edge of the network and the network core."
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57265700dd62a815002e8211",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Sweden versus a coalition of Russia, Denmark‑Norway, Saxony‑Poland‑Lithuania (and later Prussia).",
+  "gold": [
+   "Sweden v. Russia and allies"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56de15104396321400ee25b8",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "David II of Scotland.",
+  "gold": [
+   "Bohemond"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-572801823acd2414000df1fd",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "23 November 1983.",
+  "gold": [
+   "Christmas Day"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56e11afbcd28a01900c675c8",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "It’s a city, not a person.",
+  "gold": [
+   "newspaper editor"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-572976183f37b31900478432",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "high CO₂ conditions.",
+  "gold": [
+   "Under conditions such as high atmospheric CO2 concentrations",
+   "Under conditions such as high atmospheric CO2 concentrations,",
+   "high atmospheric CO2 concentrations"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57292046af94a219006aa0bd",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Vision 2030.",
+  "gold": [
+   "2013",
+   "National Climate Change Action Plan"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56f85e71a6d7ea1400e175c7",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "teach.",
+  "gold": [
+   "incapable of teaching",
+   "teaching"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57269344f1498d1400e8e441",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Satellite TV reduced need and foreign ownership limits forced the sale.",
+  "gold": [
+   "governments also wanted to increase their independence and strengthen legislation",
+   "legislation to limit foreign ownership of broadcasting properties"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5728659f4b864d190016498b",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "University of Chicago Student Government",
+  "gold": [
+   "Recognized Student Organizations",
+   "Recognized Student Organizations (RSOs)"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56e122dacd28a01900c6763a",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "An all‑pervasive ether transmitting electrical energy.",
+  "gold": [
+   "ruthless",
+   "ruthless workings"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57265c10f1498d1400e8dd36",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "They clap their lobes, jetting water to shoot backward quickly.",
+  "gold": [
+   "by clapping their lobes",
+   "clapping their lobes"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-573755afc3c5551400e51eb5",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "mass",
+  "gold": [
+   "mass of the system",
+   "the mass of the system"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-572976791d046914007794b3",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Specialized mesophyll and bundle‑sheath chloroplasts, with bundle‑sheath lacking PSII and grana.",
+  "gold": [
+   "exhibit a distinct chloroplast dimorphism",
+   "they exhibit a distinct chloroplast dimorphism"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-5726c5a9f1498d1400e8eac8",
+  "category": "doc",
+  "route": "large",
+  "answer": "Case C‑144/04.",
+  "gold": [
+   "Überseering BV v Nordic Construction GmbH"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56de4bb84396321400ee27a2",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "1562 to 1598.",
+  "gold": [
+   "16th century",
+   "in the 16th century",
+   "the 16th century"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57297547af94a219006aa45e",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "664,997 primes.",
+  "gold": [
+   "10,006,721",
+   "primes up to 10,006,721"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-573407d7d058e614000b6814",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Requests: freedom to continue Roman‑Catholic worship, retain ownership of property, and remain undisturbed in their homes. Answer: Freedom of worship, property rights, undisturbed residence.",
+  "gold": [
+   "French residents who chose to remain in the colony would be given freedom",
+   "continue worshiping in their Roman Catholic tradition, continued ownership of their property, and the right to remain undisturbed",
+   "freedom to continue worshiping in their Roman Catholic tradition, continued ownership of their property,"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57275273dd62a815002e9b19",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "The ABC (American Broadcasting Company) library.",
+  "gold": [
+   "Selznick",
+   "Selznick library"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57264684708984140094c127",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "roughly four years.",
+  "gold": [
+   "19th century",
+   "until the 19th century"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-572fcd86947a6a140053ccde",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Introduction → Stage 1 (principles) → further stages (scrutiny & amendment) → final vote → royal assent.",
+  "gold": [
+   "a number of stages",
+   "in a number of stages"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-571c91c8dd7acb1400e4c10c",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "~21 % of the atmosphere by volume.",
+  "gold": [
+   "a major part",
+   "major"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5733f309d058e614000b6648",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "He surprised the Canadians in a surprise attack.",
+  "gold": [
+   "Battle of Jumonville Glen",
+   "killed many of the Canadians",
+   "surprised the Canadians on May 28",
+   "with Tanaghrisson and his party, surprised the Canadians on May 28 in what became known as the Battle of Jumonville Glen"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56de4b5c4396321400ee279a",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "The Evangelical United Brethren Church and The Methodist Church.",
+  "gold": [
+   "dukes",
+   "the dukes"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-571cd3b55efbb31900334e06",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "inert‑gas bubbles in blood.",
+  "gold": [
+   "Decompression sickness",
+   "bubbles of inert gas, mostly nitrogen and helium, forming in their blood",
+   "decompression sickness (the 'bends')"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5729686d1d046914007793c3",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "~1 million bp.",
+  "gold": [
+   "about a million"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5727fd123acd2414000df188",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Men.",
+  "gold": [
+   "males"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56e0ed557aa994140058e7dd",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "bladeless turbine",
+  "gold": [
+   "Egg of Columbus",
+   "the Egg of Columbus"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56f867e3a6d7ea1400e175d8",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Holy War.",
+  "gold": [
+   "Saturnian hunger,",
+   "plan to collect my writings in volumes",
+   "writings in volumes"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5728eef92ca10214002daab1",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "To secure a reduced charge or lighter sentence, often avoiding jail time.",
+  "gold": [
+   "no jail time",
+   "plead guilty to one misdemeanor count and receive no jail time",
+   "receive no jail time"
+  ],
+  "label": "part"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5706149552bb891400689883",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Levi’s Stadium",
+  "gold": [
+   "StubHub Center",
+   "the StubHub Center"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-572a213e6aef0514001552f1",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Expand functionings, capabilities and agency through freedoms and resources.",
+  "gold": [
+   "increasing functionings (the things a person values doing), capabilities (the freedom to enjoy functionings) and agency (the ability to pursue valued goals)",
+   "through increasing functionings"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-57265e97708984140094c3c3",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Cestum veneris and Velamen parallelum.",
+  "gold": [
+   "Cestida",
+   "The Cestida"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-56d9c551dc89441400fdb7d3",
+  "category": "doc",
+  "route": "small_web",
+  "answer": "Justin Timberlake",
+  "gold": [
+   "Bruno Mars",
+   "Bruno Mars,"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2"
+  ],
+  "id": "doc-5726398589a1e219009ac58a",
+  "category": "doc",
+  "route": "small_rag",
+  "answer": "To route the packet to the correct next hop.",
+  "gold": [
+   "Routing a packet requires the node to look up the connection id in a table",
+   "connection id",
+   "the connection id in a table"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-572989846aef051400154fc4",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "an analytic number‑theory problem about evaluating an infinite series.",
+  "gold": [
+   "algebraic",
+   "identity",
+   "modern algebraic number theory"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5710f4b8b654c5140001fa45",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Count Ludwig von Nassau‑Saarbrücken.",
+  "gold": [
+   "Louis de Condé",
+   "Prince Louis de Condé"
+  ],
+  "label": "no"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5725daa8ec44d21400f3d6b6",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Near their current spots on the widened Fulton Mall sidewalks.",
+  "gold": [
+   "near their current locations"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "fixed"
+  ],
+  "id": "doc-5733d68ed058e614000b6381",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "Along the coastal regions.",
+  "gold": [
+   "along the coast",
+   "along the coast, the settlements were growing into the interior"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-5733d4c8d058e614000b6353",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "1756 – 1763.",
+  "gold": [
+   "1756 to the signing of the peace treaty in 1763",
+   "declaration of war in 1756 to the signing of the peace treaty in 1763",
+   "the official declaration of war in 1756 to the signing of the peace treaty in 1763"
+  ],
+  "label": "yes"
+ },
+ {
+  "kind": "still wrong",
+  "set": "dev+",
+  "who": [
+   "v2",
+   "fixed"
+  ],
+  "id": "doc-56f7c8aba6d7ea1400e1727a",
+  "category": "doc",
+  "route": "large_rag",
+  "answer": "by faith alone through God’s grace.",
+  "gold": [
+   "free gift",
+   "gift of God's grace",
+   "through faith"
+  ],
+  "label": "yes"
+ }
+]

@@ -9,6 +9,8 @@ import {
   MAX_IMAGE_BYTES,
   modeHelp,
   modeLabel,
+  profileHelp,
+  profileLabel,
   routeName,
   routePhrase,
 } from "../labels";
@@ -102,6 +104,50 @@ function Fact({ label, value, sub }: { label: string; value: ReactNode; sub?: Re
   );
 }
 
+/** The same question served both ways: what the cheaper host saves and what it costs in time. */
+function ProfileCompare({ fast, economy }: { fast: Answer; economy: Answer }) {
+  const rows: [string, Answer][] = [
+    ["fast", fast],
+    ["economy", economy],
+  ];
+  const fair = !fast.cached && !economy.cached && fast.cost_usd > 0 && economy.cost_usd > 0;
+  const saved = fair ? 1 - economy.cost_usd / fast.cost_usd : null;
+  const slower = fair && fast.latency_ms > 0 ? economy.latency_ms / fast.latency_ms : null;
+  return (
+    <div className="card space-y-2" aria-label="Fast and economy compared">
+      <h3 className="text-sm font-semibold">Same question, both serving profiles</h3>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-slate-500">
+            <th className="py-1 font-medium">Serving</th>
+            <th className="py-1 font-medium">Answer</th>
+            <th className="py-1 font-medium">Answered by</th>
+            <th className="py-1 text-right font-medium">Cost</th>
+            <th className="py-1 text-right font-medium">Time</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([p, a]) => (
+            <tr key={p} className="border-t border-slate-100">
+              <td className="py-1">{profileLabel(p)}</td>
+              <td className="py-1 break-words">{a.answer || "–"}</td>
+              <td className="py-1">{routeName(a.final_route)}</td>
+              <td className="py-1 text-right font-mono">{a.cached ? "cache hit" : usd(a.cost_usd, 6)}</td>
+              <td className="py-1 text-right font-mono">{ms(a.latency_ms)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="text-xs text-slate-500">
+        {saved != null && slower != null
+          ? `Economy cost ${Math.round(100 * Math.abs(saved))}% ${saved >= 0 ? "less" : "more"} and took ${slower.toFixed(1)}× as long. ` +
+            "Routing, tools and checks are the same; only the host serving the small and large models differs."
+          : "One of these came from the cache, so its cost and time are not comparable. Ask a new question to compare."}
+      </p>
+    </div>
+  );
+}
+
 function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image: string | null }) {
   const checked = res.confidence != null;
   return (
@@ -150,6 +196,11 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
         {res.fallback && (
           <span className="chip bg-rose-100 text-rose-800" title="A provider failed and a backup model answered">
             provider fallback
+          </span>
+        )}
+        {res.profile && res.profile !== "fast" && (
+          <span className="chip bg-teal-100 text-teal-900" title={profileHelp(res.profile)}>
+            {profileLabel(res.profile)}
           </span>
         )}
         {res.cached && <span className="chip bg-lime-100 text-lime-900">cache hit</span>}
@@ -201,6 +252,8 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
           <dd>{res.reason}</dd>
           <dt className="text-slate-500">Mode</dt>
           <dd className="font-mono">{res.mode}</dd>
+          <dt className="text-slate-500">Serving</dt>
+          <dd>{profileLabel(res.profile ?? "fast")}</dd>
           <dt className="text-slate-500">Route</dt>
           <dd className="font-mono">
             {res.route ?? "–"}
@@ -285,6 +338,9 @@ export default function Playground() {
   const [cfg, setCfg] = useState<AppConfig | null>(null);
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("auto");
+  const [profile, setProfile] = useState("fast");
+  // The latest answer per serving profile for the current question, to compare them.
+  const [byProfile, setByProfile] = useState<Record<string, Answer>>({});
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<Failure | null>(null);
   const [res, setRes] = useState<Answer | null>(null);
@@ -349,7 +405,12 @@ export default function Playground() {
     setBusy(true);
     setErr(null);
     try {
-      setRes(await fn());
+      const a = await fn();
+      setRes(a);
+      setByProfile((prev) => {
+        const same = Object.values(prev).every((p) => p.query === a.query && p.mode === a.mode);
+        return { ...(same ? prev : {}), [a.profile ?? "fast"]: a };
+      });
     } catch (e) {
       setErr({ msg: (e as Error).message, status: e instanceof ApiError ? e.status : undefined });
     } finally {
@@ -374,7 +435,7 @@ export default function Playground() {
       run(() => api.answerImage(sent, query, "auto"));
     } else {
       showSent(null);
-      run(() => api.answer(query, mode));
+      run(() => api.answer(query, mode, profile));
     }
   };
 
@@ -392,7 +453,7 @@ export default function Playground() {
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         const blob = new Blob(chunks.current, { type: r.mimeType || "audio/webm" });
-        run(() => api.answerAudio(blob, mode));
+        run(() => api.answerAudio(blob, mode, undefined, profile));
       };
       rec.current = r;
       r.start();
@@ -405,6 +466,7 @@ export default function Playground() {
   const accept = cfg?.accept ?? 0.75;
   const modes = cfg?.modes ?? ["auto", "fixed"];
   const forced = modes.filter((m) => m !== "auto" && m !== "fixed");
+  const profiles = cfg?.profiles ?? ["fast"];
   return (
     <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
       <section className="space-y-4">
@@ -535,6 +597,27 @@ export default function Playground() {
               ? "An image is attached, so NeuroRoute uses the vision route: Claude Haiku reads it. Remove the image to choose a mode."
               : `${modeHelp(mode)} You can also paste or drop an image.`}
           </p>
+          {profiles.length > 1 && (
+            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Serving profile">
+              <span className="text-xs text-slate-500">Serving:</span>
+              {profiles.map((p) => (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={profile === p}
+                  disabled={!!image}
+                  title={profileHelp(p)}
+                  className={`chip ${profile === p ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                  onClick={() => setProfile(p)}
+                >
+                  {profileLabel(p)}
+                </button>
+              ))}
+              <span className="text-xs text-slate-500">
+                {image ? "Images are always read by the vision model." : profileHelp(profile)}
+              </span>
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-1.5">
             <span className="text-xs text-slate-500">Try an example:</span>
             {DEMOS.map((d) => (
@@ -560,6 +643,9 @@ export default function Playground() {
           {busy && <Thinking />}
           {err && !busy && <ErrorBox err={err} />}
           {res && !busy && <AnswerCard res={res} accept={accept} image={res.route === "vision" ? sentImage : null} />}
+          {!busy && byProfile.fast && byProfile.economy && (
+            <ProfileCompare fast={byProfile.fast} economy={byProfile.economy} />
+          )}
         </div>
       </section>
 

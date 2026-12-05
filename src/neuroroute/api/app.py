@@ -100,15 +100,17 @@ def create_app(components: Components | None = None) -> FastAPI:
 
     @app.post("/v1/answer", response_model=AnswerResponse)
     async def answer(request: Request):
-        """JSON {query, mode}, or multipart with an `audio` or `image` file and optional
-        `query`, `mode`."""
+        """JSON {query, mode, profile}, or multipart with an `audio` or `image` file and optional
+        `query`, `mode`, `profile`."""
         ctype = request.headers.get("content-type", "")
         audio = image = image_type = None
         filename = "audio.webm"
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
             try:  # close the upload's temp file even when the request is refused
-                query, mode, audio, filename, image, image_type = await _read_form(form, filename)
+                query, mode, profile, audio, filename, image, image_type = await _read_form(
+                    form, filename
+                )
             finally:
                 await form.close()
         else:
@@ -116,7 +118,7 @@ def create_app(components: Components | None = None) -> FastAPI:
                 body = AnswerRequest(**json.loads(await request.body() or b"{}"))
             except Exception as e:
                 raise HTTPException(422, f"invalid body: {e}") from e
-            query, mode = body.query, body.mode
+            query, mode, profile = body.query, body.mode, body.profile
         try:
             res = await c(request).engine.answer(
                 query,
@@ -127,6 +129,7 @@ def create_app(components: Components | None = None) -> FastAPI:
                 image_type=image_type,
                 client=_client_id(request),
                 session=request.state.session,
+                profile=profile,
             )
         except BadRequest as e:
             raise HTTPException(400, str(e)) from e
@@ -177,6 +180,7 @@ def create_app(components: Components | None = None) -> FastAPI:
         cfg = c(request).cfg
         return {
             "modes": c(request).engine.modes,
+            "profiles": c(request).engine.profiles,
             "routes": {k: v.model_dump() for k, v in cfg.routing.routes.items()},
             "tau": c(request).engine.tau,
             "accept": cfg.routing.confidence.accept,
@@ -239,12 +243,13 @@ async def _redis_up(redis) -> bool:
 
 async def _read_form(
     form, filename: str
-) -> tuple[str | None, str, bytes | None, str, bytes | None, str | None]:
-    """query, mode, audio bytes and filename, and image bytes and type, from a multipart form,
-    with the same limits as the JSON body."""
+) -> tuple[str | None, str, str, bytes | None, str, bytes | None, str | None]:
+    """query, mode, profile, audio bytes and filename, and image bytes and type, from a
+    multipart form, with the same limits as the JSON body."""
     q, mode = form.get("query"), form.get("mode") or "auto"
-    if not isinstance(q or "", str) or not isinstance(mode, str):
-        raise HTTPException(422, "query and mode must be text fields")
+    profile = form.get("profile") or "fast"
+    if not all(isinstance(v, str) for v in (q or "", mode, profile)):
+        raise HTTPException(422, "query, mode and profile must be text fields")
     query = (q or "").strip() or None
     if query and len(query) > MAX_QUERY_CHARS:
         raise HTTPException(422, f"query is longer than {MAX_QUERY_CHARS} characters")
@@ -270,7 +275,7 @@ async def _read_form(
         image_type = image_media_type(image)  # from the bytes, not the client's claim
         if image_type is None:
             raise HTTPException(415, "unsupported image: send PNG, JPEG, WebP or GIF")
-    return query, mode, audio, filename, image, image_type
+    return query, mode, profile, audio, filename, image, image_type
 
 
 # Formats Whisper accepts; it decides by file extension.

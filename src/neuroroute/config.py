@@ -32,10 +32,18 @@ class AudioConfig(BaseModel):
     price_per_hour: float = 0.04
 
 
+# The profile every request gets unless it asks for another: the tiers as written in models.yaml.
+DEFAULT_PROFILE = "fast"
+
+
 class ModelsFile(BaseModel):
     models: dict[str, ModelConfig]
     audio: AudioConfig = AudioConfig()
     fallbacks: dict[str, str] = Field(default_factory=dict)
+    # Serving profiles: per request, a tier can be swapped for another (economy: small ->
+    # small_economy, the same model on a cheaper, slower provider). Routing, tools and
+    # fallbacks are unchanged; only the endpoint that serves the tier differs.
+    profiles: dict[str, dict[str, str]] = Field(default_factory=dict)
 
     @model_validator(mode="after")
     def _check(self) -> ModelsFile:
@@ -45,7 +53,17 @@ class ModelsFile(BaseModel):
         for src, dst in self.fallbacks.items():
             if src not in self.models or dst not in self.models:
                 raise ValueError(f"fallback {src}->{dst} names an unknown tier")
+        if DEFAULT_PROFILE in self.profiles:
+            raise ValueError(f"profile '{DEFAULT_PROFILE}' is the tiers as written; do not map it")
+        for name, swaps in self.profiles.items():
+            for src, dst in swaps.items():
+                if src not in self.models or dst not in self.models:
+                    raise ValueError(f"profile {name}: {src}->{dst} names an unknown tier")
         return self
+
+    @property
+    def profile_names(self) -> list[str]:
+        return [DEFAULT_PROFILE, *self.profiles]
 
 
 class RouteSpec(BaseModel):

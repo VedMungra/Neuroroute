@@ -24,16 +24,17 @@ export class ApiError extends Error {
 }
 
 export const api = {
-  answer: (query: string, mode: string) =>
+  answer: (query: string, mode: string, profile = "fast") =>
     req<Answer>("/v1/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, mode }),
+      body: JSON.stringify({ query, mode, profile }),
     }),
-  answerAudio: (audio: Blob, mode: string, query?: string) => {
+  answerAudio: (audio: Blob, mode: string, query?: string, profile = "fast") => {
     const fd = new FormData();
     fd.append("audio", audio, "question.webm");
     fd.append("mode", mode);
+    fd.append("profile", profile);
     if (query) fd.append("query", query);
     return req<Answer>("/v1/answer", { method: "POST", body: fd });
   },

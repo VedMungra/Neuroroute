@@ -68,3 +68,15 @@ export const COMPLEXITY_HELP: Record<string, string> = {
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+/** Serving profiles: the same routing on different hosts for the small and large models. */
+const PROFILE_LABELS: Record<string, string> = {
+  fast: "Fast (Groq)",
+  economy: "Economy (DeepInfra)",
+};
+const PROFILE_HELP: Record<string, string> = {
+  fast: "Quickest replies. The default.",
+  economy: "The same models on a cheaper host: about 80% less per question, but 3 to 7 times slower.",
+};
+export const profileLabel = (p: string) => PROFILE_LABELS[p] ?? p;
+export const profileHelp = (p: string) => PROFILE_HELP[p] ?? "";

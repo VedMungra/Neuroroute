@@ -5,10 +5,11 @@ trace step for every call."""
 from __future__ import annotations
 
 from collections.abc import Callable
+from contextvars import ContextVar
 
 from tenacity import AsyncRetrying, retry_if_exception, stop_after_attempt, wait_exponential_jitter
 
-from neuroroute.config import AppConfig
+from neuroroute.config import DEFAULT_PROFILE, AppConfig
 from neuroroute.logs import log
 from neuroroute.providers.base import Completion, Message, Provider, ProviderError
 from neuroroute.providers.breaker import Breaker, MemoryBreaker
@@ -18,6 +19,11 @@ from neuroroute.trace import Step, Trace
 
 class AllProvidersFailed(Exception):
     pass
+
+
+# The serving profile of the request being answered ("fast", "economy"). The engine sets it per
+# request; asyncio copies it into every task the request starts, so no call site passes it.
+PROFILE: ContextVar[str] = ContextVar("neuroroute_profile", default=DEFAULT_PROFILE)
 
 
 def _retryable(e: BaseException) -> bool:
@@ -64,11 +70,24 @@ class Gateway:
         # failed call is recorded as an error and retried later, not answered by another tier.
         self.allow_fallback = allow_fallback
 
+    def resolve(self, tier: str) -> str:
+        """The tier that serves `tier` under the current request's profile."""
+        return self.cfg.models.profiles.get(PROFILE.get(), {}).get(tier, tier)
+
     def model_for(self, tier: str):
-        return self.cfg.models.models[tier]
+        return self.cfg.models.models[self.resolve(tier)]
+
+    @staticmethod
+    def breaker_key(model) -> str:
+        """One breaker per served endpoint: "openrouter:openai/gpt-oss-20b@groq". The same model
+        pinned to another upstream provider gets its own, so one host's outage does not switch
+        off the other."""
+        key = f"{model.provider}:{model.id}"
+        order = (model.extra.get("provider") or {}).get("order") or []
+        return f"{key}@{order[0]}" if order else key
 
     def breaker_for(self, model) -> Breaker:
-        key = f"{model.provider}:{model.id}"
+        key = self.breaker_key(model)
         if key not in self.breakers:
             self.breakers[key] = self._new_breaker(key)
         return self.breakers[key]
@@ -109,6 +128,8 @@ class Gateway:
             candidates.append(fb)
 
         last: Exception | None = None
+        profile = PROFILE.get()
+        shown = None if profile == DEFAULT_PROFILE else profile
         for i, t in enumerate(candidates):
             model = self.model_for(t)
             if t in self.blocked_tiers:
@@ -119,10 +140,12 @@ class Gateway:
                 continue
             key = None
             if self.replay is not None:
-                key = request_key(model.id, system, messages, temperature, sample_idx)
+                # Another profile serves the same model id elsewhere: keep its answers apart.
+                rid = model.id if shown is None else f"{model.id}@{profile}"
+                key = request_key(rid, system, messages, temperature, sample_idx)
                 hit = self.replay.get(key)
                 if hit is not None:
-                    self._record(trace, hit, kind, name, rung, t, tier if i else None)
+                    self._record(trace, hit, kind, name, rung, t, tier if i else None, shown)
                     return hit
 
             provider = self.providers[model.provider]
@@ -145,15 +168,19 @@ class Gateway:
             await breaker.record_success()
             if self.replay is not None and key is not None:
                 self.replay.put(key, c)
-            self._record(trace, c, kind, name, rung, t, tier if i else None)
+            self._record(trace, c, kind, name, rung, t, tier if i else None, shown)
             return c
         raise AllProvidersFailed(f"every provider failed for tier {tier}: {last}")
 
-    @staticmethod
-    def _record(trace, c: Completion, kind, name, rung, tier, fallback_from) -> None:
+    def _record(self, trace, c: Completion, kind, name, rung, tier, fallback_from, profile) -> None:
         if trace is None:
             return
-        detail = {"tier": tier}
+        detail = {"tier": tier}  # the tier the plan asked for, whatever endpoint served it
+        if profile:
+            detail["profile"] = profile
+            upstream = (self.model_for(tier).extra.get("provider") or {}).get("order") or []
+            if upstream:
+                detail["upstream"] = upstream[0]
         if fallback_from:
             detail["fallback_from"] = fallback_from
         if c.replayed:

@@ -24,7 +24,7 @@ describe("api client", () => {
     const [url, init] = f.mock.calls[0];
     expect(url).toBe("/v1/answer");
     expect(init?.method).toBe("POST");
-    expect(JSON.parse(String(init?.body))).toEqual({ query: "Capital of Australia?", mode: "auto" });
+    expect(JSON.parse(String(init?.body))).toEqual({ query: "Capital of Australia?", mode: "auto", profile: "fast" });
   });
 
   it("sends audio as multipart form data", async () => {
@@ -33,6 +33,7 @@ describe("api client", () => {
     const body = f.mock.calls[0][1]?.body as FormData;
     expect(body).toBeInstanceOf(FormData);
     expect(body.get("mode")).toBe("auto");
+    expect(body.get("profile")).toBe("fast");
     expect(body.get("audio")).toBeInstanceOf(Blob);
     expect(body.get("query")).toBeNull();
   });

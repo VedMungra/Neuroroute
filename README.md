@@ -55,6 +55,15 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
   held-out web answers behind the router v2 numbers were made while the search quota was used
   up, which explains 5 of the 7 questions between v2 and the fixed pipeline. See
   [policy-study.md](docs/policy-study.md).
+- **Scorers and models (5 December).** A fairer rule-based scorer (hyphens, number words,
+  ranges, plurals, acronyms, answers inside a sentence) raises v2 from 84.4% to 87.4% on the
+  practice set and the fixed pipeline from 88.7% to 92.0% on the held-out set. Every changed
+  answer was read. By meaning, v2 is at about 91% (practice) and 89% to 90% (held-out). Run
+  through DeepInfra instead of Groq (6 December, 150 held-out questions), the same two gpt-oss
+  models kept their accuracy within noise and cut router v2's model cost by 82%, but were 3 to
+  7 times slower. Groq stays the default ("fast"); an "economy" serving profile, chosen per
+  request in the API and the Playground, runs the same routing on DeepInfra. See
+  [scorer-and-models.md](docs/scorer-and-models.md).
 - After the freeze, five ideas to raise accuracy were tested by cross-validation; the best gained
   about 5 points there but nothing on the held-out split, so the frozen router stays. See
   [design-decisions.md](docs/design-decisions.md), section 11.
@@ -176,7 +185,7 @@ cd web && npm install && npm run dev    # http://localhost:5173
 
 | Method | Path | What it does |
 | --- | --- | --- |
-| POST | `/v1/answer` | JSON `{query, mode}`, or multipart with `audio` or `image` (PNG, JPEG, WebP or GIF up to 5 MB; images use `auto` mode). `mode`: `auto`, `fixed`, or a route name |
+| POST | `/v1/answer` | JSON `{query, mode, profile}`, or multipart with `audio` or `image` (PNG, JPEG, WebP or GIF up to 5 MB; images use `auto` mode). `mode`: `auto`, `fixed`, or a route name. `profile`: `fast` (default, Groq) or `economy` (the same models on DeepInfra: about 80% cheaper, 3 to 7 times slower) |
 | GET | `/v1/traces/{id}` | One request's step-by-step trace |
 | GET | `/v1/traces` | Recent traces |
 | GET | `/v1/metrics` | Cost saved, p50/p95 latency, escalation rate, route mix |

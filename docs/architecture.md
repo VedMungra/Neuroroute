@@ -36,7 +36,7 @@ flowchart TD
 
 | Part | File | What it does |
 | --- | --- | --- |
-| Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per model (only real outages count), fallback to another model tier, replay, a trace step per call |
+| Gateway | `src/neuroroute/providers/gateway.py` | Retries (tenacity), circuit breaker per served endpoint (only real outages count), fallback to another model tier, replay, a trace step per call. Resolves each tier through the request's serving profile: `fast` (default, Groq) or `economy` (the same models on DeepInfra) |
 | Adapters | `providers/groq_provider.py`, `providers/openrouter_provider.py`, `providers/anthropic_provider.py` (optional) | Thin wrappers: Groq SDK, OpenRouter over httpx, Anthropic SDK; token and cost accounting |
 | Routes | `src/neuroroute/routes.py` | Six plans: model tier + tools (none, math, rag, web); samples in parallel. Web prompts carry today's date; recent-events questions search the past year's news first |
 | Router | `src/neuroroute/router/` | Per-route ExtraTrees with Platt calibration over bge-small embeddings + 11 signals, trained on 1,000 practice questions (v2, live; about 75 ms per question). The benchmark measured v1, kNN on 310. Its estimate gives the complexity label |

@@ -10,6 +10,7 @@ MAX_QUERY_CHARS = 4000
 class AnswerRequest(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
     mode: str = Field(default="auto", max_length=32)  # auto | fixed | <route name>
+    profile: str = Field(default="fast", max_length=32)  # fast | economy (models.yaml profiles)
 
     @field_validator("query")
     @classmethod
@@ -55,3 +56,4 @@ class AnswerResponse(BaseModel):
     steps: list[StepOut] = []
     complexity: str | None = None  # easy | moderate | high-risk (auto mode only)
     plan: list[str] = []  # the chosen route, then the rungs it may escalate to
+    profile: str = "fast"  # serving profile: fast, or economy (same models, cheaper provider)

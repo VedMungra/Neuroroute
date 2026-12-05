@@ -44,6 +44,8 @@ export interface Answer {
   complexity?: "easy" | "moderate" | "high-risk" | "vision" | null;
   /** The chosen route, then the rungs it escalates to if the confidence check fails. */
   plan?: string[];
+  /** Serving profile: "fast" (default) or "economy" (same models, cheaper and slower host). */
+  profile?: string;
 }
 
 export interface TraceSummary extends Omit<Answer, "trace_id" | "steps" | "transcript"> {
@@ -129,6 +131,7 @@ export interface Benchmark {
 
 export interface AppConfig {
   modes: string[];
+  profiles?: string[];
   tau: number;
   accept: number;
   router: string;

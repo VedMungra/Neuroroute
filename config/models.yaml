@@ -57,6 +57,37 @@ models:
     timeout_s: 30
     max_tokens: 1024
     effort: low
+  # The same two models on DeepInfra's unquantized (bf16) endpoint, used by the economy
+  # profile below. Measured on the 150 held-out questions (docs/scorer-and-models.md): same
+  # accuracy within noise, 82% cheaper per question for router v2, 3 to 7 times slower.
+  small_economy:
+    provider: openrouter
+    id: openai/gpt-oss-20b
+    price_in: 0.03
+    price_out: 0.14
+    timeout_s: 30
+    max_tokens: 1024
+    effort: low
+    extra:
+      provider: { order: [deepinfra/bf16], allow_fallbacks: false }
+  large_economy:
+    provider: openrouter
+    id: openai/gpt-oss-120b
+    price_in: 0.037
+    price_out: 0.17
+    timeout_s: 60
+    max_tokens: 2048
+    effort: medium
+    extra:
+      provider: { order: [deepinfra/bf16], allow_fallbacks: false }
+
+# Serving profiles, chosen per request ("profile" in /v1/answer). "fast" (the default) uses the
+# tiers above as written; "economy" swaps small and large for their DeepInfra endpoints.
+# Routing, tools, confidence checks, the escalation ladder and fallbacks stay the same.
+profiles:
+  economy:
+    small: small_economy
+    large: large_economy
 
 audio:
   provider: groq

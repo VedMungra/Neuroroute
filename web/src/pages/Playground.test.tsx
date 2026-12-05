@@ -105,7 +105,41 @@ describe("Playground", () => {
     expect(document.body.textContent).not.toContain("NaN");
 
     const call = f.mock.calls.find(([u]) => u === "/v1/answer");
-    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ query: "What is the capital of Australia?", mode: "auto" });
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      query: "What is the capital of Australia?",
+      mode: "auto",
+      profile: "fast",
+    });
+    expect(screen.queryByRole("group", { name: "Serving profile" })).toBeNull(); // server offers one profile
+  });
+
+  it("serves the same question fast and economy, and compares the two", async () => {
+    const economy = { ...ANSWER, trace_id: "e2", profile: "economy", cost_usd: 0.000009, latency_ms: 1734 };
+    const f = stubFetch({
+      "/v1/config": () => json({ ...CONFIG, profiles: ["fast", "economy"] }),
+      "/v1/answer": async () => {
+        const body = JSON.parse(String(f.mock.calls.at(-1)?.[1]?.body));
+        return json(body.profile === "economy" ? economy : { ...ANSWER, profile: "fast" });
+      },
+    });
+    render(<Playground />);
+    const fast = await screen.findByRole("button", { name: "Fast (Groq)" });
+    expect(fast.getAttribute("aria-pressed")).toBe("true");
+
+    await ask("What is the capital of Australia?");
+    expect(await screen.findByText("Canberra")).toBeTruthy();
+    expect(screen.queryByLabelText("Fast and economy compared")).toBeNull(); // one profile so far
+
+    fireEvent.click(screen.getByRole("button", { name: "Economy (DeepInfra)" }));
+    await ask("What is the capital of Australia?");
+    await waitFor(() => expect(screen.getByLabelText("Fast and economy compared")).toBeTruthy());
+    const bodies = f.mock.calls.filter(([u]) => u === "/v1/answer").map(([, i]) => JSON.parse(String(i?.body)).profile);
+    expect(bodies).toEqual(["fast", "economy"]);
+    const compare = screen.getByLabelText("Fast and economy compared").textContent ?? "";
+    expect(compare).toContain("$0.000047");
+    expect(compare).toContain("$0.000009");
+    expect(compare).toContain("Economy cost 81% less and took 3.0× as long");
+    expect(screen.getByTestId("answer").textContent).toContain("Economy (DeepInfra)"); // chip on the answer
   });
 
   it("shows the API's error, such as the daily budget, instead of an answer", async () => {

@@ -18,12 +18,12 @@ from neuroroute.budget import DailySpend, RequestBudget, TokenBucket
 from neuroroute.cache import NoCache, ResponseCache
 from neuroroute.checks import answer_problem, heard_nothing
 from neuroroute.confidence import Confidence, ConfidenceScorer
-from neuroroute.config import AppConfig
+from neuroroute.config import DEFAULT_PROFILE, AppConfig
 from neuroroute.db.models import StepRow, TraceRow
 from neuroroute.db.store import NullStore, Store
 from neuroroute.escalation import ladder
 from neuroroute.logs import log
-from neuroroute.providers.gateway import AllProvidersFailed
+from neuroroute.providers.gateway import PROFILE, AllProvidersFailed
 from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route
@@ -37,6 +37,12 @@ from neuroroute.trace import Step, Trace
 #   high-risk - no route reaches tau, so the full confidence check runs
 #   vision    - an image is attached, so the vision route runs (the router scores text only)
 COMPLEXITY = ("easy", "moderate", "high-risk", "vision")
+
+
+def _profile_detail() -> dict[str, str]:
+    """The serving profile for a route decision step; nothing for the default one."""
+    p = PROFILE.get()
+    return {} if p == DEFAULT_PROFILE else {"profile": p}
 
 
 def _money(usd: float) -> str:
@@ -75,6 +81,7 @@ class AnswerResult:
     steps: list[dict] = field(default_factory=list)
     complexity: str | None = None  # one of COMPLEXITY; None outside auto mode
     plan: list[str] = field(default_factory=list)  # rung 0 first, then the escalation ladder
+    profile: str = DEFAULT_PROFILE  # serving profile (models.yaml `profiles`)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -145,6 +152,10 @@ class Engine:
             if client is not None and self.daily_per_client_usd is not None:
                 await self.daily.add(usd, client)
 
+    @property
+    def profiles(self) -> list[str]:
+        return self.cfg.models.profile_names
+
     async def answer(
         self,
         query: str | None = None,
@@ -155,6 +166,32 @@ class Engine:
         image_type: str | None = None,
         client: str | None = None,
         session: str | None = None,
+        profile: str = DEFAULT_PROFILE,
+    ) -> AnswerResult:
+        """Answer one request. `profile` picks the endpoints that serve the tiers ("economy":
+        the same models on a cheaper, slower provider); routing and checks are the same."""
+        if profile not in self.profiles:
+            raise BadRequest(f"profile must be one of {self.profiles}")
+        token = PROFILE.set(profile)
+        try:
+            res = await self._answer(
+                query, mode, audio, filename, image, image_type, client, session
+            )
+        finally:
+            PROFILE.reset(token)
+        res.profile = profile
+        return res
+
+    async def _answer(
+        self,
+        query: str | None,
+        mode: str,
+        audio: bytes | None,
+        filename: str,
+        image: bytes | None,
+        image_type: str | None,
+        client: str | None,
+        session: str | None,
     ) -> AnswerResult:
         if mode not in self.modes:
             raise BadRequest(f"mode must be one of {self.modes}")
@@ -209,9 +246,11 @@ class Engine:
             query = f"{query}\n{text}".strip() if query else text
             trace.query = query
 
-        # An image request is cached under its question plus the image's content hash.
+        # An image request is cached under its question plus the image's content hash, and
+        # each serving profile has its own entries (its cost and latency are its own).
         cache_key = query if image is None else f"{query} image {image_digest(image)}"
-        cached = await self.cache.get(cache_key, mode)
+        cache_mode = mode if PROFILE.get() == DEFAULT_PROFILE else f"{mode}@{PROFILE.get()}"
+        cached = await self.cache.get(cache_key, cache_mode)
         if cached is not None:
             trace.add(Step(kind="cache", name="response cache hit"))
             res = AnswerResult(
@@ -263,7 +302,7 @@ class Engine:
         if not res.low_confidence and res.answer:
             await self.cache.set(
                 cache_key,
-                mode,
+                cache_mode,
                 {
                     k: v
                     for k, v in res.to_dict().items()
@@ -353,7 +392,7 @@ class Engine:
                 Step(
                     kind="route",
                     name="decision",
-                    detail={"route": route, "reason": why, "plan": [route]},
+                    detail={"route": route, "reason": why, "plan": [route], **_profile_detail()},
                 )
             )
             attempt = await self.executor.run(plan, query, trace, rung=0, samples=1)
@@ -375,7 +414,14 @@ class Engine:
             Step(
                 kind="route",
                 name="decision",
-                detail={"route": route, "reason": why, "probs": probs, "tau": self.tau, **extra},
+                detail={
+                    "route": route,
+                    "reason": why,
+                    "probs": probs,
+                    "tau": self.tau,
+                    **extra,
+                    **_profile_detail(),
+                },
             )
         )
         if not self.escalate:

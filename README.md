@@ -47,6 +47,14 @@ them. Full table, significance tests and figures: [docs/results.md](docs/results
   fail. Rescoring the stored answers of every strategy the same way gives NeuroRoute 85.4% and
   the fixed pipeline 76.6% (+8.9 points, McNemar p = 0.013); without current events 83.6%
   against 85.7% (p = 0.55). The tables keep the original scoring.
+- **Is the confidence formula the problem? (5 December)** 7,650 routing and escalation
+  policies and learned weights, compared by nested cross-validation on stored answers: the best
+  gains 1.5 points within the fixed pipeline's cost, and nothing beats v2 within its own. The
+  limits are the models and the strict scorer (many right answers in other words count as
+  wrong). The study also found that a failed web search was silent (fixed), and that the
+  held-out web answers behind the router v2 numbers were made while the search quota was used
+  up, which explains 5 of the 7 questions between v2 and the fixed pipeline. See
+  [policy-study.md](docs/policy-study.md).
 - After the freeze, five ideas to raise accuracy were tested by cross-validation; the best gained
   about 5 points there but nothing on the held-out split, so the frozen router stays. See
   [design-decisions.md](docs/design-decisions.md), section 11.

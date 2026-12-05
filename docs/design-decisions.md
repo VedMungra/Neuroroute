@@ -207,6 +207,29 @@ fixed pipeline is still more accurate (88.7% against 84.0%) at 77% higher cost; 
 accuracy lead comes from current events. The calibrator was fitted with v1's probabilities as
 one of its inputs and has not been refitted.
 
+## 13. Is the confidence formula the problem?
+
+The confidence score is a hand-weighted mean (0.5 agreement, 0.35 verifier, 0.15 router p).
+[policy-study.md](policy-study.md) compares it, on stored answers and by nested
+cross-validation on the 1,000 practice questions, with 7,650 other policies (router threshold,
+cost-utility routing, web gating, self-consistency cascades), with weights learned from data,
+and with routers that also see how well the document collection matches the question.
+
+- Within v2's cost nothing beats the v2 router alone; within the fixed pipeline's cost the
+  best free method gains 1.5 points (86.0% against 84.4%). Learned weights beat the hand-set
+  ones (+0.9 against +0.6 points), but neither is large.
+- The ceiling is elsewhere: the best possible routing over these six routes is 91.8%, and the
+  strict scorer marks many right answers wrong (a hand check suggests about 93% for the fixed
+  pipeline on non-news questions under a meaning-based judge).
+- Web search is tried fourth of six routes, as if it were cheap; above the free tier its fee
+  is 30-40 times a question's model cost.
+- Two bugs fixed: an answer repeated after "Answer:" on the same line was not parsed, and a
+  failed web search was silent (now it escalates, is flagged and is not cached). The 5 December
+  oracle run lost web search part-way, so the held-out web answers have no web results in them;
+  that explains 5 of the 7 questions between v2 and the fixed pipeline on test2.
+
+No routing change is adopted: gains this size cannot be confirmed on 150 held-out questions.
+
 ## Things deliberately left out
 
 - **LiteLLM**: its PyPI package was compromised twice in 2026. The adapters are about 100 lines

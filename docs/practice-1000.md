@@ -18,3 +18,13 @@ Per category: Frozen router: doc 68%, fact 70%, math 98%; kNN retrained on 1000:
 Out-of-fold Brier score of each router kind on the larger practice pool: knn 0.1557, knn_emb 0.1572, extratrees 0.1459; chosen: extratrees.
 
 **Decision: adopt the retrained router.**
+
+## Note added later on 5 December
+
+The web search quota ran out while these answers were being made, and the run did not report
+it: for 149 of the 150 held-out questions the web route answered without any web results. On
+14 trivia questions the v2 router chose web search; it got 9 right, the fixed pipeline 14. That
+explains 5 of the 7 questions between v2 (84.0%) and the fixed pipeline (88.7%); without those
+14 questions it is 86.0% against 87.5%. v1 and v2 were scored on the same answers, so the
+comparison between them stands. The silent failure is fixed; the web answers are not yet
+redone. Details: [policy-study.md](policy-study.md).

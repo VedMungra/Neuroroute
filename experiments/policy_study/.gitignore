@@ -1,0 +1,3 @@
+*.npz
+*_meta.json
+search_results.json

@@ -91,3 +91,19 @@ async def test_eval_web_cache_keys_on_window(tmp_path):
     await cached.search("q", 4)
     await cached.search("q", 4, recent_window="year")
     assert [c["recent_window"] for c in inner.calls] == [None, "year"]
+
+
+@respx.mock
+async def test_refused_search_is_not_billed_but_accepted_ones_are():
+    """Tavily refuses a search over the plan's limit with 432 and does not charge for it."""
+    respx.post(TAVILY_URL).mock(return_value=httpx.Response(432, json={"detail": "usage limit"}))
+    calls = []
+    try:
+        await WebSearch("k").search("who won", 4, on_call=lambda: calls.append(1))
+    except httpx.HTTPStatusError as e:
+        assert e.response.status_code == 432
+    assert calls == []  # refused: nothing to bill
+
+    respx.post(TAVILY_URL).mock(return_value=httpx.Response(200, json={"results": [_result("ok")]}))
+    await WebSearch("k").search("who won", 4, on_call=lambda: calls.append(1))
+    assert calls == [1]

@@ -312,16 +312,22 @@ async def test_per_visitor_daily_allowance(cfg, gateway):
 
 
 class _QuotaGone:
-    """Web search with its quota used up: every call fails, like Tavily's plan-limit error."""
+    """Web search with its quota used up: every call is refused with Tavily's 432 (plan usage
+    limit), and, like the real client, a refused call is not counted as a billed search."""
 
     def __init__(self):
         self.calls = 0
 
     async def search(self, query, max_results=4, recent_window=None, on_call=None):
+        import httpx
+
         self.calls += 1
-        if on_call is not None:
-            on_call()
-        raise RuntimeError("432 plan usage limit exceeded")
+        req = httpx.Request("POST", "https://api.tavily.com/search")
+        raise httpx.HTTPStatusError(
+            "Client error '432 ' plan usage limit exceeded",
+            request=req,
+            response=httpx.Response(432, request=req),
+        )
 
 
 def _engine_with_web(cfg, gateway, web, probs):
@@ -352,6 +358,11 @@ async def test_failed_web_search_is_not_a_silent_success(cfg, gateway, providers
     assert "web search failed, so this answer had no such context" in res.reason
     search = [s for s in res.steps if s["name"] == "web_search"]
     assert all("432" in s["detail"]["error"] for s in search)
+    # Refused once, then skipped on every later rung: one request to the search API, no fees.
+    assert web.calls == 1
+    assert search[0]["detail"]["refused"] == 432
+    assert all(s["detail"].get("skipped") for s in search[1:]) and len(search) >= 2
+    assert all(s["cost_usd"] == 0 for s in search)
 
 
 async def test_answer_without_its_context_is_never_accepted_outright(cfg, gateway, providers):

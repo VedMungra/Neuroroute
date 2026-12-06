@@ -9,6 +9,8 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 
+import httpx
+
 from neuroroute.answers import majority, parse_answer
 from neuroroute.config import AppConfig
 from neuroroute.providers.gateway import Gateway
@@ -67,6 +69,14 @@ class Attempt:
     # A tool the plan needs failed or found nothing ("web search failed: ..."), so the answer
     # came without that context. The engine treats it like a failed answer check.
     tool_problem: str | None = None
+
+
+def _refused_search(trace: Trace) -> int | None:
+    """The HTTP status of a web search refused earlier in this request (a client error), if any."""
+    for s in trace.steps:
+        if s.name == "web_search" and s.detail.get("refused"):
+            return int(s.detail["refused"])
+    return None
 
 
 def plan_for_route(cfg: AppConfig, route: str) -> Plan:
@@ -130,7 +140,24 @@ class Executor:
                     detail=detail,
                 )
             )
-        if "web" in plan.tools and self.web is not None:
+        refused = _refused_search(trace) if "web" in plan.tools else None
+        if "web" in plan.tools and self.web is not None and refused is not None:
+            # A client error (such as 432, the plan's usage limit) will not clear up within one
+            # request: later rungs skip the search instead of retrying it.
+            problems.append("web search failed")
+            trace.add(
+                Step(
+                    kind="tool",
+                    name="web_search",
+                    rung=rung,
+                    detail={
+                        "skipped": True,
+                        "error": f"not retried: refused earlier in this request (HTTP {refused})",
+                        "searches": 0,
+                    },
+                )
+            )
+        elif "web" in plan.tools and self.web is not None:
             t0 = time.perf_counter()
             searches = 0
 
@@ -163,6 +190,8 @@ class Executor:
                     problems.append("web search found nothing")
             except Exception as e:  # e.g. the search quota is used up
                 detail = {"error": str(e)[:200]}
+                if isinstance(e, httpx.HTTPStatusError) and 400 <= e.response.status_code < 500:
+                    detail["refused"] = e.response.status_code
                 problems.append("web search failed")
             detail["searches"] = searches  # each one is billed, even if a later one failed
             trace.add(

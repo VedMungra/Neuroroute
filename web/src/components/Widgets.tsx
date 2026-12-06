@@ -1,4 +1,5 @@
 import { Bar, BarChart, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { TOOLTIP } from "../chartTheme";
 
 export function StatCard({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
@@ -60,11 +61,11 @@ export function RouterProbs({
       <BarChart data={data} layout="vertical" margin={{ left: 10, right: 20, top: 5, bottom: 5 }}>
         <XAxis type="number" domain={[0, 1]} tickCount={6} fontSize={11} />
         <YAxis type="category" dataKey="route" width={86} fontSize={12} />
-        <Tooltip formatter={(v) => Number(v).toFixed(3)} />
-        <ReferenceLine x={tau} stroke="#334155" strokeDasharray="4 3" label={{ value: `τ ${tau}`, fontSize: 11, position: "top" }} />
+        <Tooltip formatter={(v) => Number(v).toFixed(3)} contentStyle={TOOLTIP} cursor={{ fill: "rgb(255 255 255 / 0.04)" }} />
+        <ReferenceLine x={tau} stroke="#8a95ab" strokeDasharray="4 3" label={{ value: `τ ${tau}`, fontSize: 11, position: "top" }} />
         <Bar dataKey="p" radius={[0, 4, 4, 0]}>
           {data.map((d) => (
-            <Cell key={d.route} fill={d.route === chosen ? "#2563eb" : "#cbd5e1"} />
+            <Cell key={d.route} fill={d.route === chosen ? "#3b82f6" : "#383a40"} />
           ))}
         </Bar>
       </BarChart>

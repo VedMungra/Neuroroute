@@ -77,7 +77,7 @@ export default function RouteTimeline({ steps }: { steps: Step[] }) {
                 const text = describe(s);
                 return (
                   <li key={i} className="relative text-sm">
-                    <span className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-slate-400" />
+                    <span className="absolute -left-[1.4rem] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[#07090e] bg-slate-400" />
                     <div className="flex flex-wrap items-center gap-2">
                       <span className={`chip ${k.cls}`}>{k.label}</span>
                       <span className="font-medium">{s.name}</span>

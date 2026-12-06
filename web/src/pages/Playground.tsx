@@ -1,5 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api, inr, ms, usd } from "../api";
+import RouteMap from "../components/RouteMap";
 import RouteTimeline from "../components/RouteTimeline";
 import { ConfidenceMeter, RouterProbs } from "../components/Widgets";
 import {
@@ -289,10 +290,49 @@ function ErrorBox({ err }: { err: Failure }) {
   );
 }
 
+/** The proof first: what NeuroRoute measured against the fixed pipeline. */
+const HERO_STATS: [string, string][] = [
+  ["+9.5 pts", "accuracy vs the fixed pipeline (p = 0.006)"],
+  ["−36%", "model cost vs the fixed pipeline"],
+  ["−82%", "more on Economy serving, same accuracy"],
+  ["6 routes", "3 models, verifier, escalation"],
+];
+
+/** The right-hand column shows one panel at a time, switched with buttons. */
+type Panel = "map" | "estimate" | "steps" | "how";
+const PANELS: { id: Panel; label: string; needsAnswer: boolean }[] = [
+  { id: "map", label: "Route map", needsAnswer: false },
+  { id: "estimate", label: "Router estimate", needsAnswer: true },
+  { id: "steps", label: "Steps", needsAnswer: true },
+  { id: "how", label: "How it works", needsAnswer: false },
+];
+
+function Hero() {
+  return (
+    <section className="card flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+      <div>
+        <h1 className="text-xl font-semibold tracking-tight">The cheapest path that is still likely to be right</h1>
+        <p className="mt-1 text-sm text-slate-600">
+          Each question gets its own path through models and tools, is checked, and escalates only when needed.
+        </p>
+      </div>
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4 lg:shrink-0">
+        {HERO_STATS.map(([value, label]) => (
+          <div key={value} title={label}>
+            <dt className="sr-only">{label}</dt>
+            <dd className="text-lg font-semibold text-slate-950">{value}</dd>
+            <dd className="max-w-[11rem] text-xs leading-snug text-slate-500">{label}</dd>
+          </div>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
 function Thinking() {
   return (
     <div className="card flex items-center gap-3 text-sm text-slate-600" role="status">
-      <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-600 border-t-transparent" />
+      <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
       <div>
         <div className="font-medium text-slate-800">Choosing a route and answering…</div>
         <div className="text-xs">Usually under 2 seconds; questions that get double-checked take longer.</div>
@@ -339,6 +379,7 @@ export default function Playground() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("auto");
   const [profile, setProfile] = useState("fast");
+  const [panel, setPanel] = useState<Panel>("how");
   // The latest answer per serving profile for the current question, to compare them.
   const [byProfile, setByProfile] = useState<Record<string, Answer>>({});
   const [busy, setBusy] = useState(false);
@@ -403,6 +444,7 @@ export default function Playground() {
 
   async function run(fn: () => Promise<Answer>) {
     setBusy(true);
+    setPanel("map");
     setErr(null);
     try {
       const a = await fn();
@@ -468,211 +510,233 @@ export default function Playground() {
   const forced = modes.filter((m) => m !== "auto" && m !== "fixed");
   const profiles = cfg?.profiles ?? ["fast"];
   return (
-    <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <section className="space-y-4">
-        <div>
-          <h1 className="text-lg font-semibold">Ask a question</h1>
-          <p className="text-sm text-slate-600">
-            NeuroRoute picks the cheapest model and tools likely to get it right, checks the answer, and calls a stronger
-            model only when it has to.
-          </p>
-        </div>
-        <div
-          className={`card space-y-3 ${dragging ? "border-blue-400 ring-2 ring-blue-100" : ""}`}
-          onDragOver={(e) => {
-            if (Array.from(e.dataTransfer.items).some((i) => i.kind === "file")) {
-              e.preventDefault();
-              setDragging(true);
-            }
-          }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setDragging(false);
-            attach(e.dataTransfer.files[0]);
-          }}
-        >
+    <div className="space-y-6">
+      <Hero />
+      <div className="grid gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
+        <section className="space-y-4">
           <div>
-            <textarea
-              ref={box}
-              aria-label="Your question"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
-              }}
-              onPaste={(e) => {
-                const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
-                if (f) {
-                  e.preventDefault();
-                  attach(f);
-                }
-              }}
-              rows={4}
-              placeholder={
-                image ? "Ask about the image (optional)…" : "Type a question, press Record, or add an image…"
-              }
-              className={`w-full resize-y rounded-lg border p-3 text-sm outline-none focus:ring-2 ${
-                tooLong ? "border-rose-400 focus:ring-rose-100" : "border-slate-300 focus:border-blue-500 focus:ring-blue-100"
-              }`}
-            />
-            <div className="mt-1 flex justify-between text-xs text-slate-500">
-              <span>
-                <kbd className="rounded border border-slate-300 bg-slate-50 px-1">Ctrl</kbd> +{" "}
-                <kbd className="rounded border border-slate-300 bg-slate-50 px-1">Enter</kbd> to ask
-              </span>
-              {query.length > MAX_CHARS - 500 && (
-                <span className={tooLong ? "font-medium text-rose-700" : ""}>
-                  {query.length.toLocaleString("en-US")} / {MAX_CHARS.toLocaleString("en-US")}
-                </span>
-              )}
-            </div>
+            <h2 className="text-lg font-semibold">Ask a question</h2>
+            <p className="text-sm text-slate-600">
+              NeuroRoute picks the cheapest model and tools likely to get it right, checks the answer, and calls a stronger
+              model only when it has to.
+            </p>
           </div>
-          {image && preview && (
-            <div className="flex items-center gap-3 rounded-lg border border-violet-200 bg-violet-50 p-2" data-testid="attached-image">
-              <img src={preview} alt="Attached image" className="h-12 w-12 rounded object-cover" />
-              <div className="min-w-0 flex-1 text-xs">
-                <div className="truncate font-medium text-slate-800">{image.name || "pasted image"}</div>
-                <div className="text-slate-500">{kb(image.size)} · read by the vision route</div>
+          <div
+            className={`card space-y-3 ${dragging ? "border-blue-400 ring-2 ring-blue-100" : ""}`}
+            onDragOver={(e) => {
+              if (Array.from(e.dataTransfer.items).some((i) => i.kind === "file")) {
+                e.preventDefault();
+                setDragging(true);
+              }
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragging(false);
+              attach(e.dataTransfer.files[0]);
+            }}
+          >
+            <div>
+              <textarea
+                ref={box}
+                aria-label="Your question"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) ask();
+                }}
+                onPaste={(e) => {
+                  const f = Array.from(e.clipboardData?.files ?? []).find((x) => x.type.startsWith("image/"));
+                  if (f) {
+                    e.preventDefault();
+                    attach(f);
+                  }
+                }}
+                rows={4}
+                placeholder={
+                  image ? "Ask about the image (optional)…" : "Type a question, press Record, or add an image…"
+                }
+                className={`field w-full resize-y p-3 text-sm outline-none focus:ring-2 ${
+                  tooLong ? "border-rose-400 focus:ring-rose-100" : "focus:border-blue-500 focus:ring-blue-500/20"
+                }`}
+              />
+              <div className="mt-1 flex justify-between text-xs text-slate-500">
+                <span>
+                  <kbd className="rounded border border-slate-300 bg-slate-50 px-1">Ctrl</kbd> +{" "}
+                  <kbd className="rounded border border-slate-300 bg-slate-50 px-1">Enter</kbd> to ask
+                </span>
+                {query.length > MAX_CHARS - 500 && (
+                  <span className={tooLong ? "font-medium text-rose-700" : ""}>
+                    {query.length.toLocaleString("en-US")} / {MAX_CHARS.toLocaleString("en-US")}
+                  </span>
+                )}
               </div>
-              <button className="btn px-2 py-1 text-xs text-slate-600 hover:bg-violet-100" onClick={() => setImage(null)}>
-                Remove
+            </div>
+            {image && preview && (
+              <div className="flex items-center gap-3 rounded-lg border border-violet-200 bg-violet-50 p-2" data-testid="attached-image">
+                <img src={preview} alt="Attached image" className="h-12 w-12 rounded object-cover" />
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="truncate font-medium text-slate-800">{image.name || "pasted image"}</div>
+                  <div className="text-slate-500">{kb(image.size)} · read by the vision route</div>
+                </div>
+                <button className="btn px-2 py-1 text-xs text-slate-600 hover:bg-violet-100" onClick={() => setImage(null)}>
+                  Remove
+                </button>
+              </div>
+            )}
+            <input
+              ref={picker}
+              type="file"
+              accept={IMAGE_TYPES.join(",")}
+              className="hidden"
+              aria-label="Choose an image"
+              onChange={(e) => {
+                attach(e.target.files?.[0]);
+                e.target.value = "";
+              }}
+            />
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                aria-label="Mode"
+                disabled={!!image}
+                value={image ? "auto" : mode}
+                onChange={(e) => setMode(e.target.value)}
+                className="field w-full px-2 py-2 text-sm sm:w-auto"
+              >
+                {modes.includes("auto") && <option value="auto">{modeLabel("auto")}</option>}
+                {modes.includes("fixed") && <option value="fixed">{modeLabel("fixed")}</option>}
+                {forced.length > 0 && (
+                  <optgroup label="Force one route (no checks)">
+                    {forced.map((m) => (
+                      <option key={m} value={m}>
+                        {modeLabel(m)}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+              </select>
+              <button className="btn btn-primary" disabled={!canAsk} onClick={ask}>
+                {busy ? "Answering…" : "Ask"}
+              </button>
+              <button
+                className={`btn border ${recording ? "border-rose-300 bg-rose-50 text-rose-700" : "border-white/12 bg-white/[0.04] hover:bg-white/[0.08]"}`}
+                disabled={(busy && !recording) || !!image}
+                title={image ? "Remove the image to record a question" : undefined}
+                onClick={toggleRecord}
+                aria-pressed={recording}
+              >
+                <span className={`h-2.5 w-2.5 rounded-full ${recording ? "animate-pulse bg-rose-600" : "bg-slate-400"}`} />
+                {recording ? `Stop · 0:${String(recSecs).padStart(2, "0")}` : "Record"}
+              </button>
+              <button
+                className="btn btn-ghost"
+                disabled={busy || recording}
+                onClick={() => picker.current?.click()}
+              >
+                {image ? "Change image" : "Add image"}
               </button>
             </div>
-          )}
-          <input
-            ref={picker}
-            type="file"
-            accept={IMAGE_TYPES.join(",")}
-            className="hidden"
-            aria-label="Choose an image"
-            onChange={(e) => {
-              attach(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-          <div className="flex flex-wrap items-center gap-2">
-            <select
-              aria-label="Mode"
-              disabled={!!image}
-              value={image ? "auto" : mode}
-              onChange={(e) => setMode(e.target.value)}
-              className="w-full rounded-lg border border-slate-300 bg-white px-2 py-2 text-sm sm:w-auto"
-            >
-              {modes.includes("auto") && <option value="auto">{modeLabel("auto")}</option>}
-              {modes.includes("fixed") && <option value="fixed">{modeLabel("fixed")}</option>}
-              {forced.length > 0 && (
-                <optgroup label="Force one route (no checks)">
-                  {forced.map((m) => (
-                    <option key={m} value={m}>
-                      {modeLabel(m)}
-                    </option>
-                  ))}
-                </optgroup>
-              )}
-            </select>
-            <button className="btn bg-blue-600 text-white hover:bg-blue-700" disabled={!canAsk} onClick={ask}>
-              {busy ? "Answering…" : "Ask"}
-            </button>
-            <button
-              className={`btn border ${recording ? "border-rose-300 bg-rose-50 text-rose-700" : "border-slate-300 bg-white hover:bg-slate-50"}`}
-              disabled={(busy && !recording) || !!image}
-              title={image ? "Remove the image to record a question" : undefined}
-              onClick={toggleRecord}
-              aria-pressed={recording}
-            >
-              <span className={`h-2.5 w-2.5 rounded-full ${recording ? "animate-pulse bg-rose-600" : "bg-slate-400"}`} />
-              {recording ? `Stop · 0:${String(recSecs).padStart(2, "0")}` : "Record"}
-            </button>
-            <button
-              className="btn border border-slate-300 bg-white hover:bg-slate-50"
-              disabled={busy || recording}
-              onClick={() => picker.current?.click()}
-            >
-              {image ? "Change image" : "Add image"}
-            </button>
-          </div>
-          <p className="text-xs text-slate-500">
-            {image
-              ? "An image is attached, so NeuroRoute uses the vision route: Claude Haiku reads it. Remove the image to choose a mode."
-              : `${modeHelp(mode)} You can also paste or drop an image.`}
-          </p>
-          {profiles.length > 1 && (
-            <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Serving profile">
-              <span className="text-xs text-slate-500">Serving:</span>
-              {profiles.map((p) => (
+            <p className="text-xs text-slate-500">
+              {image
+                ? "An image is attached, so NeuroRoute uses the vision route: Claude Haiku reads it. Remove the image to choose a mode."
+                : `${modeHelp(mode)} You can also paste or drop an image.`}
+            </p>
+            {profiles.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Serving profile">
+                <span className="text-xs text-slate-500">Serving:</span>
+                {profiles.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    aria-pressed={profile === p}
+                    disabled={!!image}
+                    title={profileHelp(p)}
+                    className={`chip ${profile === p ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                    onClick={() => setProfile(p)}
+                  >
+                    {profileLabel(p)}
+                  </button>
+                ))}
+                <span className="text-xs text-slate-500">
+                  {image ? "Images are always read by the vision model." : profileHelp(profile)}
+                </span>
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-xs text-slate-500">Try an example:</span>
+              {DEMOS.map((d) => (
                 <button
-                  key={p}
-                  type="button"
-                  aria-pressed={profile === p}
-                  disabled={!!image}
-                  title={profileHelp(p)}
-                  className={`chip ${profile === p ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
-                  onClick={() => setProfile(p)}
+                  key={d.label}
+                  title={d.query}
+                  className="chip bg-slate-100 text-slate-700 hover:bg-slate-200"
+                  onClick={() => {
+                    setQuery(d.query);
+                    box.current?.focus();
+                  }}
                 >
-                  {profileLabel(p)}
+                  {d.label}
                 </button>
               ))}
-              <span className="text-xs text-slate-500">
-                {image ? "Images are always read by the vision model." : profileHelp(profile)}
-              </span>
+              <button title={IMAGE_DEMO.query} className="chip bg-violet-100 text-violet-800 hover:bg-violet-200" onClick={loadImageDemo}>
+                Image
+              </button>
             </div>
-          )}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-slate-500">Try an example:</span>
-            {DEMOS.map((d) => (
+          </div>
+
+          <div aria-live="polite" className="space-y-4">
+            {busy && <Thinking />}
+            {err && !busy && <ErrorBox err={err} />}
+            {res && !busy && <AnswerCard res={res} accept={accept} image={res.route === "vision" ? sentImage : null} />}
+            {!busy && byProfile.fast && byProfile.economy && (
+              <ProfileCompare fast={byProfile.fast} economy={byProfile.economy} />
+            )}
+          </div>
+        </section>
+
+        <section className="space-y-4">
+          <div className="flex flex-wrap gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1" role="group" aria-label="Panels">
+            {PANELS.map((p) => (
               <button
-                key={d.label}
-                title={d.query}
-                className="chip bg-slate-100 text-slate-700 hover:bg-slate-200"
-                onClick={() => {
-                  setQuery(d.query);
-                  box.current?.focus();
-                }}
+                key={p.id}
+                type="button"
+                className="seg disabled:cursor-not-allowed disabled:opacity-40"
+                aria-pressed={panel === p.id}
+                disabled={p.needsAnswer && !res}
+                title={p.needsAnswer && !res ? "Ask a question first" : undefined}
+                onClick={() => setPanel(p.id)}
               >
-                {d.label}
+                {p.label}
               </button>
             ))}
-            <button title={IMAGE_DEMO.query} className="chip bg-violet-100 text-violet-800 hover:bg-violet-200" onClick={loadImageDemo}>
-              Image
-            </button>
           </div>
-        </div>
-
-        <div aria-live="polite" className="space-y-4">
-          {busy && <Thinking />}
-          {err && !busy && <ErrorBox err={err} />}
-          {res && !busy && <AnswerCard res={res} accept={accept} image={res.route === "vision" ? sentImage : null} />}
-          {!busy && byProfile.fast && byProfile.economy && (
-            <ProfileCompare fast={byProfile.fast} economy={byProfile.economy} />
+          {panel === "map" && <RouteMap res={res} busy={busy} profile={profile} />}
+          {panel === "how" && <HowItWorks cfg={cfg} />}
+          {panel === "estimate" && res?.router_probs && (
+            <div className="card">
+              <h3 className="text-sm font-semibold">Router estimate: chance each route gets it right</h3>
+              <p className="mb-2 text-xs text-slate-500">
+                Cheapest first. NeuroRoute takes the first route at or above the dashed line; the chosen one is blue.
+              </p>
+              <RouterProbs probs={res.router_probs} tau={cfg?.tau ?? 0.8} chosen={res.route} />
+            </div>
           )}
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        {!res && <HowItWorks cfg={cfg} />}
-        {res?.router_probs && (
-          <div className="card">
-            <h3 className="text-sm font-semibold">Router estimate: chance each route gets it right</h3>
-            <p className="mb-2 text-xs text-slate-500">
-              Cheapest first. NeuroRoute takes the first route at or above the dashed line; the chosen one is blue.
+          {panel === "estimate" && res && !res.router_probs && (
+            <p className="card text-sm text-slate-600">No router estimate: this answer did not go through the router (forced route, image or cache).</p>
+          )}
+          {panel === "steps" && res && (
+            <div className="card">
+              <h3 className="mb-3 text-sm font-semibold">Every step it took</h3>
+              <RouteTimeline steps={res.steps} />
+            </div>
+          )}
+          {cfg && (
+            <p className="text-xs text-slate-500">
+              Router: <b>{cfg.router}</b> · bar τ = {cfg.tau} · confidence {cfg.calibrated ? "calibrated" : "not calibrated"} · accept
+              at {Math.round(100 * accept)}%
             </p>
-            <RouterProbs probs={res.router_probs} tau={cfg?.tau ?? 0.8} chosen={res.route} />
-          </div>
-        )}
-        {res && (
-          <div className="card">
-            <h3 className="mb-3 text-sm font-semibold">Every step it took</h3>
-            <RouteTimeline steps={res.steps} />
-          </div>
-        )}
-        {cfg && (
-          <p className="text-xs text-slate-500">
-            Router: <b>{cfg.router}</b> · bar τ = {cfg.tau} · confidence {cfg.calibrated ? "calibrated" : "not calibrated"} · accept
-            at {Math.round(100 * accept)}%
-          </p>
-        )}
-      </section>
+          )}
+        </section>
+      </div>
     </div>
   );
 }

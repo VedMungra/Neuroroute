@@ -85,6 +85,7 @@ describe("Playground", () => {
     render(<Playground />);
     expect(await screen.findByText(/Router:/)).toHaveProperty("textContent", expect.stringContaining("knn"));
     expect(screen.getByTestId("how-it-works")).toBeTruthy(); // guidance before the first answer
+    expect(screen.getByRole("button", { name: "Steps" })).toHaveProperty("disabled", true); // needs an answer
 
     await ask("What is the capital of Australia?");
     expect(await screen.findByText("Canberra")).toBeTruthy();
@@ -101,6 +102,9 @@ describe("Playground", () => {
     // Complexity estimate, the planned graph, and the skipped check described without NaN.
     expect(screen.getByText("complexity: easy")).toBeTruthy();
     expect(screen.getByTestId("planned-path").textContent).toContain("small → large → top_rag_web");
+    expect(screen.getByTestId("route-map")).toBeTruthy(); // the answer opens on its route map
+    fireEvent.click(screen.getByRole("button", { name: "Steps" }));
+    expect(screen.getByRole("button", { name: "Steps" }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText(/sampling and verifier skipped \(router p 0\.90 ≥ 0\.80\) · answer check passed/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("NaN");
 

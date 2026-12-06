@@ -1,12 +1,95 @@
 @import "tailwindcss";
 
+/* Plain dark theme. The pages use Tailwind's slate scale and pastel status tints; they
+   are remapped here, once, so every page turns dark without rewriting its classes:
+   - slate runs dark to light (slate-50 is a dark surface, slate-900 near-white text),
+   - each status hue's 50-200 stops become translucent tints and its 700-950 stops light text.
+   The 300-600 stops (solid buttons, dots, borders that should stand out) keep their values. */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+
+  --color-slate-50: #17181b;
+  --color-slate-100: #1c1d21;
+  --color-slate-200: #2a2c31;
+  --color-slate-300: #383a40;
+  --color-slate-400: #5f626b;
+  --color-slate-500: #8b8f98;
+  --color-slate-600: #a9adb5;
+  --color-slate-700: #c8cbd1;
+  --color-slate-800: #e1e3e7;
+  --color-slate-900: #f0f1f3;
+  --color-slate-950: #f8f9fa;
+
+  --color-rose-50: color-mix(in oklab, var(--color-rose-500) 10%, transparent);
+  --color-rose-100: color-mix(in oklab, var(--color-rose-500) 18%, transparent);
+  --color-rose-200: color-mix(in oklab, var(--color-rose-500) 32%, transparent);
+  --color-rose-700: var(--color-rose-300);
+  --color-rose-800: var(--color-rose-300);
+  --color-rose-900: color-mix(in oklab, var(--color-rose-300) 60%, white);
+
+  --color-amber-50: color-mix(in oklab, var(--color-amber-500) 10%, transparent);
+  --color-amber-100: color-mix(in oklab, var(--color-amber-500) 18%, transparent);
+  --color-amber-200: color-mix(in oklab, var(--color-amber-500) 32%, transparent);
+  --color-amber-700: var(--color-amber-300);
+  --color-amber-800: var(--color-amber-300);
+  --color-amber-900: color-mix(in oklab, var(--color-amber-300) 60%, white);
+
+  --color-emerald-50: color-mix(in oklab, var(--color-emerald-500) 10%, transparent);
+  --color-emerald-100: color-mix(in oklab, var(--color-emerald-500) 18%, transparent);
+  --color-emerald-200: color-mix(in oklab, var(--color-emerald-500) 32%, transparent);
+  --color-emerald-700: var(--color-emerald-300);
+  --color-emerald-800: var(--color-emerald-300);
+  --color-emerald-900: color-mix(in oklab, var(--color-emerald-300) 60%, white);
+
+  --color-lime-50: color-mix(in oklab, var(--color-lime-500) 10%, transparent);
+  --color-lime-100: color-mix(in oklab, var(--color-lime-500) 18%, transparent);
+  --color-lime-200: color-mix(in oklab, var(--color-lime-500) 32%, transparent);
+  --color-lime-700: var(--color-lime-300);
+  --color-lime-800: var(--color-lime-300);
+  --color-lime-900: color-mix(in oklab, var(--color-lime-300) 60%, white);
+
+  --color-sky-50: color-mix(in oklab, var(--color-sky-500) 10%, transparent);
+  --color-sky-100: color-mix(in oklab, var(--color-sky-500) 18%, transparent);
+  --color-sky-200: color-mix(in oklab, var(--color-sky-500) 32%, transparent);
+  --color-sky-700: var(--color-sky-300);
+  --color-sky-800: var(--color-sky-300);
+  --color-sky-900: color-mix(in oklab, var(--color-sky-300) 60%, white);
+
+  --color-violet-50: color-mix(in oklab, var(--color-violet-500) 10%, transparent);
+  --color-violet-100: color-mix(in oklab, var(--color-violet-500) 18%, transparent);
+  --color-violet-200: color-mix(in oklab, var(--color-violet-500) 32%, transparent);
+  --color-violet-700: var(--color-violet-300);
+  --color-violet-800: var(--color-violet-300);
+  --color-violet-900: color-mix(in oklab, var(--color-violet-300) 60%, white);
+
+  --color-blue-50: color-mix(in oklab, var(--color-blue-500) 10%, transparent);
+  --color-blue-100: color-mix(in oklab, var(--color-blue-500) 18%, transparent);
+  --color-blue-200: color-mix(in oklab, var(--color-blue-500) 32%, transparent);
+  --color-blue-700: var(--color-blue-300);
+  --color-blue-800: var(--color-blue-300);
+  --color-blue-900: color-mix(in oklab, var(--color-blue-300) 60%, white);
+  --color-blue-950: color-mix(in oklab, var(--color-blue-300) 40%, white);
+
+  --color-teal-100: color-mix(in oklab, var(--color-teal-500) 18%, transparent);
+  --color-teal-900: color-mix(in oklab, var(--color-teal-300) 60%, white);
+  --color-orange-100: color-mix(in oklab, var(--color-orange-500) 18%, transparent);
+  --color-orange-900: color-mix(in oklab, var(--color-orange-300) 60%, white);
+  --color-indigo-100: color-mix(in oklab, var(--color-indigo-500) 18%, transparent);
+  --color-indigo-800: var(--color-indigo-300);
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: #0e0f11;
+  color: var(--color-slate-900);
 }
 
 .card {
-  @apply rounded-xl border border-slate-200 bg-white p-5 shadow-sm;
+  @apply rounded-xl border border-slate-200 bg-slate-50 p-5;
 }
 .chip {
   @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium;
@@ -14,13 +97,79 @@
 .btn {
   @apply inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
 }
+/* The main action: one solid accent, no gradient. */
+.btn-primary {
+  @apply text-white;
+  background-color: #2563eb;
+}
+.btn-primary:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+.btn-ghost {
+  @apply border border-slate-300 bg-transparent text-slate-800 hover:bg-slate-100;
+}
+.field {
+  @apply rounded-lg border border-slate-300 bg-[#0e0f11] text-slate-900 placeholder:text-slate-500;
+}
+/* Segmented buttons that switch a panel. */
+.seg {
+  @apply rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900;
+}
+.seg[aria-pressed="true"],
+.seg[aria-selected="true"] {
+  @apply bg-slate-200 text-slate-950;
+}
 
 /* Keyboard users see where they are; mouse clicks don't draw a ring. */
 a:focus-visible,
 button:focus-visible,
 select:focus-visible,
 summary:focus-visible,
-input:focus-visible {
-  outline: 2px solid #2563eb;
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #60a5fa;
   outline-offset: 2px;
+}
+
+/* Route map: the answer's path draws itself, node by node. */
+@keyframes route-draw {
+  from {
+    stroke-dashoffset: 1000;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes node-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.45;
+  }
+}
+/* Every path on the map is shorter than 1000 units, so one 1000-long dash draws it whole. */
+.route-seg {
+  stroke-dasharray: 1000;
+  stroke-dashoffset: 1000;
+  animation: route-draw 0.45s ease-out forwards;
+}
+.route-node {
+  transition: opacity 0.4s ease;
+}
+.route-pulse {
+  animation: node-pulse 1.2s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .route-seg {
+    animation: none;
+    stroke-dashoffset: 0;
+  }
+  .route-pulse {
+    animation: none;
+  }
+  .route-dot {
+    display: none;
+  }
 }

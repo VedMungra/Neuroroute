@@ -13,6 +13,7 @@ import {
 import { ApiError, api, ms, pct } from "../api";
 import { routeName, routeOrder } from "../labels";
 import type { Benchmark } from "../types";
+import { TOOLTIP } from "../chartTheme";
 
 const LABELS: Record<string, string> = {
   always_small: "Always small",
@@ -23,11 +24,11 @@ const LABELS: Record<string, string> = {
   oracle: "Oracle (upper bound)",
 };
 const COLORS: Record<string, string> = {
-  always_small: "#64748b",
-  fixed: "#dc2626",
-  knn: "#d97706",
-  oracle: "#16a34a",
-  neuroroute: "#1d4ed8",
+  always_small: "#94a3b8",
+  fixed: "#f87171",
+  knn: "#fbbf24",
+  oracle: "#4ade80",
+  neuroroute: "#60a5fa",
 };
 
 /** Two honest readings of the headline: the result without current events (the fixed
@@ -193,7 +194,7 @@ export default function BenchmarkPage() {
           <h3 className="mb-2 text-sm font-semibold">Cost vs accuracy (τ sweep)</h3>
           <ResponsiveContainer width="100%" height={340}>
             <ComposedChart margin={{ left: 0, right: 20, top: 10, bottom: 20 }}>
-              <CartesianGrid stroke="#e2e8f0" />
+              <CartesianGrid stroke="#242c3b" />
               <XAxis
                 type="number"
                 dataKey="x"
@@ -202,9 +203,9 @@ export default function BenchmarkPage() {
                 domain={["auto", "auto"]}
               />
               <YAxis type="number" dataKey="y" unit="%" fontSize={11} domain={["auto", "auto"]} />
-              <Tooltip formatter={(v) => Number(v).toFixed(3)} />
+              <Tooltip formatter={(v) => Number(v).toFixed(3)} contentStyle={TOOLTIP} />
               <Legend verticalAlign="top" height={30} wrapperStyle={{ fontSize: 11 }} />
-              <Line data={sweep} dataKey="y" name="NeuroRoute τ sweep" stroke="#2563eb" dot={{ r: 3 }} type="monotone" />
+              <Line data={sweep} dataKey="y" name="NeuroRoute τ sweep" stroke="#93c5fd" dot={{ r: 3 }} type="monotone" />
               {points.map((p) => (
                 <Scatter key={p.k} data={[p]} name={LABELS[p.k]} fill={COLORS[p.k]} shape={p.k === "oracle" ? "star" : p.k === "fixed" ? "diamond" : "circle"} />
               ))}

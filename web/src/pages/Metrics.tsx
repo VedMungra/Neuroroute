@@ -4,6 +4,7 @@ import { api, ms, pct, usd } from "../api";
 import { StatCard } from "../components/Widgets";
 import { routeName, routeOrder } from "../labels";
 import type { Metrics } from "../types";
+import { TOOLTIP } from "../chartTheme";
 
 export default function MetricsPage() {
   const [m, setM] = useState<Metrics | null>(null);
@@ -79,11 +80,11 @@ export default function MetricsPage() {
         <p className="mb-3 text-xs text-slate-500">Share of answered questions per route. Cheap routes on the left.</p>
         <ResponsiveContainer width="100%" height={260}>
           <BarChart data={mix} margin={{ left: 0, right: 10 }}>
-            <CartesianGrid vertical={false} stroke="#e2e8f0" />
+            <CartesianGrid vertical={false} stroke="#242c3b" />
             <XAxis dataKey="route" fontSize={11} interval={0} angle={-20} textAnchor="end" height={60} />
             <YAxis unit="%" fontSize={12} />
-            <Tooltip formatter={(v) => `${Number(v).toFixed(1)}%`} />
-            <Bar dataKey="share" fill="#2563eb" radius={[4, 4, 0, 0]} />
+            <Tooltip formatter={(v) => `${Number(v).toFixed(1)}%`} contentStyle={TOOLTIP} cursor={{ fill: "rgb(255 255 255 / 0.04)" }} />
+            <Bar dataKey="share" fill="#3b82f6" radius={[4, 4, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </div>

@@ -67,10 +67,6 @@ export default function App() {
               </a>
             ))}
           </nav>
-          <span className="ml-auto hidden items-center gap-2 text-xs text-slate-500 lg:flex">
-            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-            cheapest path that is still likely to be right
-          </span>
         </div>
       </header>
       <main id="main" className="mx-auto w-full max-w-6xl flex-1 px-3 py-5 sm:px-4 sm:py-6">

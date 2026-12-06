@@ -154,7 +154,7 @@ describe("Playground", () => {
     render(<Playground />);
     await ask("Who won the most recent F1 title?");
     expect(await screen.findByText(/daily budget/)).toBeTruthy();
-    expect(screen.getByRole("alert").textContent).toContain("Questions asked before still work from the cache");
+    expect(screen.getByRole("alert").textContent).toContain("Cached questions still work");
     expect(screen.queryByTestId("answer")).toBeNull();
   });
 
@@ -185,7 +185,7 @@ describe("Playground", () => {
     await ask("Hard one");
     const card = await screen.findByTestId("answer");
     expect(card.textContent).toContain(
-      "NeuroRoute started with the small model with document search, was not confident enough, and escalated once",
+      "Started with the small model with document search, escalated once; answered by the large model",
     );
     expect(card.textContent).toContain("treat this answer with care");
     expect(card.textContent).toContain("below the 75% bar");
@@ -222,7 +222,7 @@ describe("Playground", () => {
 
     const card = await screen.findByTestId("answer");
     expect(card.textContent).toContain("Claude Haiku (vision)");
-    expect(card.textContent).toContain("An image was attached, so NeuroRoute sent it to Claude Haiku");
+    expect(card.textContent).toContain("Read by Claude Haiku (vision).");
     expect(screen.getByAltText("The image you sent")).toBeTruthy();
     expect(screen.getByText("complexity: vision")).toBeTruthy();
     const call = f.mock.calls.find(([u]) => u === "/v1/answer");

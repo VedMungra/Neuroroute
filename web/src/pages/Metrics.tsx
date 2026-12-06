@@ -45,8 +45,7 @@ export default function MetricsPage() {
       <div>
         <h1 className="text-lg font-semibold">Metrics</h1>
         <p className="text-sm text-slate-600">
-          Live numbers from the last {m.requests.toLocaleString("en-US")} requests to this server, updated every 5 seconds.
-          Costs include model calls and web search fees.
+          Last {m.requests.toLocaleString("en-US")} requests, live. Costs include web search fees.
         </p>
       </div>
       {m.benchmark_headline && (

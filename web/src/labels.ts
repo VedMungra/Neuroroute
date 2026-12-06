@@ -44,13 +44,13 @@ export const MODE_LABELS: Record<string, string> = {
 };
 
 export const MODE_HELP: Record<string, string> = {
-  auto: "The router picks the cheapest route likely to be right, checks the answer and escalates only if needed.",
-  fixed: "What most apps do: every question goes to the large model with document search. Use it to compare cost.",
+  auto: "Cheapest route likely to be right; escalates if unsure.",
+  fixed: "Always the large model with documents, for comparison.",
 };
 
 export const modeLabel = (m: string) => MODE_LABELS[m] ?? routeName(m);
 export const modeHelp = (m: string) =>
-  MODE_HELP[m] ?? `Always uses ${routeName(m).toLowerCase()}, with no confidence check. Useful for comparing routes.`;
+  MODE_HELP[m] ?? `Always ${routeName(m).toLowerCase()}, no checks.`;
 
 export const COMPLEXITY_STYLE: Record<string, string> = {
   easy: "bg-emerald-100 text-emerald-800",
@@ -60,10 +60,10 @@ export const COMPLEXITY_STYLE: Record<string, string> = {
 };
 
 export const COMPLEXITY_HELP: Record<string, string> = {
-  easy: "The small model alone is predicted to get this right",
-  moderate: "Needs documents, web search or the large model, and the router is confident about which",
-  "high-risk": "The router is unsure, so the answer gets the full confidence check",
-  vision: "An image is attached, so vision processing is required: a model that reads images answers",
+  easy: "Small model alone should get it right",
+  moderate: "Needs documents, web search or the large model",
+  "high-risk": "Router unsure: full confidence check",
+  vision: "Image: read by a vision model",
 };
 
 export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp", "image/gif"];
@@ -75,8 +75,8 @@ const PROFILE_LABELS: Record<string, string> = {
   economy: "Economy (DeepInfra)",
 };
 const PROFILE_HELP: Record<string, string> = {
-  fast: "Quickest replies. The default.",
-  economy: "The same models on a cheaper host: about 80% less per question, but 3 to 7 times slower.",
+  fast: "Fastest. Default.",
+  economy: "About 80% cheaper, 3–7× slower.",
 };
 export const profileLabel = (p: string) => PROFILE_LABELS[p] ?? p;
 export const profileHelp = (p: string) => PROFILE_HELP[p] ?? "";

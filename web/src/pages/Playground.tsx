@@ -49,30 +49,30 @@ const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} M
 
 /** One or two plain sentences on what happened, for people who don't read the timeline. */
 export function summarize(res: Answer): string {
-  if (res.cached) return "Served from the cache: this question was answered recently, so it cost nothing this time.";
+  if (res.cached) return "From the cache: no cost.";
   if (res.route === "vision")
     return res.low_confidence
-      ? "An image was attached, so Claude Haiku, which can read images, answered. The answer did not pass the free check, so treat it with care."
-      : "An image was attached, so NeuroRoute sent it to Claude Haiku, which can read images. The learned router scores text questions only.";
+      ? "Read by Claude Haiku (vision). It failed the answer check: treat this answer with care."
+      : "Read by Claude Haiku (vision).";
   const by = routePhrase(res.final_route);
   const out: string[] = [];
   if (res.mode === "auto") {
     out.push(
       res.escalations > 0
-        ? `NeuroRoute started with ${routePhrase(res.route)}, was not confident enough, and escalated ${
+        ? `Started with ${routePhrase(res.route)}, escalated ${
             res.escalations === 1 ? "once" : `${res.escalations} times`
-          }; the answer came from ${by}.`
+          }; answered by ${by}.`
         : `Answered by ${by}.`,
     );
-    if (res.low_confidence) out.push("Confidence stayed below the bar even after checking, so treat this answer with care.");
-    else if (res.complexity === "high-risk") out.push("The router was unsure, so the answer was double-checked before it was returned.");
-    else if (res.escalations === 0) out.push("The router was confident, so one answer and a free check were enough.");
+    if (res.low_confidence) out.push("Still below the confidence bar: treat this answer with care.");
+    else if (res.complexity === "high-risk") out.push("The router was unsure, so it was double-checked.");
+    else if (res.escalations === 0) out.push("The router was confident: one answer, free check.");
   } else if (res.mode === "fixed") {
-    out.push(`Baseline mode: answered by ${by}, with no routing and no checks.`);
+    out.push(`Baseline: ${by}, no routing or checks.`);
   } else {
-    out.push(`Forced route: answered by ${by}, with no checks.`);
+    out.push(`Forced route: ${by}, no checks.`);
   }
-  if (res.fallback) out.push("A provider was unavailable, so a backup model answered.");
+  if (res.fallback) out.push("A provider was down, so a backup model answered.");
   return out.join(" ");
 }
 
@@ -141,9 +141,8 @@ function ProfileCompare({ fast, economy }: { fast: Answer; economy: Answer }) {
       </table>
       <p className="text-xs text-slate-500">
         {saved != null && slower != null
-          ? `Economy cost ${Math.round(100 * Math.abs(saved))}% ${saved >= 0 ? "less" : "more"} and took ${slower.toFixed(1)}× as long. ` +
-            "Routing, tools and checks are the same; only the host serving the small and large models differs."
-          : "One of these came from the cache, so its cost and time are not comparable. Ask a new question to compare."}
+          ? `Economy cost ${Math.round(100 * Math.abs(saved))}% ${saved >= 0 ? "less" : "more"} and took ${slower.toFixed(1)}× as long.`
+          : "One came from the cache, so they can't be compared."}
       </p>
     </div>
   );
@@ -214,10 +213,8 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
       ) : (
         <p className="text-xs text-slate-500">
           {res.route === "vision"
-            ? `Confidence: not scored. One model reads the image, so there is no second opinion; the free answer check ${
-                res.low_confidence ? "failed" : "passed"
-              }.`
-            : "Confidence: not checked (fixed and forced modes give one answer)."}
+            ? `Confidence: not scored (one vision model); answer check ${res.low_confidence ? "failed" : "passed"}.`
+            : "Confidence: not checked in this mode."}
         </p>
       )}
 
@@ -275,11 +272,11 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
 function ErrorBox({ err }: { err: Failure }) {
   const hint =
     err.status === 429
-      ? "The demo's spending or rate limit was reached. Questions asked before still work from the cache; new ones work again later."
+      ? "Limit reached. Cached questions still work; try new ones later."
       : err.status === 503
-        ? "A model provider is not responding. Try again in a minute."
+        ? "A model provider isn't responding. Try again shortly."
         : err.status === 413 || err.status === 415
-          ? "Record again in the browser, or send a smaller audio file."
+          ? "Record again, or send a smaller file."
           : null;
   return (
     <div className="card border-rose-200 bg-rose-50 text-sm text-rose-800" role="alert">
@@ -312,9 +309,6 @@ function Hero() {
     <section className="card flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">The cheapest path that is still likely to be right</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Each question gets its own path through models and tools, is checked, and escalates only when needed.
-        </p>
       </div>
       <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4 lg:shrink-0">
         {HERO_STATS.map(([value, label]) => (
@@ -335,7 +329,6 @@ function Thinking() {
       <span className="h-4 w-4 animate-spin rounded-full border-2 border-blue-500 border-t-transparent" />
       <div>
         <div className="font-medium text-slate-800">Choosing a route and answering…</div>
-        <div className="text-xs">Usually under 2 seconds; questions that get double-checked take longer.</div>
       </div>
     </div>
   );
@@ -344,13 +337,10 @@ function Thinking() {
 function HowItWorks({ cfg }: { cfg: AppConfig | null }) {
   const tau = cfg?.tau ?? 0.8;
   const steps: [string, string][] = [
-    ["Estimate", "The router predicts how likely each route is to answer your question correctly."],
-    [
-      "Choose",
-      `It takes the cheapest route at or above the bar (τ = ${tau}): the small model alone, or with documents, web search or a calculator, or the large model.`,
-    ],
-    ["Check", "The answer is checked. When the router was unsure, it gets extra samples and a second opinion from another model."],
-    ["Escalate or stop", "If confidence is still too low, a stronger model tries, within $0.01 and 20 seconds per question."],
+    ["Estimate", "Predicts each route's chance of being right."],
+    ["Choose", `Takes the cheapest route at or above τ = ${tau}.`],
+    ["Check", "Checks the answer; unsure ones get extra samples and a second opinion."],
+    ["Escalate or stop", "Low confidence: a stronger model tries, within $0.01 and 20 s."],
   ];
   return (
     <div className="card space-y-4" data-testid="how-it-works">
@@ -366,10 +356,6 @@ function HowItWorks({ cfg }: { cfg: AppConfig | null }) {
           </li>
         ))}
       </ol>
-      <p className="border-t border-slate-100 pt-3 text-xs text-slate-500">
-        After you ask, this side shows the router's estimate for every route and each step it took, with its model, tokens,
-        cost and time.
-      </p>
     </div>
   );
 }
@@ -516,10 +502,6 @@ export default function Playground() {
         <section className="space-y-4">
           <div>
             <h2 className="text-lg font-semibold">Ask a question</h2>
-            <p className="text-sm text-slate-600">
-              NeuroRoute picks the cheapest model and tools likely to get it right, checks the answer, and calls a stronger
-              model only when it has to.
-            </p>
           </div>
           <div
             className={`card space-y-3 ${dragging ? "border-blue-400 ring-2 ring-blue-100" : ""}`}
@@ -638,8 +620,8 @@ export default function Playground() {
             </div>
             <p className="text-xs text-slate-500">
               {image
-                ? "An image is attached, so NeuroRoute uses the vision route: Claude Haiku reads it. Remove the image to choose a mode."
-                : `${modeHelp(mode)} You can also paste or drop an image.`}
+                ? "Image attached: read by the vision model."
+                : modeHelp(mode)}
             </p>
             {profiles.length > 1 && (
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Serving profile">
@@ -715,7 +697,7 @@ export default function Playground() {
             <div className="card">
               <h3 className="text-sm font-semibold">Router estimate: chance each route gets it right</h3>
               <p className="mb-2 text-xs text-slate-500">
-                Cheapest first. NeuroRoute takes the first route at or above the dashed line; the chosen one is blue.
+                Cheapest first; the first route past the dashed line is chosen (blue).
               </p>
               <RouterProbs probs={res.router_probs} tau={cfg?.tau ?? 0.8} chosen={res.route} />
             </div>

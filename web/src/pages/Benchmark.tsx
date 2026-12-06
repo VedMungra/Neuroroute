@@ -76,11 +76,9 @@ function WebSearchFees({ ws }: { ws: NonNullable<NonNullable<Benchmark["breakdow
     <div className="card text-sm md:col-span-2" data-testid="web-search-fees">
       <h3 className="mb-1 font-semibold">Web search fees</h3>
       <p className="text-slate-600">
-        The costs on this page count model tokens only. Retrieval searches our own index and has no fee; web search
-        calls Tavily, free for {ws.free_per_month.toLocaleString("en-US")} searches a month, then $
-        {ws.usd_per_search.toFixed(3)} a search. NeuroRoute searched on {nr.questions} of {nr.n} questions: at the
-        paid rate that is <b>${withFees(nr).toFixed(6)}</b> a question, against <b>${withFees(fx).toFixed(6)}</b> for
-        the fixed pipeline, which never searches.
+        Costs above are model tokens only. Web search (Tavily): {ws.free_per_month.toLocaleString("en-US")} free a month, then $
+        {ws.usd_per_search.toFixed(3)} each. NeuroRoute searched on {nr.questions} of {nr.n} questions:{" "}
+        <b>${withFees(nr).toFixed(6)}</b> a question with fees, vs <b>${withFees(fx).toFixed(6)}</b> for the fixed pipeline.
       </p>
     </div>
   );
@@ -123,8 +121,7 @@ export default function BenchmarkPage() {
       <div>
         <h1 className="text-lg font-semibold">Benchmark</h1>
         <p className="text-sm text-slate-600">
-          NeuroRoute against a fixed pipeline that sends every question to the large model with document search, on{" "}
-          {b.n_test} questions that no part of the design saw. Every number below comes from that one run.
+          NeuroRoute vs a fixed pipeline (large model + documents) on {b.n_test} unseen questions.
         </p>
       </div>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="benchmark-summary">

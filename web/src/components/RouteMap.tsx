@@ -167,8 +167,7 @@ export default function RouteMap({ res, busy, profile }: { res: Answer | null; b
         </g>
       </svg>
       <p className="text-xs text-slate-500">
-        Blue outline: this answer's path. The small and large models run on Groq (fast) or DeepInfra (economy); Claude Haiku 5.5
-        verifies, reads images and is the last rung.
+        Blue: this answer's path.
       </p>
     </div>
   );

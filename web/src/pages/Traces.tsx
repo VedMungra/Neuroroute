@@ -151,9 +151,7 @@ export default function Traces() {
       <div className={sel ? "hidden lg:block" : ""}>
         <h1 className="text-lg font-semibold">Traces</h1>
         <p className="text-sm text-slate-600">
-          The questions you asked from this browser, newest first, with the route each took, its confidence, cost and
-          time. Other visitors' questions stay private. Updates every 5 seconds.
-          Select one to see each step.
+          Your questions from this browser, newest first. Select one to see its steps.
         </p>
       </div>
       <div className="grid items-start gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">

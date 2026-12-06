@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NeuroRoute: cost-aware routing with confidence-gated escalation</title>
+<meta name="description" content="NeuroRoute is a self-optimizing AI inference system: a learned router picks the cheapest model-and-tool path likely to be right, and escalates only when confidence is low.">
+<style>
+  :root {
+    --paper: #F7F6F2;
+    --paper-2: #EFEDE6;
+    --ink: #141413;
+    --ink-2: #4A4944;
+    --ink-3: #7A7870;
+    --rule: #D8D5CC;
+    --rule-strong: #B9B5A9;
+    --accent: #C85A17;
+    --accent-soft: #F3E3D7;
+    --ok: #2F6B3F;
+    --ok-soft: #E2EDE3;
+    --mono: "JetBrains Mono", "IBM Plex Mono", ui-monospace, "Cascadia Code", Consolas, monospace;
+    --sans: "Inter", "Helvetica Neue", Helvetica, Arial, system-ui, sans-serif;
+    --max: 1120px;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--sans); -webkit-font-smoothing: antialiased; }
+  a { color: inherit; text-underline-offset: 3px; }
+  a:focus-visible, button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .wrap { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  .mono { font-family: var(--mono); }
+  .label { font: 500 11px/1.4 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); }
+  hr { border: 0; border-top: 1px solid var(--rule); margin: 0; }
+
+  /* Header */
+  header.top { border-bottom: 1px solid var(--ink); }
+  header.top .wrap { display: flex; align-items: center; gap: 24px; height: 56px; }
+  .brand { font-weight: 700; letter-spacing: -.01em; text-decoration: none; display: flex; align-items: center; gap: 10px; }
+  .brand svg { display: block; }
+  nav.links { margin-left: auto; display: flex; gap: 20px; font-size: 14px; }
+  nav.links a { text-decoration: none; color: var(--ink-2); }
+  nav.links a:hover { color: var(--ink); text-decoration: underline; }
+
+  /* Hero */
+  .hero { padding: 72px 0 56px; border-bottom: 1px solid var(--rule); }
+  .hero-grid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 56px; align-items: end; }
+  .hero h1 { font-size: clamp(40px, 6vw, 72px); line-height: 1; letter-spacing: -.035em; margin: 12px 0 24px; font-weight: 700; }
+  .hero p.lede { font-size: 19px; line-height: 1.55; color: var(--ink-2); max-width: 36em; margin: 0; }
+  .results { border-top: 2px solid var(--ink); }
+  .results dl { margin: 0; }
+  .results .row { display: grid; grid-template-columns: 170px 1fr; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); align-items: baseline; }
+  .results dt { font: 600 30px/1 var(--mono); letter-spacing: -.02em; white-space: nowrap; }
+  .results dd { margin: 0; color: var(--ink-2); font-size: 14px; }
+  .results .note { font-size: 12px; color: var(--ink-3); padding-top: 12px; }
+
+  section { padding: 72px 0; border-bottom: 1px solid var(--rule); }
+  .sec-head { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 32px; margin-bottom: 36px; }
+  .sec-head h2 { font-size: 28px; line-height: 1.15; letter-spacing: -.02em; margin: 0 0 10px; }
+  .sec-head p { margin: 0; color: var(--ink-2); max-width: 44em; }
+
+  /* Simulator */
+  .sim { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr); border: 1px solid var(--ink); background: #FCFBF8; }
+  .sim-in { padding: 24px; border-right: 1px solid var(--ink); }
+  .sim-out { padding: 24px; min-height: 520px; }
+  .samples { display: grid; gap: 8px; margin: 12px 0 20px; }
+  .sample { text-align: left; font: 14px/1.4 var(--sans); background: transparent; border: 1px solid var(--rule-strong); padding: 10px 12px; cursor: pointer; color: var(--ink); display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+  .sample:hover { border-color: var(--ink); }
+  .sample[aria-pressed="true"] { border-color: var(--ink); background: var(--paper-2); }
+  .sample .tag { font: 11px var(--mono); color: var(--ink-3); white-space: nowrap; }
+  form.own { display: flex; gap: 8px; }
+  form.own input { flex: 1; min-width: 0; font: 14px var(--sans); padding: 10px 12px; border: 1px solid var(--rule-strong); background: #fff; color: var(--ink); }
+  .btn { font: 600 14px var(--sans); padding: 10px 16px; border: 1px solid var(--ink); background: var(--ink); color: var(--paper); cursor: pointer; }
+  .btn:hover { background: #2a2a28; }
+  .err { color: var(--accent); font-size: 13px; min-height: 18px; margin-top: 6px; }
+  .disclaimer { margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--ink-3); }
+
+  .q { font-size: 17px; font-weight: 600; margin: 6px 0 18px; }
+  .prims { display: grid; grid-template-columns: repeat(5, 1fr); border: 1px solid var(--rule-strong); margin-bottom: 22px; }
+  .prim { padding: 10px 8px; font: 11px/1.3 var(--mono); text-align: center; color: var(--ink-3); border-right: 1px solid var(--rule); transition: background .25s, color .25s; }
+  .prim:last-child { border-right: 0; }
+  .prim.on { background: var(--ink); color: var(--paper); }
+  .prim.esc { background: var(--accent); color: #fff; }
+  ol.trace { list-style: none; margin: 0; padding: 0; border-left: 1px solid var(--rule-strong); }
+  ol.trace li { position: relative; padding: 0 0 16px 22px; opacity: 0; transform: translateY(4px); transition: opacity .3s, transform .3s; }
+  ol.trace li.shown { opacity: 1; transform: none; }
+  ol.trace li::before { content: ""; position: absolute; left: -5px; top: 7px; width: 9px; height: 9px; background: var(--paper); border: 1px solid var(--ink); }
+  ol.trace li.esc::before { background: var(--accent); border-color: var(--accent); }
+  ol.trace li.done::before { background: var(--ok); border-color: var(--ok); }
+  .step-k { font: 600 12px var(--mono); letter-spacing: .04em; text-transform: uppercase; }
+  .step-k .pill { font-weight: 500; text-transform: none; letter-spacing: 0; margin-left: 8px; padding: 1px 6px; border: 1px solid var(--rule-strong); }
+  li.esc .step-k { color: var(--accent); }
+  li.done .step-k { color: var(--ok); }
+  .step-v { font-size: 14px; color: var(--ink-2); }
+  .step-v code { font: 12.5px var(--mono); background: var(--paper-2); padding: 1px 5px; }
+  .meter { display: grid; grid-template-columns: 150px 1fr 70px; gap: 12px; align-items: center; font-size: 13px; margin-top: 8px; }
+  .bar { height: 8px; background: var(--paper-2); border: 1px solid var(--rule); position: relative; }
+  .bar span { position: absolute; inset: 0 auto 0 0; background: var(--ink); width: 0; transition: width .5s ease; }
+  .bar.fixed span { background: var(--rule-strong); }
+  .summary { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--rule); }
+
+  /* Pipeline vs learned routing */
+  .compare { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--ink); }
+  .compare > div { padding: 28px; }
+  .compare > div + div { border-left: 1px solid var(--ink); }
+  .compare h3 { margin: 6px 0 16px; font-size: 20px; letter-spacing: -.01em; }
+  .flow { font: 13px/1.9 var(--mono); margin: 0 0 18px; padding: 14px 16px; background: var(--paper-2); border: 1px solid var(--rule); white-space: pre-wrap; }
+  .flow .a { color: var(--accent); }
+  .compare ul { margin: 0; padding-left: 18px; color: var(--ink-2); font-size: 15px; }
+  .compare li { margin-bottom: 6px; }
+  table.primtab { width: 100%; border-collapse: collapse; margin-top: 40px; font-size: 14px; }
+  table.primtab th, table.primtab td { text-align: left; padding: 12px 10px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+  table.primtab th { font: 500 11px var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--ink); }
+  table.primtab td:first-child { font-weight: 600; white-space: nowrap; }
+  table.primtab td.mono { font-size: 12.5px; color: var(--ink-2); }
+
+  /* Notes */
+  .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-top: 1px solid var(--ink); }
+  .note-item { padding: 24px 28px 28px 0; border-bottom: 1px solid var(--rule); }
+  .note-item:nth-child(2n) { padding: 24px 0 28px 28px; border-left: 1px solid var(--rule); }
+  .note-item h3 { font-size: 17px; margin: 6px 0 8px; letter-spacing: -.01em; }
+  .note-item p { margin: 0; color: var(--ink-2); font-size: 15px; }
+
+  footer { padding: 36px 0 48px; }
+  footer .wrap { display: flex; flex-wrap: wrap; gap: 12px 28px; align-items: baseline; font-size: 14px; color: var(--ink-2); }
+  footer .brand { color: var(--ink); }
+
+  @media (max-width: 900px) {
+    .hero-grid, .sec-head, .sim, .compare, .notes { grid-template-columns: 1fr; }
+    .sim-in { border-right: 0; border-bottom: 1px solid var(--ink); }
+    .compare > div + div { border-left: 0; border-top: 1px solid var(--ink); }
+    .note-item, .note-item:nth-child(2n) { padding: 22px 0; border-left: 0; }
+    nav.links { display: none; }
+  }
+  @media (max-width: 520px) {
+    .prims { grid-template-columns: repeat(3, 1fr); }
+    .prim:nth-child(3) { border-right: 0; }
+    .prim:nth-child(-n+3) { border-bottom: 1px solid var(--rule); }
+    .meter { grid-template-columns: 110px 1fr 56px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    ol.trace li, .bar span, .prim { transition: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="NeuroRoute, top of page">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><rect x="1" y="1" width="20" height="20" fill="none" stroke="#141413" stroke-width="1.5"/><path d="M5 11h5l6-5M10 11l6 5" fill="none" stroke="#141413" stroke-width="1.5"/><rect x="14.5" y="14.5" width="3" height="3" fill="#C85A17"/></svg>
+      NeuroRoute
+    </a>
+    <nav class="links" aria-label="Sections">
+      <a href="#simulator">Simulator</a>
+      <a href="#how">How it works</a>
+      <a href="#tradeoffs">Trade-offs</a>
+      <a href="https://github.com/VedMungra/Neuroroute">GitHub</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="title" style="border-bottom:1px solid var(--rule)">
+    <div class="wrap hero-grid">
+      <div>
+        <div class="label">Self-optimizing AI inference</div>
+        <h1 id="title">NeuroRoute</h1>
+        <p class="lede">A learned router sends each question down the cheapest model-and-tool path that is likely to answer it correctly. It checks confidence and escalates to heavier models or more tools only when needed, instead of running every query through one fixed, expensive pipeline.</p>
+      </div>
+      <aside class="results" aria-label="Measured results">
+        <dl>
+          <div class="row"><dt>+9.5 pts</dt><dd>accuracy, compared with a fixed pipeline</dd></div>
+          <div class="row"><dt>−36%</dt><dd>cost, compared with the same fixed pipeline</dd></div>
+        </dl>
+        <div class="note">Measured results. Everything in the simulator below is illustrative routing logic.</div>
+      </aside>
+    </div>
+  </section>
+
+  <section id="simulator" aria-labelledby="sim-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">01 / Path inspector</div>
+        <div>
+          <h2 id="sim-title">Try a query</h2>
+          <p>Pick a sample question or type your own, then follow how NeuroRoute estimates it, takes the cheapest path first, checks confidence, and either returns early or escalates.</p>
+        </div>
+      </div>
+
+      <div class="sim">
+        <div class="sim-in">
+          <div class="label">Sample questions</div>
+          <div class="samples" id="samples"></div>
+          <div class="label" style="margin-bottom:8px">Or type your own</div>
+          <form class="own" id="own" novalidate>
+            <label for="own-q" class="label" style="position:absolute;left:-9999px">Your question</label>
+            <input id="own-q" type="text" maxlength="300" placeholder="e.g. What is 18% of 2,450?" autocomplete="off">
+            <button class="btn" type="submit">Route</button>
+          </form>
+          <div class="err" id="err" role="alert"></div>
+          <p class="disclaimer">Illustrative routing logic. Your own question is classified with a few simple keyword rules in this page, not the trained router, and the costs are relative units. The measured result is <span class="mono">+9.5 pts</span> accuracy and <span class="mono">−36%</span> cost against a fixed pipeline.</p>
+        </div>
+
+        <div class="sim-out" aria-live="polite">
+          <div class="label">Query</div>
+          <div class="q" id="q-text">Choose a question to inspect its path.</div>
+          <div class="prims" id="prims" aria-label="Primitives used">
+            <div class="prim" data-p="small">Small model</div>
+            <div class="prim" data-p="large">Large model</div>
+            <div class="prim" data-p="docs">Doc search</div>
+            <div class="prim" data-p="web">Web search</div>
+            <div class="prim" data-p="calc">Calculator</div>
+          </div>
+          <ol class="trace" id="trace"></ol>
+          <div class="summary" id="summary" hidden>
+            <div class="label">Relative cost (illustrative units)</div>
+            <div class="meter"><span>This path</span><div class="bar"><span id="bar-path"></span></div><span class="mono" id="v-path">0</span></div>
+            <div class="meter"><span>Fixed pipeline</span><div class="bar fixed"><span id="bar-fixed"></span></div><span class="mono" id="v-fixed">7.0</span></div>
+            <p class="step-v" id="sum-text" style="margin:12px 0 0"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="how" aria-labelledby="how-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">02 / How it works</div>
+        <div>
+          <h2 id="how-title">Fixed pipeline versus learned routing</h2>
+          <p>Both have the same primitives available. The difference is who decides which ones run, and when to stop.</p>
+        </div>
+      </div>
+
+      <div class="compare">
+        <div>
+          <div class="label">Baseline</div>
+          <h3>Fixed pipeline</h3>
+          <pre class="flow">query
+  → large model + document search
+  → answer</pre>
+          <ul>
+            <li>Every query pays for the heaviest path, including ones a small model answers correctly.</li>
+            <li>No web search or calculator unless they are wired into every request.</li>
+            <li>No signal for when an answer is weak, so nothing triggers a second attempt.</li>
+          </ul>
+        </div>
+        <div>
+          <div class="label">NeuroRoute</div>
+          <h3>Learned router + confidence check</h3>
+          <pre class="flow">query
+  → router: P(correct) for each path
+  → cheapest path with P ≥ <span class="mono">0.80</span>
+  → confidence check
+      ≥ <span class="mono">0.75</span>  return
+      &lt; <span class="mono">0.75</span>  <span class="a">escalate one rung</span></pre>
+          <ul>
+            <li>The router predicts, for each available path, how likely it is to answer correctly, and takes the cheapest one that clears the bar.</li>
+            <li>The answer is scored before it is returned. Weak answers move up to a heavier model or more tools.</li>
+            <li>Escalation is bounded: at most two extra rungs, within a per-request cost and time cap.</li>
+          </ul>
+        </div>
+      </div>
+
+      <table class="primtab">
+        <caption class="label" style="text-align:left;caption-side:top;padding-bottom:10px">Primitives</caption>
+        <thead><tr><th scope="col">Primitive</th><th scope="col">Used for</th><th scope="col">Typical position in a path</th></tr></thead>
+        <tbody>
+          <tr><td>Small model</td><td>Questions it is predicted to answer correctly on its own or with one tool</td><td class="mono">first attempt</td></tr>
+          <tr><td>Large model</td><td>Questions the small model is predicted to miss; the first escalation rung</td><td class="mono">first attempt or rung 1</td></tr>
+          <tr><td>Document search</td><td>Questions answered by a stored passage; retrieved passages go into the prompt</td><td class="mono">paired with either model</td></tr>
+          <tr><td>Web search</td><td>Recent events and facts newer than the models' training data</td><td class="mono">paired with the small model, or final rung</td></tr>
+          <tr><td>Calculator</td><td>Arithmetic: the model writes an expression and the calculator evaluates it exactly</td><td class="mono">paired with the small model</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="tradeoffs" aria-labelledby="trade-title">
+    <div class="wrap">
+      <div class="sec-head">
+        <div class="label">03 / Architecture notes</div>
+        <div>
+          <h2 id="trade-title">Trade-offs</h2>
+          <p>Where routing pays off, where it is fragile, and what keeps the worst case bounded.</p>
+        </div>
+      </div>
+      <div class="notes">
+        <article class="note-item">
+          <div class="label">Helps most</div>
+          <h3>Mixed traffic</h3>
+          <p>The savings come from questions a cheap path answers correctly. When most traffic is easy, most of it never touches the large model; when every query is hard, routing degrades to the fixed pipeline plus a little overhead.</p>
+        </article>
+        <article class="note-item">
+          <div class="label">Fragile</div>
+          <h3>Confident wrong answers</h3>
+          <p>Agreement between samples and a second model's opinion are signals, not proof. A model can be consistently and confidently wrong, and the confidence check will let that answer through. Calibrating scores on held-out questions reduces this but does not remove it.</p>
+        </article>
+        <article class="note-item">
+          <div class="label">Overhead</div>
+          <h3>Router cost on very short prompts</h3>
+          <p>Estimating a question means embedding it and scoring every path before any model runs. For a one-line prompt the small model would have answered anyway, that step is pure overhead in latency.</p>
+        </article>
+        <article class="note-item">
+          <div class="label">Bounded</div>
+          <h3>Escalation keeps the tail in check</h3>
+          <p>Extra checks run only when the router is unsure, and escalation stops after a fixed number of rungs or when the per-request cost or time cap is reached. An answer that never clears the bar is returned flagged as low confidence instead of looping.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span class="brand">NeuroRoute</span>
+    <a href="https://github.com/VedMungra/Neuroroute">GitHub repository</a>
+    <a href="https://github.com/VedMungra/Neuroroute/blob/main/docs/results.md">Benchmark notes</a>
+    <a href="https://github.com/VedMungra/Neuroroute/blob/main/docs/architecture.md">Architecture</a>
+    <a href="#">Contact (add yours)</a>
+  </div>
+</footer>
+
+<script>
+(() => {
+  // Illustrative routing traces. Relative cost units: small model = 1.0.
+  const COST = { small: 1.0, calc: 0.1, docs: 1.5, web: 2.0, large: 3.5, largeDocs: 7.0, top: 4.5 };
+  const FIXED = COST.largeDocs;
+
+  const SAMPLES = [
+    {
+      tag: "arithmetic", q: "A bakery sells 48 muffins in the morning and three times as many after. At $2.50 each, how much did it make?",
+      steps: [
+        ["estimate", "Numbers and a how-much question. Small model + calculator scores <code>P = 0.93</code>.", ["small", "calc"]],
+        ["route", "Cheapest path above <code>0.80</code>: small model writes <code>(48 + 48*3) * 2.5</code>, the calculator evaluates it.", ["small", "calc"]],
+        ["check", "Answer is a number, as the question needs. Confidence <code>0.91 ≥ 0.75</code>.", ["small", "calc"]],
+        ["return", "<code>480</code>, returned early. No large model, no escalation.", ["small", "calc"], "done"],
+      ], cost: COST.small + COST.calc,
+    },
+    {
+      tag: "recent fact", q: "Who won the most recent Formula 1 drivers' championship?",
+      steps: [
+        ["estimate", "\"Most recent\" points past the models' training data. Small model + web search scores <code>P = 0.86</code>; every path without the web scores low.", ["small", "web"]],
+        ["route", "Web search returns current results; the small model answers from them.", ["small", "web"]],
+        ["check", "Search returned results, answer names a driver. Confidence <code>0.84 ≥ 0.75</code>.", ["small", "web"]],
+        ["return", "Returned early. The fixed pipeline has no web search and would answer from stale knowledge.", ["small", "web"], "done"],
+      ], cost: COST.small + COST.web,
+    },
+    {
+      tag: "corpus", q: "According to the documents, how did Genghis Khan observe the surrender terms after Samarkand fell?",
+      steps: [
+        ["estimate", "Refers to the document collection. Small model + doc search <code>P = 0.71</code>, large model + doc search <code>P = 0.88</code>.", ["large", "docs"]],
+        ["route", "Cheapest path above <code>0.80</code> is the large model with the top passages in its prompt.", ["large", "docs"]],
+        ["check", "Router was confident (<code>P ≥ 0.80</code>), so one answer and a quick sanity check.", ["large", "docs"]],
+        ["return", "Returned, with the passages it used as sources.", ["large", "docs"], "done"],
+      ], cost: COST.largeDocs,
+    },
+    {
+      tag: "ambiguous", q: "How is packet mode communication implemented?",
+      steps: [
+        ["estimate", "Vague, could be general knowledge or the corpus. No path reaches <code>0.80</code>; best is small model + doc search, <code>P = 0.62</code>.", ["small", "docs"]],
+        ["route", "Takes the most likely cheap path and runs the full check: three samples.", ["small", "docs"]],
+        ["check", "Samples disagree; a second model rates the answer. Confidence <code>0.48 &lt; 0.75</code>.", ["small", "docs"], "esc"],
+        ["escalate", "Rung 1: large model with the same passages. Confidence <code>0.66 &lt; 0.75</code>.", ["large", "docs"], "esc"],
+        ["escalate", "Rung 2: strongest model with document and web search together. Confidence <code>0.81 ≥ 0.75</code>.", ["large", "docs", "web"], "esc"],
+        ["return", "Returned after two escalations, still inside the per-request cost and time cap.", ["large", "docs", "web"], "done"],
+      ], cost: COST.small + COST.docs + COST.largeDocs + COST.top,
+    },
+    {
+      tag: "simple fact", q: "What is the capital of Australia?",
+      steps: [
+        ["estimate", "Short, common fact. Small model alone scores <code>P = 0.90</code>.", ["small"]],
+        ["route", "Cheapest path: the small model, no tools.", ["small"]],
+        ["check", "Confident router, answer present. Confidence <code>0.93 ≥ 0.75</code>.", ["small"]],
+        ["return", "<code>Canberra</code>, returned early.", ["small"], "done"],
+      ], cost: COST.small,
+    },
+  ];
+
+  // A few keyword rules for typed questions. Deliberately simple and labelled as such.
+  function classify(text) {
+    const t = text.toLowerCase();
+    const hasMath = /\d/.test(t) && (/[+\-*\/×÷%^=]/.test(t) || /\b(how many|how much|total|sum|percent|average|times)\b/.test(t));
+    const recent = /\b(latest|most recent|current|today|this year|now|202[5-9])\b/.test(t);
+    const corpus = /\b(according to|document|passage|the text|in the report|our)\b/.test(t);
+    const vague = t.split(/\s+/).length > 22 || /\b(why|explain|compare|implications?|trade-?offs?)\b/.test(t);
+    if (hasMath) return SAMPLES[0];
+    if (recent) return SAMPLES[1];
+    if (corpus) return SAMPLES[2];
+    if (vague) return SAMPLES[3];
+    return SAMPLES[4];
+  }
+
+  const $ = (id) => document.getElementById(id);
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const STEP_MS = reduce ? 0 : 650;
+  let timers = [];
+
+  function setPrims(list, esc) {
+    document.querySelectorAll(".prim").forEach((el) => {
+      const on = list.includes(el.dataset.p);
+      el.classList.toggle("on", on && !esc);
+      el.classList.toggle("esc", on && !!esc);
+    });
+  }
+
+  function run(sample, shownQuestion, note) {
+    timers.forEach(clearTimeout);
+    timers = [];
+    $("q-text").textContent = shownQuestion;
+    const trace = $("trace");
+    trace.innerHTML = "";
+    $("summary").hidden = true;
+    setPrims([]);
+    sample.steps.forEach(([kind, text, prims, state], i) => {
+      const li = document.createElement("li");
+      if (state) li.classList.add(state);
+      li.innerHTML = `<div class="step-k">${kind}${i === 0 && note ? `<span class="pill">${note}</span>` : ""}</div><div class="step-v">${text}</div>`;
+      trace.appendChild(li);
+      timers.push(setTimeout(() => { li.classList.add("shown"); setPrims(prims, state === "esc"); }, i * STEP_MS));
+    });
+    timers.push(setTimeout(() => {
+      $("summary").hidden = false;
+      const max = Math.max(FIXED, sample.cost);
+      $("bar-path").style.width = `${(100 * sample.cost) / max}%`;
+      $("bar-fixed").style.width = `${(100 * FIXED) / max}%`;
+      $("v-path").textContent = sample.cost.toFixed(1);
+      $("v-fixed").textContent = FIXED.toFixed(1);
+      const ratio = sample.cost / FIXED;
+      $("sum-text").textContent = ratio < 1
+        ? `This path costs about ${Math.round(100 * (1 - ratio))}% less than sending the question through the fixed pipeline.`
+        : `This question cost more than the fixed pipeline: escalation is the price of not returning a weak answer. Across a real mix of questions, the measured result is −36% cost and +9.5 pts accuracy.`;
+    }, sample.steps.length * STEP_MS));
+  }
+
+  const box = $("samples");
+  SAMPLES.forEach((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.className = "sample";
+    b.setAttribute("aria-pressed", "false");
+    b.innerHTML = `<span>${s.q}</span><span class="tag">${s.tag}</span>`;
+    b.addEventListener("click", () => {
+      box.querySelectorAll(".sample").forEach((x) => x.setAttribute("aria-pressed", String(x === b)));
+      run(s, s.q);
+    });
+    box.appendChild(b);
+  });
+
+  const input = $("own-q");
+  input.addEventListener("input", () => { $("err").textContent = ""; });
+  $("own").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = input.value.trim();
+    if (text.length < 3) {
+      $("err").textContent = "Type a question first.";
+      input.focus();
+      return;
+    }
+    box.querySelectorAll(".sample").forEach((x) => x.setAttribute("aria-pressed", "false"));
+    const match = classify(text);
+    run(match, text, `classified as: ${match.tag} (illustrative)`);
+  });
+
+  box.firstElementChild.click();
+})();
+</script>
+</body>
+</html>

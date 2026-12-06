@@ -1,0 +1,62 @@
+@import "tailwindcss";
+
+/* Editorial systems palette: warm paper, charcoal ink, hairline rules, and two functional
+   signals only: amber for active routes and escalation, green for confident early exits. */
+@theme {
+  --color-paper: #f7f6f2;
+  --color-surface: #efece6;
+  --color-ink: #141413;
+  --color-ink-2: #4a4944;
+  --color-ink-3: #77756d;
+  --color-rule: #dcdad3;
+  --color-rule-strong: #b9b5a9;
+  --color-signal: #c85a17;
+  --color-signal-soft: #f4e4d8;
+  --color-confident: #1f6e43;
+  --color-confident-soft: #e1ede5;
+}
+
+/* Fonts come from next/font (see layout.tsx), exposed as CSS variables. */
+@theme inline {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains), ui-monospace, "Cascadia Code", Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 4rem;
+}
+
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+}
+
+:focus-visible {
+  outline: 2px solid var(--color-signal);
+  outline-offset: 2px;
+}
+
+@layer components {
+  .eyebrow {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 500;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--color-ink-3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+  }
+}

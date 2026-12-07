@@ -28,7 +28,7 @@ from neuroroute.providers.gateway import Gateway
 from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.providers.openrouter_provider import OpenRouterProvider
 from neuroroute.providers.replay import ReplayCache
-from neuroroute.resilient import Resilient
+from neuroroute.resilient import RedisOutage, Resilient
 from neuroroute.router.features import FeatureBuilder
 from neuroroute.router.model import HeuristicRouter, LearnedRouter, Router, RouterBundle
 from neuroroute.routes import Executor
@@ -108,6 +108,13 @@ async def build(
     providers = {"groq": groq, "anthropic": anth, "openrouter": openrouter}
 
     redis = None if for_eval else await connect_redis(settings.redis_url)
+    # One outage state for every part on this Redis: the first to find it down switches all
+    # of them to memory, so a request waits for one timeout, not one per part.
+    outage = RedisOutage()
+
+    def resilient(primary, fallback, name: str) -> Resilient:
+        return Resilient(primary, fallback, name, outage=outage)
+
     bc = cfg.budgets.circuit_breaker
 
     def new_breaker(name: str) -> Breaker:
@@ -115,7 +122,7 @@ async def build(
         if redis is None:
             return mem
         shared = RedisBreaker(redis, name, bc.failure_threshold, bc.reset_after_s)
-        return Resilient(shared, mem, f"breaker:{name}")
+        return resilient(shared, mem, f"breaker:{name}")
 
     gateway = Gateway(
         cfg,
@@ -164,14 +171,14 @@ async def build(
             or settings.daily_budget_per_client_usd is not None
         ):
             daily = (
-                Resilient(RedisDailySpend(redis), MemoryDailySpend(), "daily_spend")
+                resilient(RedisDailySpend(redis), MemoryDailySpend(), "daily_spend")
                 if redis
                 else MemoryDailySpend()
             )
         wc = cfg.routing.web
         if wc.daily_search_limit is not None or wc.daily_search_limit_per_client is not None:
             searches = (
-                Resilient(
+                resilient(
                     RedisDailySpend(redis, prefix="searches"), MemoryDailySpend(), "daily_searches"
                 )
                 if redis
@@ -182,13 +189,13 @@ async def build(
         store = ts
         ttl = cfg.routing.cache.ttl_s
         cache = (
-            Resilient(RedisCache(redis, ttl), MemoryCache(ttl), "cache")
+            resilient(RedisCache(redis, ttl), MemoryCache(ttl), "cache")
             if redis
             else MemoryCache(ttl)
         )
         keep = cfg.routing.cache.last_good_ttl_s
         last_good = (
-            Resilient(
+            resilient(
                 RedisCache(redis, keep, prefix=LAST_GOOD_PREFIX),
                 MemoryCache(keep, prefix=LAST_GOOD_PREFIX),
                 "last_good",
@@ -199,7 +206,7 @@ async def build(
         tb = cfg.budgets.token_bucket
         local_bucket = MemoryTokenBucket(tb.capacity, tb.refill_per_s)
         bucket = (
-            Resilient(
+            resilient(
                 RedisTokenBucket(redis, tb.capacity, tb.refill_per_s), local_bucket, "rate_limit"
             )
             if redis
@@ -208,7 +215,7 @@ async def build(
         pc = cfg.budgets.token_bucket_per_client
         local_client = MemoryTokenBucket(pc.capacity, pc.refill_per_s)
         client_bucket = (
-            Resilient(
+            resilient(
                 RedisTokenBucket(redis, pc.capacity, pc.refill_per_s),
                 local_client,
                 "rate_limit_client",

@@ -20,8 +20,17 @@ _TRAILING = re.compile(r"[\s?.!,;:]+$")
 def cache_text(query: str) -> str:
     """The question as the cache sees it: case, spacing, typographic characters and trailing
     punctuation do not matter, but everything inside does ("2+2" and "22" stay apart). The
-    scoring normaliser cannot be used here: it drops every punctuation character."""
-    return _TRAILING.sub("", " ".join(plain(query).casefold().split()))
+    scoring normaliser cannot be used here: it drops every punctuation character. A "!" right
+    after a digit is a factorial, not an exclamation: "What is 5!" (120) is not "What is 5"."""
+    s = " ".join(plain(query).casefold().split())
+    m = _TRAILING.search(s)
+    if m is None:
+        return s
+    cut = m.start()
+    if cut and s[cut - 1].isdigit():
+        while cut < len(s) and s[cut] == "!":
+            cut += 1
+    return s[:cut]
 
 
 def cache_key(query: str, mode: str) -> str:

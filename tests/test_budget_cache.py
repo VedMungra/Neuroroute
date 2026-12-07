@@ -41,6 +41,8 @@ async def test_redis_token_bucket():
         ("Is 3*4 = 12?", "Is 34 = 12?"),
         ("C++ or C#?", "C or C?"),
         ("Who is Smith?", "Who is Smith's?"),
+        ("What is 5!", "What is 5"),  # factorial: 120, not 5
+        ("Compute 10!?", "Compute 10?"),
     ],
 )
 def test_different_questions_never_share_a_cache_key(a, b):
@@ -55,6 +57,7 @@ def test_different_questions_never_share_a_cache_key(a, b):
         "what is the capital of france",
         "  What is the capital of France ?",
         "WHAT IS THE CAPITAL OF FRANCE!",
+        "What is the capital of France!?",
         "What is the capital of France…",
     ],
 )

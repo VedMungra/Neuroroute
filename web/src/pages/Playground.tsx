@@ -15,7 +15,7 @@ import {
   routeName,
   routePhrase,
 } from "../labels";
-import type { Answer, AppConfig } from "../types";
+import type { Answer, AppConfig, FeedbackResult } from "../types";
 
 const MAX_CHARS = 4000;
 
@@ -243,6 +243,8 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
         </details>
       )}
 
+      <FeedbackBar key={res.trace_id} traceId={res.trace_id} />
+
       <details className="text-xs text-slate-600">
         <summary className="cursor-pointer font-medium text-slate-700">Technical details</summary>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
@@ -265,6 +267,50 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
           </dd>
         </dl>
       </details>
+    </div>
+  );
+}
+
+/** Right / Wrong: a wrong answer leaves the cache at once; a verdict on a routed answer also
+ * becomes a training label for the router. */
+function FeedbackBar({ traceId }: { traceId: string }) {
+  const [done, setDone] = useState<FeedbackResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const send = async (correct: boolean) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      setDone(await api.feedback(traceId, correct));
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const note = done
+    ? done.correct
+      ? "Thanks: marked right."
+      : done.evicted
+        ? "Marked wrong: removed from the cache, so the next ask is answered afresh."
+        : "Marked wrong."
+    : null;
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="feedback">
+      <span className="text-slate-600">Was this right?</span>
+      <button type="button" className="btn-ghost px-3 py-1" disabled={busy} aria-pressed={done?.correct === true} onClick={() => send(true)}>
+        Right
+      </button>
+      <button type="button" className="btn-ghost px-3 py-1" disabled={busy} aria-pressed={done?.correct === false} onClick={() => send(false)}>
+        Wrong
+      </button>
+      {note && (
+        <span className="text-xs text-slate-500" role="status">
+          {note}
+          {done?.router_label ? " It also becomes a training label for the router." : ""}
+        </span>
+      )}
+      {err && <span className="text-xs text-rose-700">{err}</span>}
     </div>
   );
 }

@@ -48,6 +48,7 @@ class ResponseCache(Protocol):
     async def set(
         self, query: str, mode: str, value: dict[str, Any], ttl_s: int | None = None
     ) -> None: ...
+    async def delete(self, query: str, mode: str) -> bool: ...
 
 
 class NoCache:
@@ -58,6 +59,9 @@ class NoCache:
         self, query: str, mode: str, value: dict[str, Any], ttl_s: int | None = None
     ) -> None:
         return None
+
+    async def delete(self, query: str, mode: str) -> bool:
+        return False
 
 
 class MemoryCache:
@@ -83,6 +87,10 @@ class MemoryCache:
         ttl = self.ttl if ttl_s is None else ttl_s
         self._d[cache_key(query, mode, self.prefix)] = (time.time() + ttl, value)
 
+    async def delete(self, query: str, mode: str) -> bool:
+        """Forget an answer (marked wrong by the asker). True if there was one."""
+        return self._d.pop(cache_key(query, mode, self.prefix), None) is not None
+
 
 class RedisCache:
     def __init__(self, redis: Redis, ttl_s: int = 86400, prefix: str = "nr:cache"):
@@ -99,3 +107,6 @@ class RedisCache:
     ) -> None:
         ttl = self.ttl if ttl_s is None else ttl_s
         await self.r.set(cache_key(query, mode, self.prefix), json.dumps(value), ex=ttl)
+
+    async def delete(self, query: str, mode: str) -> bool:
+        return bool(await self.r.delete(cache_key(query, mode, self.prefix)))

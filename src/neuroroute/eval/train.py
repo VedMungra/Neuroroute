@@ -79,6 +79,19 @@ def fit_router(
     return RouterBundle(routes=routes, models=models, uses_embedding=uses_embedding, kind=kind)
 
 
+def fit_router_partial(
+    kind: str, X: np.ndarray, Y: np.ndarray, routes: list[str], uses_embedding: bool
+) -> RouterBundle:
+    """Like fit_router, with some labels missing (NaN): each route's model learns from the
+    rows that have a label for it. A user's verdict labels one route only, the one that
+    answered."""
+    models = {}
+    for j, r in enumerate(routes):
+        has = ~np.isnan(Y[:, j])
+        models[r] = _fit_one(kind, X[has], Y[has, j])
+    return RouterBundle(routes=routes, models=models, uses_embedding=uses_embedding, kind=kind)
+
+
 def simulate_policy(
     P: np.ndarray, Y: np.ndarray, C: np.ndarray, routes: list[str], tau: float
 ) -> dict:

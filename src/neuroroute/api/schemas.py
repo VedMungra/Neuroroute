@@ -65,3 +65,11 @@ class AnswerResponse(BaseModel):
     complexity: str | None = None  # easy | moderate | high-risk (auto mode only)
     plan: list[str] = []  # the chosen route, then the rungs it may escalate to
     profile: str = "fast"  # serving profile: fast, or economy (same models, cheaper provider)
+
+
+class FeedbackRequest(BaseModel):
+    """The asker's verdict on one of their answers."""
+
+    trace_id: str = Field(min_length=1, max_length=64)
+    correct: bool
+    comment: str | None = Field(default=None, max_length=500)

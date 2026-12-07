@@ -19,6 +19,8 @@ def test_routes_and_methods_are_the_published_contract(api):
         ("/v1/answer", "post"),
         ("/v1/chat/completions", "post"),  # OpenAI-compatible (api/openai_compat.py)
         ("/v1/models", "get"),
+        ("/v1/feedback", "post"),  # the asker's right/wrong verdict
+        ("/v1/feedback", "get"),  # admin export for retraining
         ("/v1/traces", "get"),
         ("/v1/traces/{trace_id}", "get"),
         ("/v1/metrics", "get"),

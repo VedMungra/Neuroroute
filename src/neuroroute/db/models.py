@@ -50,6 +50,9 @@ class TraceRow(Base):
         order_by="StepRow.idx",
         lazy="selectin",
     )
+    feedback: Mapped[FeedbackRow | None] = relationship(
+        back_populates="trace", cascade="all, delete-orphan", lazy="selectin", uselist=False
+    )
 
 
 class StepRow(Base):
@@ -70,3 +73,20 @@ class StepRow(Base):
     detail: Mapped[dict | None] = mapped_column(JSON)
 
     trace: Mapped[TraceRow] = relationship(back_populates="steps")
+
+
+class FeedbackRow(Base):
+    """The asker's verdict on an answer: right or wrong. One per trace; a new one replaces it.
+    Wrong answers are evicted from the cache, and labels on routed answers can retrain the
+    router (scripts/retrain_router.py)."""
+
+    __tablename__ = "feedback"
+
+    trace_id: Mapped[str] = mapped_column(
+        ForeignKey("traces.id", ondelete="CASCADE"), primary_key=True
+    )
+    correct: Mapped[bool] = mapped_column(Boolean)
+    comment: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    trace: Mapped[TraceRow] = relationship(back_populates="feedback")

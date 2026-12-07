@@ -146,6 +146,24 @@ describe("Playground", () => {
     expect(screen.getByTestId("answer").textContent).toContain("Economy (DeepInfra)"); // chip on the answer
   });
 
+  it("marks an answer wrong and says it left the cache", async () => {
+    const f = stubFetch({
+      "/v1/config": () => json(CONFIG),
+      "/v1/answer": () => json(ANSWER),
+      "/v1/feedback": () => json({ trace_id: ANSWER.trace_id, correct: false, evicted: true, router_label: true }),
+    });
+    render(<Playground />);
+    await ask("What is the capital of Australia?");
+    await screen.findByText("Canberra");
+    fireEvent.click(screen.getByRole("button", { name: "Wrong" }));
+    expect(await screen.findByRole("status")).toHaveProperty(
+      "textContent",
+      "Marked wrong: removed from the cache, so the next ask is answered afresh. It also becomes a training label for the router.",
+    );
+    const call = f.mock.calls.find(([url]) => url === "/v1/feedback");
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ trace_id: ANSWER.trace_id, correct: false });
+  });
+
   it("shows the API's error, such as the daily budget, instead of an answer", async () => {
     stubFetch({
       "/v1/config": () => json(CONFIG),

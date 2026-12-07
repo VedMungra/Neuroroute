@@ -1,4 +1,4 @@
-import type { Answer, AppConfig, Benchmark, Metrics, TraceSummary } from "./types";
+import type { Answer, AppConfig, Benchmark, FeedbackResult, Metrics, TraceSummary } from "./types";
 
 const BASE = import.meta.env.VITE_API_BASE ?? "";
 
@@ -24,6 +24,12 @@ export class ApiError extends Error {
 }
 
 export const api = {
+  feedback: (traceId: string, correct: boolean) =>
+    req<FeedbackResult>("/v1/feedback", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ trace_id: traceId, correct }),
+    }),
   answer: (query: string, mode: string, profile = "fast") =>
     req<Answer>("/v1/answer", {
       method: "POST",

@@ -18,9 +18,16 @@ from fastapi.responses import JSONResponse
 
 from neuroroute import __version__
 from neuroroute.api.openai_compat import make_router
-from neuroroute.api.schemas import MAX_QUERY_CHARS, AnswerRequest, AnswerResponse, clean_query
-from neuroroute.db.store import TraceStore, trace_to_dict
+from neuroroute.api.schemas import (
+    MAX_QUERY_CHARS,
+    AnswerRequest,
+    AnswerResponse,
+    FeedbackRequest,
+    clean_query,
+)
+from neuroroute.db.store import TraceStore, trace_profile, trace_to_dict
 from neuroroute.engine import BadRequest, RateLimited
+from neuroroute.feedback import router_label
 from neuroroute.logs import configure_logging, log
 from neuroroute.providers.base import ProviderError
 from neuroroute.providers.gateway import AllProvidersFailed
@@ -160,6 +167,61 @@ def create_app(components: Components | None = None) -> FastAPI:
         if row is None or (row.session_id != request.state.session and not _is_admin(request)):
             raise HTTPException(404, "trace not found")
         return trace_to_dict(row)
+
+    @app.post("/v1/feedback")
+    async def feedback(request: Request):
+        """The asker marks one of their answers right or wrong. A wrong one is dropped from
+        the cache at once; a verdict on a routed text answer is a label for retraining."""
+        try:
+            body = FeedbackRequest(**json.loads(await request.body() or b"{}"))
+        except Exception as e:
+            raise HTTPException(422, f"invalid body: {e}") from e
+        st = store(request)
+        row = await st.get(body.trace_id)
+        if row is None or (row.session_id != request.state.session and not _is_admin(request)):
+            raise HTTPException(404, "trace not found")
+        if row.status != "ok" or not row.answer:
+            raise HTTPException(400, "this request has no answer to judge")
+        await st.save_feedback(row.id, body.correct, body.comment)
+        evicted = False
+        if not body.correct and row.input_kind != "image":
+            evicted = await c(request).engine.forget(row.query, row.mode, trace_profile(row))
+        row = await st.get(row.id)
+        label = router_label(row, c(request).cfg.route_names)
+        return {
+            "trace_id": row.id,
+            "correct": body.correct,
+            "evicted": evicted,
+            "router_label": label is not None,
+        }
+
+    @app.get("/v1/feedback")
+    async def feedback_export(request: Request, limit: int = 1000):
+        """Every verdict with its question and route, for retraining (admin only: it holds
+        other visitors' questions)."""
+        if not _is_admin(request):
+            raise HTTPException(403, "the admin token is required")
+        rows = await store(request).labelled(min(max(limit, 1), 10000))
+        routes = c(request).cfg.route_names
+        out = []
+        for r in rows:
+            out.append(
+                {
+                    "trace_id": r.id,
+                    "query": r.query,
+                    "mode": r.mode,
+                    "route": r.route,
+                    "final_route": r.final_route,
+                    "cached": r.cached,
+                    "input_kind": r.input_kind,
+                    "profile": trace_profile(r),
+                    "correct": r.feedback.correct,
+                    "comment": r.feedback.comment,
+                    "created_at": r.feedback.created_at.isoformat(),
+                    "router_label": router_label(r, routes),
+                }
+            )
+        return out
 
     @app.get("/v1/metrics")
     async def metrics(request: Request):

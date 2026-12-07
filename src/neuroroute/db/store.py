@@ -10,7 +10,7 @@ from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
 from neuroroute.config import DEFAULT_PROFILE
-from neuroroute.db.models import Base, TraceRow
+from neuroroute.db.models import Base, FeedbackRow, TraceRow
 
 
 class Store(Protocol):
@@ -47,6 +47,9 @@ def trace_to_dict(t: TraceRow, with_steps: bool = True) -> dict[str, Any]:
         "status": t.status,
         "router_probs": t.router_probs,
         "sources": t.sources,
+        "feedback": (
+            {"correct": t.feedback.correct, "comment": t.feedback.comment} if t.feedback else None
+        ),
     }
     if with_steps:
         d["steps"] = [
@@ -90,6 +93,22 @@ class TraceStore:
     async def save(self, row: TraceRow) -> None:
         async with self.session() as s, s.begin():
             s.add(row)
+
+    async def save_feedback(self, trace_id: str, correct: bool, comment: str | None) -> None:
+        """The asker's verdict on a trace; a new one replaces the old."""
+        async with self.session() as s, s.begin():
+            await s.merge(FeedbackRow(trace_id=trace_id, correct=correct, comment=comment))
+
+    async def labelled(self, limit: int = 5000) -> list[TraceRow]:
+        """Traces with a verdict, newest first: the raw material for retraining the router."""
+        q = (
+            select(TraceRow)
+            .join(FeedbackRow, FeedbackRow.trace_id == TraceRow.id)
+            .order_by(FeedbackRow.created_at.desc())
+            .limit(limit)
+        )
+        async with self.session() as s:
+            return list((await s.execute(q)).scalars())
 
     async def get(self, trace_id: str) -> TraceRow | None:
         async with self.session() as s:
@@ -143,7 +162,7 @@ class TraceStore:
         ]
         routed = sum(r.cost_usd - _tool_fees(r) - _transcription(r) for r in compared)
         base = sum(
-            baseline_usd.get(_profile(r), r.baseline_cost_usd)
+            baseline_usd.get(trace_profile(r), r.baseline_cost_usd)
             if baseline_usd
             else r.baseline_cost_usd
             for r in compared
@@ -174,6 +193,10 @@ class TraceStore:
             "low_confidence_rate": sum(r.low_confidence for r in rows) / n,
             "route_mix": {k: v / n for k, v in mix.most_common()},
             "fallbacks_by_provider": dict(fallbacks),
+            "feedback": {
+                "right": sum(1 for r in recent if r.feedback and r.feedback.correct),
+                "wrong": sum(1 for r in recent if r.feedback and not r.feedback.correct),
+            },
             "window": len(recent),
         }
 
@@ -191,7 +214,7 @@ def _transcription(r: TraceRow) -> float:
     return sum(s.cost_usd for s in r.steps if s.kind == "transcribe")
 
 
-def _profile(r: TraceRow) -> str:
+def trace_profile(r: TraceRow) -> str:
     """The serving profile that answered: steps record it unless it was the default."""
     for s in r.steps:
         p = (s.detail or {}).get("profile")

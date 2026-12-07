@@ -52,6 +52,7 @@ export default function MetricsPage() {
           Last {m.requests.toLocaleString("en-US")} requests, live. Spent {usd(m.cost_usd, 5)}: {usd((m.cost_usd ?? 0) - (m.search_fees_usd ?? 0), 5)} on
           models
           {m.searches ? `, ${usd(m.search_fees_usd, 4)} on ${m.searches} web search${m.searches > 1 ? "es" : ""} (Tavily's paid rate)` : ""}.
+          {m.feedback && m.feedback.right + m.feedback.wrong > 0 && ` Askers marked ${m.feedback.right} right, ${m.feedback.wrong} wrong.`}
         </p>
       </div>
       {(m.router_headline || m.benchmark_headline) && (

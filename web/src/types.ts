@@ -82,6 +82,7 @@ export interface Metrics {
   fallbacks_by_provider?: Record<string, number>;
   benchmark_headline?: string;
   router_headline?: string; // the live router's held-out result (docs/live-router.json)
+  feedback?: { right: number; wrong: number }; // askers' verdicts in this window
 }
 
 export interface StrategySummary {
@@ -172,4 +173,12 @@ export interface AppConfig {
   router: string;
   calibrated: boolean;
   models: Record<string, { id: string; provider: string }>;
+}
+
+/** POST /v1/feedback: the verdict was stored; a wrong answer may have left the cache. */
+export interface FeedbackResult {
+  trace_id: string;
+  correct: boolean;
+  evicted: boolean;
+  router_label: boolean;
 }

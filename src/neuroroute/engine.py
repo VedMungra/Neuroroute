@@ -382,6 +382,14 @@ class Engine:
             await self.last_good.set(cache_key, cache_mode, {**value, "saved_at": time.time()})
         return res
 
+    async def forget(self, query: str, mode: str, profile: str = DEFAULT_PROFILE) -> bool:
+        """Drop a cached answer (and its last-good copy) the asker marked wrong. Image answers
+        are cached under the image's content hash, which traces do not keep: not dropped."""
+        cache_mode = mode if profile == DEFAULT_PROFILE else f"{mode}@{profile}"
+        dropped = await self.cache.delete(query, cache_mode)
+        kept = await self.last_good.delete(query, cache_mode)
+        return bool(dropped or kept)
+
     def _last_good_result(
         self, stale: dict[str, Any], trace: Trace, transcript: str | None
     ) -> AnswerResult:

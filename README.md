@@ -263,6 +263,28 @@ print(reply.model_extra["neuroroute"])  # route, cost_usd, confidence, escalatio
 
 Tested with the official OpenAI Python SDK in `tests/test_openai_compat.py`.
 
+### Feedback: the self-optimizing loop
+
+Each answer in the Playground has **Right** and **Wrong** buttons (`POST /v1/feedback`, only
+for the visitor who asked).
+
+1. **A wrong answer leaves the cache at once**, so the next ask is answered afresh.
+2. **A verdict on a routed text answer is a router label:** "this question, on this route, was
+   right or wrong". Answers from the cache, images, forced modes and escalated answers give no
+   label, because the router did not choose what answered them.
+3. **Retraining keeps a new router only if it is no worse.** `scripts/retrain_router.py` adds the
+   labels to the practice questions (each route's model learns from the rows labelled for it),
+   then compares the new router with the live one on the 359 held-out questions from stored
+   answers, at no cost. It keeps the new one only if it is at least as accurate and at most 5%
+   dearer; `--promote` writes it as the next router version.
+
+```bash
+curl -s -H "X-Admin-Token: $ADMIN_TOKEN" https://<host>/v1/feedback > feedback.json
+uv run python scripts/retrain_router.py --feedback feedback.json [--promote]
+```
+
+The Metrics page counts right and wrong verdicts.
+
 ## Evaluation protocol
 
 Development: 310 labelled questions. Every design choice (router type, τ, when to check,

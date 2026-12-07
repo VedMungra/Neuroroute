@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     openrouter_api_key: SecretStr = SecretStr("")
     tavily_api_key: SecretStr = SecretStr("")
     # Contact (a URL or email) for the Wikipedia fallback's User-Agent. Wikimedia's policy
-    # asks automated clients for one and refuses many without it.
-    web_search_contact: str = ""
+    # asks automated clients for one and refuses many without it. A fork should set its own.
+    web_search_contact: str = "https://github.com/VedMungra/Neuroroute"
 
     database_url: str = "postgresql+asyncpg://neuroroute:neuroroute@localhost:5432/neuroroute"
     redis_url: str | None = "redis://localhost:6379/0"

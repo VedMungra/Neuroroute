@@ -1,6 +1,6 @@
 # NeuroRoute: SNH'26 submission
 
-Everything the submission form asks for, ready to paste. Fill in the three blanks marked
+Everything the submission form asks for, ready to paste. Fill in the two blanks marked
 **[fill in]** before submitting.
 
 | Field | Value |
@@ -9,7 +9,7 @@ Everything the submission form asks for, ready to paste. Fill in the three blank
 | Track | AI (Track 1) |
 | Challenge | SNH-AI-02: adaptive AI inference |
 | Repository | https://github.com/VedMungra/Neuroroute |
-| Live demo | **[fill in: https://<dns-name> after the Azure deploy]** |
+| Live demo | https://54-66-76-20.sslip.io |
 | Demo video | **[fill in]** |
 
 ## Project title
@@ -103,7 +103,7 @@ part of the design saw; the design was frozen in a commit before any model answe
 - **Evaluation:** Hugging Face datasets, statsmodels and SciPy (McNemar, bootstrap), matplotlib.
 - **Frontend:** React 19, Vite, Tailwind CSS, Recharts.
 - **Infrastructure:** Docker Compose, Caddy (automatic HTTPS, security headers), GitHub Actions
-  (API, integration, dashboard, security and Docker jobs), Azure VM.
+  (API, integration, dashboard, security and Docker jobs), one AWS EC2 server (Sydney).
 
 ## Architecture and request flow
 

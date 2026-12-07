@@ -17,6 +17,8 @@ def test_routes_and_methods_are_the_published_contract(api):
     routes = {(p, m) for p, ops in spec["paths"].items() for m in ops}
     assert routes == {
         ("/v1/answer", "post"),
+        ("/v1/chat/completions", "post"),  # OpenAI-compatible (api/openai_compat.py)
+        ("/v1/models", "get"),
         ("/v1/traces", "get"),
         ("/v1/traces/{trace_id}", "get"),
         ("/v1/metrics", "get"),

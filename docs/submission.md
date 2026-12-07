@@ -49,6 +49,9 @@ NeuroRoute designs a computational path for each input:
 
 ## Key features
 
+- **A drop-in gateway:** an OpenAI-compatible `/v1/chat/completions` (streaming included) and
+  `/v1/models`, so an app that calls OpenAI can route through NeuroRoute by changing its base
+  URL. Tested with the official OpenAI SDK.
 - Learned, cost-aware routing across 6 model-and-tool routes, trained on an oracle run in which
   every training question went through every route.
 - Calibrated confidence (expected calibration error 0.044 on held-out data) and automatic

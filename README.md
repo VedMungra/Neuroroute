@@ -222,12 +222,46 @@ cd web && npm install && npm run dev    # http://localhost:5173
 | Method | Path | What it does |
 | --- | --- | --- |
 | POST | `/v1/answer` | JSON `{query, mode, profile}`, or multipart with `audio` or `image` (PNG, JPEG, WebP or GIF up to 5 MB; images use `auto` mode). `mode`: `auto`, `fixed`, or a route name. `profile`: `fast` (default, Groq) or `economy` (the same models on DeepInfra: about 80% cheaper, 3 to 7 times slower) |
+| POST | `/v1/chat/completions` | OpenAI-compatible, streaming or not (below) |
+| GET | `/v1/models` | `neuroroute`, `neuroroute-fast`, `neuroroute-economy` |
 | GET | `/v1/traces/{id}` | One request's step-by-step trace |
 | GET | `/v1/traces` | Recent traces |
 | GET | `/v1/metrics` | Cost saved, p50/p95 latency, escalation rate, route mix |
 | GET | `/v1/benchmark` | Saved benchmark results |
 | GET | `/v1/config` | Modes, τ, router and calibration status |
 | GET | `/health` | Liveness and dependency checks |
+
+### Use it from any OpenAI client
+
+An app that already calls OpenAI can route through NeuroRoute by changing its base URL. The
+router then picks the model and tools for each question.
+
+```python
+from openai import OpenAI
+
+client = OpenAI(base_url="https://<host>/v1", api_key="unused")
+reply = client.chat.completions.create(
+    model="neuroroute",  # or neuroroute-economy: same routing, cheaper and slower provider
+    messages=[{"role": "user", "content": "What is the capital of Australia?"}],
+)
+print(reply.choices[0].message.content)
+print(reply.model_extra["neuroroute"])  # route, cost_usd, confidence, escalations, trace_id
+```
+
+- **Model names** pick the serving profile; any other name gets the default, so clients with a
+  hard-coded model keep working.
+- **One question per request:** the last user message is answered. Earlier turns are not used,
+  and the response says so.
+- **Images and recordings:** an `image_url` part as a base64 data URL (remote URLs are refused:
+  the server does not fetch addresses a caller names) or an `input_audio` part.
+- **Ignored or refused:** NeuroRoute chooses models and tools itself, so sampling options are
+  ignored, and `tools` or `n` > 1 get a 400.
+- **Streaming** (`stream=True`) sends the checked answer as server-sent events, since the answer
+  only exists after the confidence check.
+- **Limits:** the same rate limits and daily caps as the dashboard. Errors use OpenAI's format,
+  so the SDK raises its usual `BadRequestError` or `RateLimitError`.
+
+Tested with the official OpenAI Python SDK in `tests/test_openai_compat.py`.
 
 ## Evaluation protocol
 

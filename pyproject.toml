@@ -60,6 +60,7 @@ dev = [
     "locust>=2.32",
     "pytest-cov>=6.0",
     "hypothesis>=6.120",
+    "openai>=1.60",
 ]
 
 [build-system]

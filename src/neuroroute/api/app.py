@@ -17,6 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from neuroroute import __version__
+from neuroroute.api.openai_compat import make_router
 from neuroroute.api.schemas import MAX_QUERY_CHARS, AnswerRequest, AnswerResponse, clean_query
 from neuroroute.db.store import TraceStore, trace_to_dict
 from neuroroute.engine import BadRequest, RateLimited
@@ -195,6 +196,9 @@ def create_app(components: Components | None = None) -> FastAPI:
                 k: {"id": v.id, "provider": v.provider} for k, v in cfg.models.models.items()
             },
         }
+
+    # OpenAI-compatible: /v1/chat/completions and /v1/models (api/openai_compat.py).
+    app.include_router(make_router(c, _client_id))
 
     @app.get("/health")
     async def health(request: Request):

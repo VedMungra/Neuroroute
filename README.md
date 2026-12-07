@@ -12,6 +12,38 @@ specialist (a stronger model), and billing (the budget) stops over-treatment.
 
 ## Results
 
+### The router now live (router v3, 7 December)
+
+End to end (router, answer checks, escalation) on **359 held-out questions** that no router
+saw, against the fixed pipeline that always uses the large model with documents. Details and
+scripts: [experiments/router_v3](experiments/router_v3/README.md).
+
+| Held-out set | Questions | NeuroRoute | Fixed pipeline | Lower model cost (95% CI) |
+| --- | --- | --- | --- | --- |
+| Easy everyday questions | 51 | 100% | 100% | **71%** (62% to 79%) |
+| Trivia, maths, documents (test2) | 150 | 86.7% | 89.3% | **31%** (19% to 42%) |
+| First benchmark's questions, with 18 current events | 158 | 89.2% | 78.5% | **36%** (25% to 46%) |
+| **All** | **359** | **89.7%** | **86.1%** | **38%** (31% to 45%) |
+
+- **38% lower model cost** than always using the large model, and **3.6 points more accurate**
+  (McNemar p = 0.015).
+- **The accuracy gain is current events** (100% against 17%): the fixed pipeline cannot search
+  the web. Without those 18 questions it is a tie, 89.1% against 89.7% (p = 0.75), still at 37%
+  lower cost. By kind: facts 90% against 90%, maths 97% against 99%, documents 78% against 79%.
+- **Easy questions go to the small model.** Router v2 had never seen a question like "What is
+  the capital of France?" and sent 98% of them to the large model, costing 5% more than the
+  fixed pipeline; v3 learned from 150 easy questions and answers them 71% cheaper at the same
+  100%.
+- **The price is a slower tail:** 3.1% of answers escalate, so the slowest 5% take 3.4 s against
+  1.1 s (median 0.57 s against 0.51 s). The large model answered 42% of questions.
+- **Web search is a last resort** ([experiments/web_policy](experiments/web_policy/README.md)):
+  routes are ranked by measured cost with the $0.008 search fee included, a request searches at
+  most once, results are cut to 600 characters (28% cheaper, same accuracy), and searches are
+  limited by count (30 a day, 6 per visitor) to stay inside the free 1,000 a month. 8.4% of the
+  held-out questions searched. Costs above are model tokens; searches are counted apart.
+
+### First benchmark (router v1, 2 December)
+
 On a fresh test split of 158 questions that no part of the design saw (40 TriviaQA, 50 GSM8K,
 50 SQuAD, 18 current events). The design was frozen in a commit before any model answered
 them. Full table, significance tests and figures: [docs/results.md](docs/results.md).
@@ -121,8 +153,8 @@ More: [docs/architecture.md](docs/architecture.md) ·
 | Stage in the brief | NeuroRoute | Code | Visible in the dashboard |
 | --- | --- | --- | --- |
 | Input | Text, audio or an image; Whisper transcribes audio, and the router knows the question was spoken; an image's type is checked from its bytes (PNG, JPEG, WebP, GIF, up to 5 MB) | `api/app.py`, `tools/vision.py` | `transcribe` step, "Heard:" line, attached image |
-| Complexity Estimator | Learned router (v2: per-route ExtraTrees, trained on 1,000 practice questions): each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk`. An attached image is `vision`: the router scores text only, so the input itself says vision processing is required | `router/`, `engine.py` | `complexity:` chip, router chart |
-| Model/Tool Graph Generation | The cheapest route (model + tool) the router trusts, then its escalation ladder: a path through 6 routes × 3 rungs. NeuroRoute selects from this fixed graph rather than inventing new ones, which is what makes the choice learnable and testable. | `router/policy.py`, `escalation.py` | `planned path:` line |
+| Complexity Estimator | Learned router (v3: per-route ExtraTrees, trained on 1,150 practice questions, 150 of them easy everyday ones): each route's chance of success from the query embedding and 11 simple signals, summed up as `easy`, `moderate` or `high-risk`. An attached image is `vision`: the router scores text only, so the input itself says vision processing is required | `router/`, `engine.py` | `complexity:` chip, router chart |
+| Model/Tool Graph Generation | The cheapest route (model + tool, ranked by measured cost with the web search fee included) the router trusts, then its escalation ladder: a path through 6 routes × 3 rungs. NeuroRoute selects from this fixed graph rather than inventing new ones, which is what makes the choice learnable and testable. | `router/policy.py`, `escalation.py` | `planned path:` line |
 | Execution | Tools (retrieval, web search, calculator), then model calls with retries, a circuit breaker per provider and provider fallback | `routes.py`, `providers/gateway.py` | Route timeline |
 | Confidence Check | Every auto answer is checked: a free answer check on the fast path; self-consistency over 3 samples, a Claude Haiku verifier in the borderline band and an isotonic calibrator when the router is unsure | `checks.py`, `confidence.py` | Confidence bar, `confidence` step |
 | Escalation/Termination | Stops at calibrated confidence ≥ 0.75; otherwise climbs at most 2 rungs within $0.01 and 20 s, then returns the best answer marked low confidence | `engine.py`, `budget.py` | `escalate` and `budget` steps, `low confidence` chip |
@@ -147,7 +179,7 @@ half a second; cached answers return in milliseconds.
 | Confidence estimation | Calibrated: expected calibration error 0.044 on the fresh split |
 | Cost/latency tracking | Tokens, cost (model calls and web search fees) and milliseconds on every step of every trace; Metrics page |
 | Automatic escalation | Up to 2 rungs; 4 test questions escalated |
-| Measurable improvement over a fixed pipeline | 9.5 points more accurate (McNemar p = 0.006) and 36% cheaper on model costs; see [Results](#results) for the two caveats |
+| Measurable improvement over a fixed pipeline | Router v3 on 359 held-out questions: 38% lower model cost (95% CI 31% to 45%) and 89.7% against 86.1% accuracy (p = 0.015); a tie without current events. First benchmark (router v1): 9.5 points more accurate and 36% cheaper. See [Results](#results) |
 
 **Vision and audio:** both are covered as inputs. The learned router and the benchmark cover text questions only: there is no labelled image set to learn or measure the vision route on, so an image is routed by rule, and its answers are not part of the results above.
 

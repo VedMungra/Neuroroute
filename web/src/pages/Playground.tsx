@@ -287,12 +287,13 @@ function ErrorBox({ err }: { err: Failure }) {
   );
 }
 
-/** The proof first: what NeuroRoute measured against the fixed pipeline. */
+/** The proof first: router v3 against the fixed pipeline on 359 held-out questions, end to end
+ * (docs/live-router.json, experiments/router_v3), and the Economy serving profile. */
 const HERO_STATS: [string, string][] = [
-  ["+9.5 pts", "accuracy vs the fixed pipeline (p = 0.006)"],
-  ["−36%", "model cost vs the fixed pipeline"],
-  ["−82%", "more on Economy serving, same accuracy"],
-  ["6 routes", "3 models, verifier, escalation"],
+  ["−38%", "model cost vs always using the large model (359 unseen questions)"],
+  ["89.7%", "accurate vs 86.1% for the large model (p = 0.015)"],
+  ["−71%", "cost on easy everyday questions, same 100% accuracy"],
+  ["−82%", "again with Economy serving (slower provider)"],
 ];
 
 /** The right-hand column shows one panel at a time, switched with buttons. */

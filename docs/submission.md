@@ -29,13 +29,14 @@ cases.
 NeuroRoute designs a computational path for each input:
 
 1. **Estimate.** A learned router (per-route ExtraTrees with Platt calibration over a sentence
-   embedding and 11 simple signals, trained on 1,000 practice questions) predicts how likely
+   embedding and 11 simple signals, trained on 1,150 practice questions) predicts how likely
    each of six routes is to answer correctly: the small model
    alone, with a calculator, with document retrieval or with web search, and the large model
    alone or with retrieval. Its estimate is labelled `easy`, `moderate` or `high-risk`. An
    attached image goes to a vision model, and a recording is transcribed first.
 2. **Choose.** It takes the cheapest route whose predicted success is at least τ = 0.80 and
-   plans the escalation ladder behind it.
+   plans the escalation ladder behind it. "Cheapest" is the route's measured cost with the web
+   search fee included, so a search is the last resort. Greetings and thanks skip all this.
 3. **Execute.** Tools run, then the model, through a gateway with retries, a circuit breaker per
    model and fallback to another model tier.
 4. **Check.** When the router was confident, a free check catches non-answers. When it was
@@ -66,8 +67,30 @@ NeuroRoute designs a computational path for each input:
 
 ## Results
 
-Fresh test split of 158 questions (40 TriviaQA, 50 GSM8K, 50 SQuAD, 18 current events) that no
-part of the design saw; the design was frozen in a commit before any model answered them.
+**Router now live (router v3, 7 December):** end to end on 359 held-out questions that no
+router saw, against the fixed pipeline (always the large model with documents):
+
+| Held-out set | Questions | NeuroRoute | Fixed pipeline | Lower model cost (95% CI) |
+| --- | --- | --- | --- | --- |
+| Easy everyday questions | 51 | 100% | 100% | 71% (62% to 79%) |
+| Trivia, maths, documents | 150 | 86.7% | 89.3% | 31% (19% to 42%) |
+| First benchmark's questions, with 18 current events | 158 | 89.2% | 78.5% | 36% (25% to 46%) |
+| **All** | **359** | **89.7%** | **86.1%** | **38% (31% to 45%)** |
+
+- **38% lower model cost and 3.6 points more accurate** (McNemar p = 0.015). The accuracy gain
+  is current events (100% against 17%); without them it is a tie (89.1% against 89.7%,
+  p = 0.75) at 37% lower cost.
+- Easy questions now go to the small model: the earlier router had never seen one and sent 98%
+  of them to the large model; v3 answers them 71% cheaper at the same accuracy.
+- The price is a slower tail: 3.1% of answers escalate, so p95 is 3.4 s against 1.1 s.
+- Web search is a last resort: ranked by cost with its fee, once per request, results cut to
+  600 characters, and limited to 30 searches a day (6 per visitor). 8.4% of the held-out
+  questions searched. Details: [experiments/router_v3](../experiments/router_v3/README.md),
+  [experiments/web_policy](../experiments/web_policy/README.md).
+
+**First benchmark (router v1, 2 December):** fresh test split of 158 questions (40 TriviaQA, 50
+GSM8K, 50 SQuAD, 18 current events) that no part of the design saw; the design was frozen in a
+commit before any model answered them.
 
 | Strategy | Accuracy | Model cost per question | p95 latency |
 | --- | --- | --- | --- |
@@ -87,7 +110,7 @@ part of the design saw; the design was frozen in a commit before any model answe
   instead of 310, the router scored 84.0% against 78.7% for the original on 150 new held-out
   questions (McNemar p = 0.021), at $0.000208 per question. On those trivia, maths and document
   questions the fixed pipeline scores 88.7% at $0.000367. It is the live router since 5
-  December.
+  December, replaced by v3 on 7 December.
 - The full confidence check changed no answer on this split and added 46% to the cost; the
   router alone was the better trade. The frozen design is reported as it was.
 - Vision is routed by rule (an image means the vision route) and is not part of the benchmark,
@@ -127,10 +150,11 @@ Full diagrams: [architecture.md](architecture.md). Design reasoning:
 
 "Most AI apps send every question to their biggest model. NeuroRoute estimates how hard each
 question is, takes the cheapest model-and-tool path likely to get it right, checks the answer,
-and calls a stronger model only when it has to, within a budget. On 158 held-out questions it was
-9.5 points more accurate than an always-large-model pipeline, with p = 0.006, at 36% lower model
-cost. Most of that gain comes from sending news questions to web search; without them it is just
-as accurate and 38% cheaper. Every step, cost and decision is traced and shown on the dashboard."
+and calls a stronger model only when it has to, within a budget. On 359 questions it had never
+seen, it cost 38% less than always using the large model and was 3.6 points more accurate, with
+p = 0.015. The gain comes from sending news questions to web search; without them it is just as
+accurate and still 37% cheaper, and easy everyday questions cost 71% less. Every step, cost and
+decision is traced and shown on the dashboard."
 
 ## Likely questions, short answers
 

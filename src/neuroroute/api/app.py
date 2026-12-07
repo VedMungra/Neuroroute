@@ -166,6 +166,9 @@ def create_app(components: Components | None = None) -> FastAPI:
         bench = _load_benchmark(settings.results_path)
         if bench:
             m["benchmark_headline"] = bench.get("headline")
+        live = _load_benchmark(settings.results_path.with_name(LIVE_ROUTER))
+        if live:
+            m["router_headline"] = live.get("headline")
         return m
 
     @app.get("/v1/benchmark")
@@ -173,7 +176,9 @@ def create_app(components: Components | None = None) -> FastAPI:
         bench = _load_benchmark(settings.results_path)
         if bench is None:
             raise HTTPException(404, "no benchmark yet: run `neuroroute-eval benchmark`")
-        return bench
+        # The first benchmark measured router v1; the router now live has its own result.
+        live = _load_benchmark(settings.results_path.with_name(LIVE_ROUTER))
+        return {**bench, "live_router": live} if live else bench
 
     @app.get("/v1/config")
     async def config(request: Request):
@@ -213,6 +218,8 @@ def create_app(components: Components | None = None) -> FastAPI:
 
 
 SESSION_COOKIE = "nr_session"
+# The live router's held-out result, next to results.json (experiments/router_v3/summary.py).
+LIVE_ROUTER = "live-router.json"
 _SESSION_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 
 

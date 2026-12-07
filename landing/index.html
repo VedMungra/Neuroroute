@@ -170,8 +170,8 @@
       </div>
       <aside class="results" aria-label="Measured results">
         <dl>
-          <div class="row"><dt>+9.5 pts</dt><dd>accuracy, compared with a fixed pipeline</dd></div>
-          <div class="row"><dt>−36%</dt><dd>cost, compared with the same fixed pipeline</dd></div>
+          <div class="row"><dt>−38%</dt><dd>model cost, compared with always using the large model (359 unseen questions)</dd></div>
+          <div class="row"><dt>89.7%</dt><dd>accurate, against 86.1% for the large model alone</dd></div>
         </dl>
         <div class="note">Measured results. Everything in the simulator below is illustrative routing logic.</div>
       </aside>
@@ -431,7 +431,7 @@
       const ratio = sample.cost / FIXED;
       $("sum-text").textContent = ratio < 1
         ? `This path costs about ${Math.round(100 * (1 - ratio))}% less than sending the question through the fixed pipeline.`
-        : `This question cost more than the fixed pipeline: escalation is the price of not returning a weak answer. Across a real mix of questions, the measured result is −36% cost and +9.5 pts accuracy.`;
+        : `This question cost more than the fixed pipeline: escalation is the price of not returning a weak answer. Across 359 unseen questions, the measured result is 38% lower model cost and 89.7% against 86.1% accuracy.`;
     }, sample.steps.length * STEP_MS));
   }
 

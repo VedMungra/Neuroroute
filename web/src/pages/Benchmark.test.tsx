@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 // The real file the API serves at /v1/benchmark: the page must render what the backend writes.
 import results from "../../../docs/results.json";
+import live from "../../../docs/live-router.json";
 import { json, stubFetch } from "../test/setup";
 import BenchmarkPage from "./Benchmark";
 
@@ -30,6 +31,19 @@ describe("Benchmark page", () => {
     const notes = screen.getAllByTestId("benchmark-note").map((n) => n.textContent ?? "");
     expect(notes.some((n) => n.includes("Scorer correction"))).toBe(true);
     expect(notes.some((n) => n.includes("Router v2"))).toBe(true);
+    expect(notes.some((n) => n.includes("Router v3"))).toBe(true);
+  });
+
+  it("puts the live router's held-out result first, from the file the API serves", async () => {
+    stubFetch({ "/v1/benchmark": () => json({ ...results, live_router: live }) });
+    render(<BenchmarkPage />);
+    const card = await screen.findByTestId("live-router");
+    const a = live.all;
+    expect(card.textContent).toContain(`${a.n} held-out questions`);
+    expect(card.textContent).toContain(`${(100 * a.accuracy).toFixed(1)}% accurate vs ${(100 * a.fixed_accuracy).toFixed(1)}%`);
+    expect(card.textContent).toContain(`${a.cost_saving.saving_pct.toFixed(0)}% lower model cost`);
+    expect(card.textContent).toContain("Easy everyday questions");
+    expect(screen.getByText(/First benchmark: router v1/)).toBeTruthy();
   });
 
   it("explains how to create results when there are none yet", async () => {

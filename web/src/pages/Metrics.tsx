@@ -54,9 +54,17 @@ export default function MetricsPage() {
           {m.searches ? `, ${usd(m.search_fees_usd, 4)} on ${m.searches} web search${m.searches > 1 ? "es" : ""} (Tavily's paid rate)` : ""}.
         </p>
       </div>
-      {m.benchmark_headline && (
+      {(m.router_headline || m.benchmark_headline) && (
         <div className="card border-blue-200 bg-blue-50 text-sm text-blue-900">
-          <b>Benchmark:</b> {m.benchmark_headline}{" "}
+          {m.router_headline ? (
+            <>
+              <b>Held-out result:</b> {m.router_headline}
+            </>
+          ) : (
+            <>
+              <b>Benchmark:</b> {m.benchmark_headline}
+            </>
+          )}{" "}
           <a className="whitespace-nowrap font-medium underline" href="#/benchmark">
             See the details →
           </a>

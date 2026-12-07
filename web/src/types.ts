@@ -81,6 +81,7 @@ export interface Metrics {
   route_mix?: Record<string, number>;
   fallbacks_by_provider?: Record<string, number>;
   benchmark_headline?: string;
+  router_headline?: string; // the live router's held-out result (docs/live-router.json)
 }
 
 export interface StrategySummary {
@@ -94,7 +95,36 @@ export interface StrategySummary {
   escalation_rate: number;
 }
 
+export interface LiveRouterResult {
+  n: number;
+  accuracy: number;
+  fixed_accuracy: number;
+  cost_usd: number;
+  fixed_cost_usd: number;
+  mcnemar_p: number;
+  cost_saving: { saving_pct: number; ci95: [number, number] };
+  large_share: number;
+  escalation_rate: number;
+  web_share: number;
+  p50_ms: number;
+  p95_ms: number;
+  fixed_p95_ms: number;
+}
+
+/** The router now live, measured end to end on held-out questions after the first benchmark. */
+export interface LiveRouter {
+  router: string;
+  since: string;
+  headline: string;
+  all: LiveRouterResult;
+  without_current_events: LiveRouterResult;
+  by_set: Record<string, LiveRouterResult>;
+  by_category: Record<string, { n: number; accuracy: number; fixed_accuracy: number }>;
+  source: string;
+}
+
 export interface Benchmark {
+  live_router?: LiveRouter;
   date: string;
   n_test: number;
   tau: number;

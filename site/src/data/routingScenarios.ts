@@ -86,18 +86,20 @@ export const THRESHOLDS = {
   maxSeconds: 20,
 } as const;
 
-/** MEASURED: the benchmark against the fixed pipeline (docs/results.md). */
+/** MEASURED: router v3 against the fixed pipeline, end to end on held-out questions
+ * (docs/live-router.json, experiments/router_v3/README.md). The first benchmark, of router v1
+ * on 2 December, is in docs/results.md. */
 export const BENCHMARK = {
-  questions: 158,
-  date: "2026-12-02",
-  fixed: { accuracy: 75.3, costUsd: 0.00038 },
-  neuroRoute: { accuracy: 84.8, costUsd: 0.000242 },
-  accuracyGainPts: 9.5,
-  costReductionPct: 36,
-  mcnemarP: 0.006,
-  costCi95: [16, 52] as const,
-  withoutCurrentEvents: { questions: 140, fixedAccuracy: 84.3, neuroRouteAccuracy: 82.9, mcnemarP: 0.75, costReductionPct: 38 },
-  sourceUrl: "https://github.com/VedMungra/Neuroroute/blob/main/docs/results.md",
+  questions: 359,
+  date: "2026-12-07",
+  fixed: { accuracy: 86.1, costUsd: 0.000360 },
+  neuroRoute: { accuracy: 89.7, costUsd: 0.000222 },
+  accuracyGainPts: 3.6,
+  costReductionPct: 38,
+  mcnemarP: 0.015,
+  costCi95: [31, 45] as const,
+  withoutCurrentEvents: { questions: 341, fixedAccuracy: 89.7, neuroRouteAccuracy: 89.1, mcnemarP: 0.75, costReductionPct: 37 },
+  sourceUrl: "https://github.com/VedMungra/Neuroroute/blob/main/experiments/router_v3/README.md",
 } as const;
 
 export type StageKind = "estimate" | "route" | "check" | "escalate" | "exit";

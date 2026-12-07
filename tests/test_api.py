@@ -89,3 +89,13 @@ def test_control_characters_are_dropped_before_any_model_call(client):
     assert client.post("/v1/answer", json={"query": "\u0000\u0001 "}).status_code == 422
     form = client.post("/v1/answer", files={"query": (None, "\u0000"), "mode": (None, "auto")})
     assert form.status_code == 400, form.text  # multipart: nothing left to answer
+
+
+def test_live_router_result_is_served_next_to_the_first_benchmark(client):
+    """The router now live has its own held-out result (docs/live-router.json); the dashboard
+    shows it before the first benchmark, which measured router v1."""
+    b = client.get("/v1/benchmark").json()
+    assert b["live_router"]["router"] == "v3" and b["live_router"]["all"]["n"] == 359
+    assert b["headline"]  # the first benchmark is still there
+    client.post("/v1/answer", json={"query": "What is the capital of France?"})
+    assert client.get("/v1/metrics").json()["router_headline"].startswith("Router v3")

@@ -98,8 +98,8 @@ export default function BenchmarkBreakdown() {
         <div>
           <p className="eyebrow">Method</p>
           <p className="mt-2 text-sm text-ink-2">
-            {b.questions} held-out questions that no part of the design saw, run on {b.date}. The fixed pipeline sends every
-            question to the large model with document search. Both are scored the same way.
+            {b.questions} held-out questions that no router was trained on, end to end, run on {b.date}. The fixed pipeline
+            sends every question to the large model with document search. Both are scored the same way.
           </p>
         </div>
         <div>

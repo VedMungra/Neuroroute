@@ -31,6 +31,70 @@ const COLORS: Record<string, string> = {
   neuroroute: "#60a5fa",
 };
 
+const SET_LABELS: Record<string, string> = {
+  easy_test: "Easy everyday questions",
+  test2: "Trivia, maths, documents",
+  fresh: "First benchmark's questions (with news)",
+};
+
+/** The router now live, measured end to end after the first benchmark (docs/live-router.json). */
+function LiveRouterCard({ l }: { l: NonNullable<Benchmark["live_router"]> }) {
+  const sets = Object.entries(l.by_set);
+  const a = l.all;
+  const w = l.without_current_events;
+  return (
+    <div className="card space-y-3" data-testid="live-router">
+      <div>
+        <div className="text-xs uppercase tracking-wide text-blue-700">
+          Router {l.router}, live since {l.since} · {a.n} held-out questions, end to end
+        </div>
+        <div className="mt-1 text-lg font-semibold">
+          {pct(a.accuracy, 1)} accurate vs {pct(a.fixed_accuracy, 1)} for the fixed pipeline, at{" "}
+          {a.cost_saving.saving_pct.toFixed(0)}% lower model cost
+        </div>
+        <p className="text-sm text-slate-600">
+          McNemar p = {a.mcnemar_p.toFixed(3)}; cost 95% CI {a.cost_saving.ci95[0].toFixed(0)}% to{" "}
+          {a.cost_saving.ci95[1].toFixed(0)}%. Without the {a.n - w.n} current-events questions (the fixed pipeline
+          cannot search the web): {pct(w.accuracy, 1)} vs {pct(w.fixed_accuracy, 1)} (p = {w.mcnemar_p.toFixed(2)}, a tie)
+          at {w.cost_saving.saving_pct.toFixed(0)}% lower cost.
+        </p>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="py-1 pr-3">Held-out set</th>
+              <th className="py-1 pr-3 text-right">Questions</th>
+              <th className="py-1 pr-3 text-right">NeuroRoute</th>
+              <th className="py-1 pr-3 text-right">Fixed</th>
+              <th className="py-1 pr-3 text-right">Lower cost</th>
+              <th className="py-1 text-right">p95 time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {sets.map(([name, s]) => (
+              <tr key={name} className="border-t border-slate-200">
+                <td className="py-1 pr-3">{SET_LABELS[name] ?? name}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{s.n}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{pct(s.accuracy, 1)}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{pct(s.fixed_accuracy, 1)}</td>
+                <td className="py-1 pr-3 text-right tabular-nums">{s.cost_saving.saving_pct.toFixed(0)}%</td>
+                <td className="py-1 text-right tabular-nums">
+                  {ms(s.p95_ms)} <span className="text-slate-500">vs {ms(s.fixed_p95_ms)}</span>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-500">
+        The slow tail is the price of checking: {pct(a.escalation_rate, 1)} of answers escalated to a stronger model.{" "}
+        {pct(a.web_share, 1)} used a web search. Source: {l.source}.
+      </p>
+    </div>
+  );
+}
+
 /** Two honest readings of the headline: the result without current events (the fixed
  * pipeline has no web search), and what the confidence checks added over the router alone. */
 function Breakdown({ b }: { b: NonNullable<Benchmark["breakdown"]> }) {
@@ -121,9 +185,15 @@ export default function BenchmarkPage() {
       <div>
         <h1 className="text-lg font-semibold">Benchmark</h1>
         <p className="text-sm text-slate-600">
-          NeuroRoute vs a fixed pipeline (large model + documents) on {b.n_test} unseen questions.
+          NeuroRoute vs a fixed pipeline (large model + documents) on questions it never saw.
         </p>
       </div>
+      {b.live_router && <LiveRouterCard l={b.live_router} />}
+      {b.live_router && (
+        <h2 className="pt-2 text-base font-semibold">
+          First benchmark: router v1, {b.date}, {b.n_test} questions
+        </h2>
+      )}
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="benchmark-summary">
         {[
           [gain != null ? `${gain >= 0 ? "+" : ""}${gain.toFixed(1)} pts` : "–", "more accurate than the fixed pipeline", `p = ${sig.mcnemar.p_value.toFixed(3)}`],

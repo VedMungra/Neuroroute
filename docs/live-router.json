@@ -1,0 +1,135 @@
+{
+  "router": "v3",
+  "since": "2026-12-07",
+  "headline": "Router v3 (live since 7 December), on 359 held-out questions, end to end: 89.7% accurate against 86.1% for the fixed pipeline (McNemar p = 0.015) at 38% lower model cost (95% CI 31% to 45%). Without the 18 current-events questions, 89.1% against 89.7% (p = 0.75) at 37% lower cost.",
+  "all": {
+    "n": 359,
+    "accuracy": 0.8969359331476323,
+    "fixed_accuracy": 0.8607242339832869,
+    "cost_usd": 0.00022199267409470753,
+    "fixed_cost_usd": 0.0003601064902506964,
+    "mcnemar_p": 0.01463329792022705,
+    "cost_saving": {
+      "saving_pct": 38.35360369646149,
+      "ci95": [
+        31.295970526632672,
+        45.065765133938555
+      ]
+    },
+    "large_share": 0.415041782729805,
+    "escalation_rate": 0.03064066852367688,
+    "web_share": 0.08356545961002786,
+    "p50_ms": 565.6599999997525,
+    "p95_ms": 3405.1835299931317,
+    "fixed_p95_ms": 1092.6682600021636
+  },
+  "without_current_events": {
+    "n": 341,
+    "accuracy": 0.8914956011730205,
+    "fixed_accuracy": 0.8973607038123167,
+    "cost_usd": 0.00022341768328445748,
+    "fixed_cost_usd": 0.00035723982404692084,
+    "mcnemar_p": 0.75390625,
+    "cost_saving": {
+      "saving_pct": 37.46002874105291,
+      "ci95": [
+        29.725110891260215,
+        44.52025465354539
+      ]
+    },
+    "large_share": 0.4340175953079179,
+    "escalation_rate": 0.03225806451612903,
+    "web_share": 0.03812316715542522,
+    "p50_ms": 560.4898000001413,
+    "p95_ms": 4024.2262999927334,
+    "fixed_p95_ms": 1088.3767000018452
+  },
+  "by_set": {
+    "easy_test": {
+      "n": 51,
+      "accuracy": 1.0,
+      "fixed_accuracy": 1.0,
+      "cost_usd": 8.952470588235297e-05,
+      "fixed_cost_usd": 0.00030616313725490197,
+      "mcnemar_p": 1.0,
+      "cost_saving": {
+        "saving_pct": 70.75914929372524,
+        "ci95": [
+          61.756406216982704,
+          78.84184913340437
+        ]
+      },
+      "large_share": 0.17647058823529413,
+      "escalation_rate": 0.0,
+      "web_share": 0.0,
+      "p50_ms": 481.85409999859985,
+      "p95_ms": 742.7129499919829,
+      "fixed_p95_ms": 1543.9535500045167
+    },
+    "fresh": {
+      "n": 158,
+      "accuracy": 0.8924050632911392,
+      "fixed_accuracy": 0.7848101265822784,
+      "cost_usd": 0.00023569411392405064,
+      "fixed_cost_usd": 0.00037052291139240504,
+      "mcnemar_p": 7.62939453125e-05,
+      "cost_saving": {
+        "saving_pct": 36.388788202509545,
+        "ci95": [
+          25.435722837411827,
+          46.3630060843077
+        ]
+      },
+      "large_share": 0.43037974683544306,
+      "escalation_rate": 0.03164556962025317,
+      "web_share": 0.1518987341772152,
+      "p50_ms": 587.3460499860812,
+      "p95_ms": 3249.0168350042954,
+      "fixed_p95_ms": 1034.3496599809444
+    },
+    "test2": {
+      "n": 150,
+      "accuracy": 0.8666666666666667,
+      "fixed_accuracy": 0.8933333333333333,
+      "cost_usd": 0.0002525996,
+      "fixed_cost_usd": 0.00036747526666666664,
+      "mcnemar_p": 0.21875,
+      "cost_saving": {
+        "saving_pct": 31.26078870795658,
+        "ci95": [
+          19.0393370041232,
+          42.279230082842645
+        ]
+      },
+      "large_share": 0.48,
+      "escalation_rate": 0.04,
+      "web_share": 0.04,
+      "p50_ms": 568.7490499999512,
+      "p95_ms": 6479.741269995666,
+      "fixed_p95_ms": 1074.542395000844
+    }
+  },
+  "by_category": {
+    "current": {
+      "n": 18,
+      "accuracy": 1.0,
+      "fixed_accuracy": 0.16666666666666666
+    },
+    "doc": {
+      "n": 100,
+      "accuracy": 0.78,
+      "fixed_accuracy": 0.79
+    },
+    "fact": {
+      "n": 126,
+      "accuracy": 0.9047619047619048,
+      "fixed_accuracy": 0.8968253968253969
+    },
+    "math": {
+      "n": 115,
+      "accuracy": 0.9739130434782609,
+      "fixed_accuracy": 0.991304347826087
+    }
+  },
+  "source": "experiments/router_v3/README.md"
+}

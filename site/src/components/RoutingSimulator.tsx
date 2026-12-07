@@ -208,8 +208,8 @@ export default function RoutingSimulator() {
         <p id={`${ids}-note`} className="mt-4 border-t border-rule pt-4 text-xs leading-relaxed text-ink-3">
           Illustrative routing logic. Confidence scores, cost units and latencies show how the router behaves; they are not
           measurements of these questions. Your own question is matched to the closest sample by a few keyword rules in
-          this page, not the trained router. The measured result is <span className="font-mono">+9.5 pts</span> accuracy
-          and <span className="font-mono">−36%</span> cost against a fixed pipeline.
+          this page, not the trained router. The measured result is <span className="font-mono">−38%</span> model cost
+          and <span className="font-mono">89.7%</span> against 86.1% accuracy against a fixed pipeline.
         </p>
       </div>
 

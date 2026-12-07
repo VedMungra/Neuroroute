@@ -22,13 +22,14 @@ const ROUTES: [string, string, string][] = [
 function rung2Tools(res: Answer | null): string {
   const name = res?.steps.find((s) => s.kind === "escalate" && s.name.startsWith("top"))?.name;
   if (name === "top_math") return "calculator";
+  if (name === "top_pdf") return "your PDF";
   if (name === "top_rag") return "documents";
   return "documents + web";
 }
 
 function layout(host: string, res: Answer | null): Record<string, Box> {
   const boxes: Record<string, Box> = {
-    input: { x: 240, y: 8, w: 200, title: "Question", sub: res?.transcript ? "voice → Whisper (Groq)" : res?.route === "vision" ? "image attached" : "text, voice or image", kind: "plain" },
+    input: { x: 240, y: 8, w: 200, title: "Question", sub: res?.transcript ? "voice → Whisper (Groq)" : res?.route === "vision" ? "image attached" : res?.route?.endsWith("_pdf") ? "PDF attached" : "text, voice, image or PDF", kind: "plain" },
     cache: { x: 30, y: 78, w: 170, title: "Cache", sub: "Redis · 24 h, web 1 h", kind: "plain" },
     router: { x: 240, y: 78, w: 200, title: "Router v3", sub: "bge-small + ExtraTrees", kind: "decide" },
     vision: { x: 480, y: 78, w: 170, title: "Vision", sub: "Claude Haiku 5.5", kind: "model" },
@@ -53,6 +54,12 @@ function layout(host: string, res: Answer | null): Record<string, Box> {
 export function pathOf(res: Answer): string[] {
   if (res.cached) return ["input", "cache", "answer"];
   if (res.route === "vision") return ["input", "vision", "answer"];
+  if (res.route?.endsWith("_pdf")) {
+    // A PDF is answered from its own passages: no router, the small model first.
+    const pdfPath = ["input", "m20", "check"];
+    for (const s of res.steps) if (s.kind === "escalate") pdfPath.push(s.name.startsWith("top") ? "rung2" : "rung1");
+    return [...pdfPath, "answer"];
+  }
   const route = res.route && ROUTES.some(([id]) => id === res.route) ? res.route : null;
   const path = res.mode === "auto" ? ["input", "router"] : ["input"];
   if (route) path.push(route, route.startsWith("small") ? "m20" : "m120");

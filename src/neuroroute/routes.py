@@ -153,6 +153,16 @@ class Executor:
                     detail=detail,
                 )
             )
+        if "pdf" in plan.tools:
+            # Passages of the attached PDF, picked once for the request (engine._document).
+            passages = trace.memo.get("pdf_passages", [])
+            for no, text in passages:
+                blocks.append(f"[page {no}]\n{text}")
+                sources.append(
+                    {"type": "pdf", "title": f"Page {no} of your PDF", "text": text[:400]}
+                )
+            if not passages:
+                problems.append("no text found in the PDF")
         refused = _refused_search(trace) if "web" in plan.tools else None
         recent = is_time_sensitive(query) and self.cfg.routing.web.recent_window
         memo_key = f"web|{recent or ''}|{query}"

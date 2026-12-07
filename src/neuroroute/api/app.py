@@ -32,6 +32,7 @@ from neuroroute.logs import configure_logging, log
 from neuroroute.providers.base import ProviderError
 from neuroroute.providers.gateway import AllProvidersFailed
 from neuroroute.settings import get_settings
+from neuroroute.tools.pdf import MAX_PDF_BYTES, is_pdf
 from neuroroute.tools.vision import MAX_IMAGE_BYTES, image_media_type
 from neuroroute.wiring import Components, build
 
@@ -111,14 +112,21 @@ def create_app(components: Components | None = None) -> FastAPI:
         """JSON {query, mode, profile}, or multipart with an `audio` or `image` file and optional
         `query`, `mode`, `profile`."""
         ctype = request.headers.get("content-type", "")
-        audio = image = image_type = None
+        audio = image = image_type = pdf = None
         filename = "audio.webm"
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
             try:  # close the upload's temp file even when the request is refused
-                query, mode, profile, audio, filename, image, image_type = await _read_form(
-                    form, filename
-                )
+                (
+                    query,
+                    mode,
+                    profile,
+                    audio,
+                    filename,
+                    image,
+                    image_type,
+                    pdf,
+                ) = await _read_form(form, filename)
             finally:
                 await form.close()
         else:
@@ -135,6 +143,7 @@ def create_app(components: Components | None = None) -> FastAPI:
                 filename=filename,
                 image=image,
                 image_type=image_type,
+                pdf=pdf,
                 client=_client_id(request),
                 session=request.state.session,
                 profile=profile,
@@ -316,9 +325,9 @@ async def _redis_up(redis) -> bool:
 
 async def _read_form(
     form, filename: str
-) -> tuple[str | None, str, str, bytes | None, str, bytes | None, str | None]:
-    """query, mode, profile, audio bytes and filename, and image bytes and type, from a
-    multipart form, with the same limits as the JSON body."""
+) -> tuple[str | None, str, str, bytes | None, str, bytes | None, str | None, bytes | None]:
+    """query, mode, profile, audio bytes and filename, image bytes and type, and PDF bytes,
+    from a multipart form, with the same limits as the JSON body."""
     q, mode = form.get("query"), form.get("mode") or "auto"
     profile = form.get("profile") or "fast"
     if not all(isinstance(v, str) for v in (q or "", mode, profile)):
@@ -348,7 +357,19 @@ async def _read_form(
         image_type = image_media_type(image)  # from the bytes, not the client's claim
         if image_type is None:
             raise HTTPException(415, "unsupported image: send PNG, JPEG, WebP or GIF")
-    return query, mode, profile, audio, filename, image, image_type
+    pdf = None
+    d = form.get("pdf")
+    if d is not None and hasattr(d, "read"):
+        if audio is not None or image is not None:
+            raise HTTPException(400, "send one attachment: a recording, an image or a PDF")
+        if (getattr(d, "size", None) or 0) > MAX_PDF_BYTES:
+            raise HTTPException(413, "PDF is larger than 10 MB")
+        pdf = await d.read()
+        if len(pdf) > MAX_PDF_BYTES:
+            raise HTTPException(413, "PDF is larger than 10 MB")
+        if not is_pdf(pdf):  # from the bytes, not the client's claim
+            raise HTTPException(415, "that file is not a PDF")
+    return query, mode, profile, audio, filename, image, image_type, pdf
 
 
 # Formats Whisper accepts; it decides by file extension.

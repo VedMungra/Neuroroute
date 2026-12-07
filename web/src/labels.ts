@@ -13,6 +13,9 @@ const ROUTES: Record<string, string> = {
   top_rag_web: "Claude Haiku + documents + web",
   top_rag: "Claude Haiku + documents",
   top_math: "Claude Haiku + calculator",
+  small_pdf: "Small model + your PDF",
+  large_pdf: "Large model + your PDF",
+  top_pdf: "Claude Haiku + your PDF",
   vision: "Claude Haiku (vision)",
 };
 
@@ -36,6 +39,9 @@ const PHRASES: Record<string, string> = {
   top_rag_web: "Claude Haiku with documents and web search",
   top_rag: "Claude Haiku with document search",
   top_math: "Claude Haiku with a calculator",
+  small_pdf: "the small model reading your PDF",
+  large_pdf: "the large model reading your PDF",
+  top_pdf: "Claude Haiku reading your PDF",
   vision: "Claude Haiku reading the image",
 };
 

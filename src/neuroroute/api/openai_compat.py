@@ -33,6 +33,7 @@ from neuroroute.engine import BadRequest, RateLimited
 from neuroroute.logs import log
 from neuroroute.providers.base import ProviderError
 from neuroroute.providers.gateway import AllProvidersFailed
+from neuroroute.tools.pdf import MAX_PDF_BYTES, is_pdf
 from neuroroute.tools.vision import MAX_IMAGE_BYTES, image_media_type
 
 BASE_MODEL = "neuroroute"
@@ -76,7 +77,7 @@ def parse_messages(messages: Any) -> dict[str, Any]:
     if not isinstance(parts, list):
         raise OpenAIError(400, "message content must be a string or a list of content parts")
     texts: list[str] = []
-    image = image_type = audio = None
+    image = image_type = audio = pdf = None
     filename = "audio.webm"
     for part in parts:
         kind = part.get("type") if isinstance(part, dict) else None
@@ -88,18 +89,22 @@ def parse_messages(messages: Any) -> dict[str, Any]:
             url = part.get("image_url")
             url = url.get("url") if isinstance(url, dict) else url
             image, image_type = _data_url_image(str(url or ""))
+        elif kind == "file":
+            if pdf is not None:
+                raise OpenAIError(400, "send one file per request")
+            pdf = _data_url_pdf(str((part.get("file") or {}).get("file_data") or ""))
         elif kind == "input_audio":
             if audio is not None:
                 raise OpenAIError(400, "send one recording per request")
             audio, filename = _audio_part(part.get("input_audio") or {})
         else:
             raise OpenAIError(400, f"unsupported content part type: {kind!r}")
-    if image is not None and audio is not None:
-        raise OpenAIError(400, "send either a recording or an image, not both")
+    if sum(x is not None for x in (image, audio, pdf)) > 1:
+        raise OpenAIError(400, "send one attachment: a recording, an image or a PDF")
     query = clean_query("\n".join(texts))
     if len(query) > MAX_QUERY_CHARS:
         raise OpenAIError(400, f"the question is longer than {MAX_QUERY_CHARS} characters")
-    if not query and image is None and audio is None:
+    if not query and image is None and audio is None and pdf is None:
         raise OpenAIError(400, "the last user message is empty")
     turns = sum(
         1 for m in messages if isinstance(m, dict) and m.get("role") in ("user", "assistant")
@@ -110,6 +115,7 @@ def parse_messages(messages: Any) -> dict[str, Any]:
         "image_type": image_type,
         "audio": audio,
         "filename": filename,
+        "pdf": pdf,
         "earlier_turns_ignored": turns > 1,
     }
 
@@ -131,6 +137,26 @@ def _data_url_image(url: str) -> tuple[bytes, str]:
     if kind is None:
         raise OpenAIError(415, "unsupported image: send PNG, JPEG, WebP or GIF")
     return raw, kind
+
+
+def _data_url_pdf(url: str) -> bytes:
+    """A PDF sent as OpenAI's file part: {"type": "file", "file": {"file_data": "data:..."}}."""
+    if not url.startswith("data:"):
+        raise OpenAIError(
+            400, "send the PDF as a base64 data URL (data:application/pdf;base64,...)"
+        )
+    header, _, data = url.partition(",")
+    if ";base64" not in header:
+        raise OpenAIError(400, "the PDF data URL must be base64-encoded")
+    if len(data) > MAX_PDF_BYTES * 4 // 3 + 4:
+        raise OpenAIError(413, "PDF is larger than 10 MB")
+    try:
+        raw = base64.b64decode(data, validate=True)
+    except (binascii.Error, ValueError) as e:
+        raise OpenAIError(400, "the PDF is not valid base64") from e
+    if not is_pdf(raw):
+        raise OpenAIError(415, "that file is not a PDF")
+    return raw
 
 
 def _audio_part(part: dict) -> tuple[bytes, str]:
@@ -220,6 +246,7 @@ def make_router(
                 filename=q["filename"],
                 image=q["image"],
                 image_type=q["image_type"],
+                pdf=q["pdf"],
                 client=client_id(request),
                 session=request.state.session,
                 profile=profile,

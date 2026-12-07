@@ -57,6 +57,11 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   The rule caught 14 of 14 such requests and flagged none of 14 look-alikes on a small
   hand-written test set; real-world recall will be lower
   ([experiments/risk](experiments/risk/README.md)).
+- **PDF input:** attach a PDF and ask about it. Its text is read locally (pypdf: up to 10 MB, 50
+  pages, 15 s), cut into passages, and the four that bear on the question (word overlap, then
+  the router's embedding model, both free) go to the small model; an unsure answer climbs to
+  the large model and Claude Haiku with the same passages. Sources show the page numbers. A
+  scanned PDF without a text layer is refused with that reason.
 
 ### First benchmark (router v1, 2 December)
 
@@ -264,8 +269,9 @@ print(reply.model_extra["neuroroute"])  # route, cost_usd, confidence, escalatio
   hard-coded model keep working.
 - **One question per request:** the last user message is answered. Earlier turns are not used,
   and the response says so.
-- **Images and recordings:** an `image_url` part as a base64 data URL (remote URLs are refused:
-  the server does not fetch addresses a caller names) or an `input_audio` part.
+- **Images, recordings and PDFs:** an `image_url` part as a base64 data URL (remote URLs are
+  refused: the server does not fetch addresses a caller names), an `input_audio` part, or a
+  `file` part with a PDF as a data URL.
 - **Ignored or refused:** NeuroRoute chooses models and tools itself, so sampling options are
   ignored, and `tools` or `n` > 1 get a 400.
 - **Streaming** (`stream=True`) sends the checked answer as server-sent events, since the answer

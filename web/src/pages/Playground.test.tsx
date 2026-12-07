@@ -247,7 +247,7 @@ describe("Playground", () => {
     const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(vision) });
     render(<Playground />);
     const png = new File([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])], "chart.png", { type: "image/png" });
-    fireEvent.change(screen.getByLabelText("Choose an image"), { target: { files: [png] } });
+    fireEvent.change(screen.getByLabelText("Choose an image or a PDF"), { target: { files: [png] } });
     expect(await screen.findByTestId("attached-image")).toBeTruthy();
     expect(screen.getByLabelText("Mode")).toHaveProperty("disabled", true);
     fireEvent.click(screen.getByRole("button", { name: "Ask" })); // no question needed with an image
@@ -264,14 +264,27 @@ describe("Playground", () => {
     expect(body.get("query")).toBeNull();
   });
 
-  it("refuses a file that is not a supported image, before sending anything", async () => {
+  it("refuses a file that is not a supported image or PDF, before sending anything", async () => {
     const f = stubFetch({ "/v1/config": () => json(CONFIG) });
     render(<Playground />);
-    const pdf = new File(["%PDF"], "notes.pdf", { type: "application/pdf" });
-    fireEvent.change(screen.getByLabelText("Choose an image"), { target: { files: [pdf] } });
-    expect((await screen.findByRole("alert")).textContent).toContain("not a supported image");
+    const txt = new File(["hello"], "notes.txt", { type: "text/plain" });
+    fireEvent.change(screen.getByLabelText("Choose an image or a PDF"), { target: { files: [txt] } });
+    expect((await screen.findByRole("alert")).textContent).toContain("not a supported image or PDF");
     expect(screen.queryByTestId("attached-image")).toBeNull();
     expect(f.mock.calls.some(([u]) => u === "/v1/answer")).toBe(false);
+  });
+
+  it("attaches a PDF and sends it as a pdf upload", async () => {
+    const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json({ ...ANSWER, route: "small_pdf", final_route: "small_pdf" }) });
+    render(<Playground />);
+    const pdf = new File(["%PDF-1.4 ..."], "report.pdf", { type: "application/pdf" });
+    fireEvent.change(screen.getByLabelText("Choose an image or a PDF"), { target: { files: [pdf] } });
+    expect((await screen.findByTestId("attached-pdf")).textContent).toContain("report.pdf");
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    expect(await screen.findByText("Small model + your PDF")).toBeTruthy();
+    const call = f.mock.calls.find(([u]) => u === "/v1/answer");
+    const body = call?.[1]?.body as FormData;
+    expect((body.get("pdf") as File).name).toBe("report.pdf");
   });
 
   it("still works when the config endpoint is down", async () => {

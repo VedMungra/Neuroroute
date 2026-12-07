@@ -45,6 +45,7 @@ const IMAGE_DEMO = {
 
 type Failure = { msg: string; status?: number };
 
+const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
 /** One or two plain sentences on what happened, for people who don't read the timeline. */
@@ -449,6 +450,7 @@ export default function Playground() {
   const box = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
   const [image, setImage] = useState<File | null>(null);
+  const [pdf, setPdf] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [sentImage, setSentImage] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
@@ -476,8 +478,18 @@ export default function Playground() {
 
   function attach(f: File | null | undefined) {
     if (!f) return;
+    if (f.type === "application/pdf" || f.name.toLowerCase().endsWith(".pdf")) {
+      if (f.size > MAX_PDF_BYTES) {
+        setErr({ msg: `The PDF is ${kb(f.size)}; the limit is 10 MB.` });
+        return;
+      }
+      setErr(null);
+      setImage(null);
+      setPdf(f);
+      return;
+    }
     if (!IMAGE_TYPES.includes(f.type)) {
-      setErr({ msg: "That file is not a supported image. Use PNG, JPEG, WebP or GIF." });
+      setErr({ msg: "That file is not a supported image or PDF. Use PNG, JPEG, WebP, GIF or PDF." });
       return;
     }
     if (f.size > MAX_IMAGE_BYTES) {
@@ -485,6 +497,7 @@ export default function Playground() {
       return;
     }
     setErr(null);
+    setPdf(null);
     setImage(f);
   }
 
@@ -525,10 +538,14 @@ export default function Playground() {
     });
 
   const tooLong = query.length > MAX_CHARS;
-  const canAsk = !busy && !tooLong && (!!query.trim() || !!image);
+  const canAsk = !busy && !tooLong && (!!query.trim() || !!image || !!pdf);
   const ask = () => {
     if (!canAsk) return;
-    if (image) {
+    if (pdf) {
+      const sent = pdf;
+      showSent(null);
+      run(() => api.answerPdf(sent, query));
+    } else if (image) {
       const sent = image;
       showSent(URL.createObjectURL(sent));
       run(() => api.answerImage(sent, query, "auto"));
@@ -637,12 +654,24 @@ export default function Playground() {
                 </button>
               </div>
             )}
+            {pdf && (
+              <div className="flex items-center gap-3 rounded-lg border border-violet-200 bg-violet-50 p-2" data-testid="attached-pdf">
+                <div className="grid h-12 w-12 place-items-center rounded bg-white text-xs font-semibold text-violet-700">PDF</div>
+                <div className="min-w-0 flex-1 text-xs">
+                  <div className="truncate font-medium text-slate-800">{pdf.name}</div>
+                  <div className="text-slate-500">{kb(pdf.size)} · answered from its own text</div>
+                </div>
+                <button className="btn px-2 py-1 text-xs text-slate-600 hover:bg-violet-100" onClick={() => setPdf(null)}>
+                  Remove
+                </button>
+              </div>
+            )}
             <input
               ref={picker}
               type="file"
-              accept={IMAGE_TYPES.join(",")}
+              accept={[...IMAGE_TYPES, "application/pdf", ".pdf"].join(",")}
               className="hidden"
-              aria-label="Choose an image"
+              aria-label="Choose an image or a PDF"
               onChange={(e) => {
                 attach(e.target.files?.[0]);
                 e.target.value = "";

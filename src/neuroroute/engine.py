@@ -31,6 +31,12 @@ from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route, is_small_talk
 from neuroroute.routes import WEB_ALLOWED, Attempt, Executor, Plan, plan_for_route
 from neuroroute.semantic_cache import SemanticIndex
+from neuroroute.tools.pdf import (
+    DEFAULT_PDF_QUESTION,
+    PdfError,
+    extract_pages,
+    select_passages,
+)
 from neuroroute.tools.vision import DEFAULT_QUESTION, SYSTEM_VISION, image_digest, vision_message
 from neuroroute.trace import Step, Trace
 
@@ -237,6 +243,7 @@ class Engine:
         client: str | None = None,
         session: str | None = None,
         profile: str = DEFAULT_PROFILE,
+        pdf: bytes | None = None,
     ) -> AnswerResult:
         """Answer one request. `profile` picks the endpoints that serve the tiers ("economy":
         the same models on a cheaper, slower provider); routing and checks are the same."""
@@ -245,7 +252,7 @@ class Engine:
         token = PROFILE.set(profile)
         try:
             res = await self._answer(
-                query, mode, audio, filename, image, image_type, client, session
+                query, mode, audio, filename, image, image_type, client, session, pdf
             )
         finally:
             PROFILE.reset(token)
@@ -266,11 +273,18 @@ class Engine:
         image_type: str | None,
         client: str | None,
         session: str | None,
+        pdf: bytes | None = None,
     ) -> AnswerResult:
         if mode not in self.modes:
             raise BadRequest(f"mode must be one of {self.modes}")
-        if not query and not audio and not image:
-            raise BadRequest("send a query, an audio file or an image")
+        if not query and not audio and not image and not pdf:
+            raise BadRequest("send a query, an audio file, an image or a PDF")
+        if pdf is not None:
+            if audio or image is not None:
+                raise BadRequest("send one attachment: a recording, an image or a PDF")
+            if mode != "auto":
+                raise BadRequest("PDFs are answered from their own text: use auto mode")
+            query = query or DEFAULT_PDF_QUESTION
         if image is not None:
             if audio:
                 raise BadRequest("send either a recording or an image, not both")
@@ -281,7 +295,7 @@ class Engine:
             query = query or DEFAULT_QUESTION
         trace = Trace(query=query or "", mode=mode, session=session)
         transcript = None
-        kind = "audio" if audio else "image" if image is not None else "text"
+        kind = "audio" if audio else "image" if image is not None else "pdf" if pdf else "text"
 
         if self.bucket is not None and not await self.bucket.acquire():
             raise RateLimited("too many requests; try again shortly")
@@ -323,10 +337,12 @@ class Engine:
         # An image request is cached under its question plus the image's content hash, and
         # each serving profile has its own entries (its cost and latency are its own).
         cache_key = query if image is None else f"{query} image {image_digest(image)}"
+        if pdf is not None:
+            cache_key = f"{query} pdf {image_digest(pdf)}"
         cache_mode = mode if PROFILE.get() == DEFAULT_PROFILE else f"{mode}@{PROFILE.get()}"
         cached = await self.cache.get(cache_key, cache_mode)
         reason = "response cache hit"
-        if cached is None and image is None and self.semantic is not None:
+        if cached is None and image is None and pdf is None and self.semantic is not None:
             # A reworded repeat of a question answered before (semantic_cache.py).
             near = await asyncio.to_thread(self.semantic.nearest, query, cache_mode)
             if near is not None:
@@ -371,6 +387,8 @@ class Engine:
         try:
             if image is not None and image_type is not None:
                 res = await self._vision(query, image, image_type, trace)
+            elif pdf is not None:
+                res = await self._document(query, pdf, trace)
             else:
                 res = await self._route_and_answer(query, mode, trace, audio is not None)
         except AllProvidersFailed as e:
@@ -411,7 +429,7 @@ class Engine:
             ttl = self.cfg.routing.cache.web_ttl_s if used_web else None
             await self.cache.set(cache_key, cache_mode, value, ttl_s=ttl)
             await self.last_good.set(cache_key, cache_mode, {**value, "saved_at": time.time()})
-            if image is None and self.semantic is not None:
+            if image is None and pdf is None and self.semantic is not None:
                 await asyncio.to_thread(self.semantic.add, query, cache_mode)
         return res
 
@@ -450,6 +468,52 @@ class Engine:
                 "steps": [s.to_dict() for s in trace.steps],
             }
         )
+
+    async def _document(self, query: str, pdf: bytes, trace: Trace) -> AnswerResult:
+        """A PDF is attached: answer from its passages that bear on the question, on the small
+        model first, then up the ladder (large, then the top model) with the same checks as
+        any route. Passages are picked locally (tools/pdf.py), so reading costs nothing."""
+        t0 = time.perf_counter()
+        try:
+            pages = await extract_pages(pdf)
+        except PdfError as e:
+            raise BadRequest(str(e)) from e
+        retriever = self.executor.retriever
+        embed = getattr(getattr(retriever, "embedder", None), "embed", None)
+        passages = await asyncio.to_thread(select_passages, query, pages, embed)
+        trace.memo["pdf_passages"] = passages
+        trace.add(
+            Step(
+                kind="tool",
+                name="pdf",
+                latency_ms=(time.perf_counter() - t0) * 1000,
+                detail={
+                    "pages": len(pages),
+                    "chars": sum(len(p) for p in pages),
+                    "passages_used": len(passages),
+                    "pages_used": sorted({no for no, _ in passages}),
+                },
+            )
+        )
+        esc = self.cfg.routing.escalation
+        rungs = [
+            Plan("small_pdf", "small", ("pdf",)),
+            Plan("large_pdf", esc.rung1_tier, ("pdf",)),
+            Plan("top_pdf", esc.rung2_tier, ("pdf",)),
+        ][: esc.max_rungs + 1]
+        why = "a PDF is attached: answered from its passages that bear on the question"
+        extra: dict[str, Any] = {"complexity": "moderate", "plan": [r.name for r in rungs]}
+        trace.add(
+            Step(
+                kind="route",
+                name="decision",
+                detail={"route": "small_pdf", "reason": why, **extra, **_profile_detail()},
+            )
+        )
+        budget = RequestBudget(
+            self.cfg.budgets.per_request.max_usd, self.cfg.budgets.per_request.max_ms
+        )
+        return await self._climb(query, "small_pdf", rungs, {}, trace, why, budget, extra)
 
     async def _vision(
         self, query: str, image: bytes, image_type: str, trace: Trace

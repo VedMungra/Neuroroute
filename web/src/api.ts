@@ -44,6 +44,13 @@ export const api = {
     if (query) fd.append("query", query);
     return req<Answer>("/v1/answer", { method: "POST", body: fd });
   },
+  answerPdf: (pdf: File, query: string) => {
+    const fd = new FormData();
+    fd.append("pdf", pdf, pdf.name || "document.pdf");
+    fd.append("mode", "auto");
+    if (query.trim()) fd.append("query", query.trim());
+    return req<Answer>("/v1/answer", { method: "POST", body: fd });
+  },
   answerImage: (image: Blob, query: string, mode: string) => {
     const fd = new FormData();
     fd.append("image", image, image instanceof File ? image.name : "image");

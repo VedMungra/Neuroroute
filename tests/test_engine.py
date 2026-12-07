@@ -5,7 +5,7 @@ import pytest
 
 from neuroroute.confidence import Calibrator, parse_probability, raw_score
 from neuroroute.engine import BadRequest
-from tests.conftest import make_engine
+from tests.conftest import FakeWeb, make_engine
 
 
 async def test_confident_small_answer_returns_without_escalation(cfg, gateway, providers):
@@ -202,7 +202,7 @@ async def test_fast_path_non_answer_escalates_instead_of_returning(cfg, gateway,
     assert not any(s["kind"] == "sample" for s in res.steps)  # rung 0 was not re-run
 
 
-async def test_web_search_fee_is_tracked_but_does_not_block_escalation(cfg, gateway, providers):
+async def test_web_search_runs_once_per_request_and_escalations_reuse_it(cfg, gateway, providers):
     counter = itertools.count()
     providers["groq"].script = lambda m, msgs, s, t: (
         f"Answer: {next(counter)}" if m.id == "openai/gpt-oss-20b" else "Answer: Paris"
@@ -211,13 +211,17 @@ async def test_web_search_fee_is_tracked_but_does_not_block_escalation(cfg, gate
     fee = cfg.routing.web.usd_per_search
     assert fee > 0
     probs = dict.fromkeys(cfg.route_names, 0.5) | {"small_web": 0.7}
-    res = await make_engine(cfg, gateway, probs=probs).answer("Latest champion?", "auto")
+    web_tool = FakeWeb()
+    eng = make_engine(cfg, gateway, probs=probs)
+    eng.executor.web = web_tool
+    res = await eng.answer("Latest champion?", "auto")
     web = [s for s in res.steps if s["name"] == "web_search"]
     assert len(web) == 3  # small_web, large_web, top with rag + web
-    assert all(s["detail"]["searches"] == 1 and s["cost_usd"] == fee for s in web)
+    assert len(web_tool.calls) == 1  # one search; the two escalation rungs reuse its results
+    assert web[0]["detail"]["searches"] == 1 and web[0]["cost_usd"] == fee
+    assert all(s["detail"]["reused"] and s["cost_usd"] == 0 for s in web[1:])
     assert res.escalations == 2 and not any(s["kind"] == "budget" for s in res.steps)
-    assert 3 * fee > cfg.budgets.per_request.max_usd  # fees alone would pass the model cap
-    assert res.cost_usd >= 3 * fee  # but the tracked cost includes them
+    assert res.cost_usd >= fee  # the tracked cost includes the one fee
 
 
 async def test_benchmark_executor_counts_model_tokens_only(cfg, gateway):

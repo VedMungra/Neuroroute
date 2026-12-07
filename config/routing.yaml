@@ -1,22 +1,29 @@
-# Routes in order of expected cost (cheapest first). The policy picks the cheapest
-# route whose predicted success is at least tau.
+# Routes. The policy picks the cheapest route whose predicted success is at least tau,
+# "cheapest" meaning `usd` (the measured mean model cost of one answer, oracle run, Groq
+# prices) plus web.usd_per_search for the web route: a search costs about 40 small-model
+# answers, so the web route comes last unless it is the only route likely to be right.
+# small_web: $0.000184 with whole search results; results cut to 600 characters made it 28%
+# cheaper at the same accuracy (experiments/web_policy/README.md).
 routes:
-  small:       { tier: small, tool: none }
-  small_math:  { tier: small, tool: math }
-  small_rag:   { tier: small, tool: rag }
-  small_web:   { tier: small, tool: web }
-  large:       { tier: large, tool: none }
-  large_rag:   { tier: large, tool: rag }
+  small:       { tier: small, tool: none, usd: 0.000054 }
+  small_math:  { tier: small, tool: math, usd: 0.000084 }
+  small_rag:   { tier: small, tool: rag,  usd: 0.000160 }
+  small_web:   { tier: small, tool: web,  usd: 0.000132 }
+  large:       { tier: large, tool: none, usd: 0.000197 }
+  large_rag:   { tier: large, tool: rag,  usd: 0.000377 }
 
 # The fixed pipeline every result is compared against.
 fixed_route: large_rag
 
 router:
-  # v2 (live since 5 Dec): ExtraTrees with Platt calibration, trained on 1,000 practice
+  # v3 (live since 7 Dec): v2 retrained with 150 easy everyday questions added; on 359
+  # held-out questions 38% cheaper than the fixed pipeline (experiments/router_v3).
+  # v2 (5 Dec): ExtraTrees with Platt calibration, trained on 1,000 practice
   # questions and validated on 150 held-out ones (docs/practice-1000.md). The benchmark in
   # docs/results.md measured v1 (kNN on 310), kept as models/router_v1.joblib.
-  path: models/router_v2.joblib
+  path: models/router_v3.joblib
   tau: 0.80            # minimum predicted success for the cheapest route
+  tie: 0.0             # no route reaches tau: the best one (a margin did not pay, web_policy)
 
 confidence:
   calibrator_path: models/calibrator_v1.joblib
@@ -55,9 +62,17 @@ web:
   # window first, so old "who won the last..." pages don't crowd out the new answer.
   recent_window: year
   # Tavily pay-as-you-go price of one basic search (December 2026); the free plan covers
-  # 1,000 a month. Added to live traces and the daily cap. The benchmark counts model tokens
+  # 1,000 a month. Shown in live traces and metrics at this rate. The benchmark counts model tokens
   # only and reports search fees separately (docs/results.md).
   usd_per_search: 0.008
+  # Text kept from each result: 600 characters answered as well as whole results (about
+  # 1,000) and cut the web route's model cost by 28% (experiments/web_policy/README.md).
+  max_chars_per_result: 600
+  # Searches per UTC day, for everyone and per visitor: the free plan's 1,000 a month is
+  # about 33 a day. Once used up, the web route is not chosen and the top rung answers
+  # without search. With these set, the daily dollar caps count model calls only.
+  daily_search_limit: 30
+  daily_search_limit_per_client: 6
 
 cache:
   ttl_s: 86400

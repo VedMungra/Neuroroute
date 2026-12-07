@@ -1,0 +1,6 @@
+{
+  "pool": "dev+ and easy",
+  "n_train": 1150,
+  "kind": "extratrees",
+  "note": "v2's method; 150 easy everyday questions added (experiments/easy_set)"
+}

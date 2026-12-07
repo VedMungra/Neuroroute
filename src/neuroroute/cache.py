@@ -13,7 +13,7 @@ from redis.asyncio import Redis
 from neuroroute.answers import plain
 
 # Bump to start a fresh cache when answers would change (scorer, prompts, routing).
-CACHE_VERSION = "2"
+CACHE_VERSION = "3"
 _TRAILING = re.compile(r"[\s?.!,;:]+$")
 
 

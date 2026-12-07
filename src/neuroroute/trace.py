@@ -33,6 +33,9 @@ class Trace:
     started: float = field(default_factory=time.perf_counter)
     steps: list[Step] = field(default_factory=list)
     session: str | None = None  # anonymous browser session that asked
+    # Per-request scratch space, never stored: web results found at rung 0 are reused by the
+    # escalation rungs instead of being searched (and paid for) again.
+    memo: dict[str, Any] = field(default_factory=dict, repr=False)
 
     def add(self, step: Step) -> Step:
         self.steps.append(step)

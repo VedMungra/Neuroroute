@@ -102,17 +102,19 @@ class MemoryDailySpend:
 
 
 class RedisDailySpend:
-    """One counter per UTC day, shared by every API replica."""
+    """One counter per UTC day, shared by every API replica. `prefix` keeps counters apart
+    ("spend" for dollars, "searches" for web searches)."""
 
-    def __init__(self, redis: Redis, day=_utc_day):
+    def __init__(self, redis: Redis, day=_utc_day, prefix: str = "spend"):
         self.r = redis
         self.day = day
+        self.prefix = prefix
 
     async def spent(self, who: str | None = None) -> float:
-        return float(await self.r.get(f"nr:spend:{self.day()}{_who(who)}") or 0.0)
+        return float(await self.r.get(f"nr:{self.prefix}:{self.day()}{_who(who)}") or 0.0)
 
     async def add(self, usd: float, who: str | None = None) -> None:
-        key = f"nr:spend:{self.day()}{_who(who)}"
+        key = f"nr:{self.prefix}:{self.day()}{_who(who)}"
         await self.r.incrbyfloat(key, usd)
         await self.r.expire(key, 2 * 86400)
 

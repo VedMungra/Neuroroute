@@ -26,8 +26,8 @@ from neuroroute.logs import log
 from neuroroute.providers.gateway import PROFILE, AllProvidersFailed
 from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.router.model import Router
-from neuroroute.router.policy import choose_route
-from neuroroute.routes import Attempt, Executor, Plan, plan_for_route
+from neuroroute.router.policy import choose_route, is_small_talk
+from neuroroute.routes import WEB_ALLOWED, Attempt, Executor, Plan, plan_for_route
 from neuroroute.tools.vision import DEFAULT_QUESTION, SYSTEM_VISION, image_digest, vision_message
 from neuroroute.trace import Step, Trace
 
@@ -105,6 +105,7 @@ class Engine:
         daily_max_usd: float | None = None,
         client_bucket: TokenBucket | None = None,
         daily_per_client_usd: float | None = None,
+        searches: DailySpend | None = None,
     ):
         self.cfg = cfg
         # Daily spending cap for a public deployment: once today's spend reaches it, only
@@ -115,6 +116,22 @@ class Engine:
         # Per visitor, on top of the shared limits: one client cannot use them all up.
         self.client_bucket = client_bucket
         self.daily_per_client_usd = daily_per_client_usd
+        # Web searches per UTC day (web.daily_search_limit*): counted, not priced, so the
+        # dollar caps above count model calls only when this is set.
+        self.searches = searches
+        web = cfg.routing.web
+        self.search_limit = web.daily_search_limit
+        self.search_limit_per_client = web.daily_search_limit_per_client
+        # Expected cost per route for the policy: the measured model cost plus the search fee.
+        specs = cfg.routing.routes
+        self.route_costs: dict[str, float] | None = (
+            {
+                r: (spec.usd or 0.0) + (web.usd_per_search if spec.tool == "web" else 0.0)
+                for r, spec in specs.items()
+            }
+            if all(spec.usd is not None for spec in specs.values())
+            else None
+        )
         # escalate=False: router only (one sample, no confidence check). Used for the kNN
         # router baseline and the no-escalation ablation.
         self.escalate = escalate
@@ -146,11 +163,27 @@ class Engine:
                 "00:00 UTC. Questions asked before still work from the cache."
             )
 
-    async def _spend(self, usd: float, client: str | None = None) -> None:
+    async def _spend(self, trace: Trace, client: str | None = None) -> None:
+        """Count what a request used against today's limits: dollars, and web searches."""
+        usd = trace.model_cost_usd if self.searches is not None else trace.cost_usd
         if self.daily is not None and usd > 0:
             await self.daily.add(usd)
             if client is not None and self.daily_per_client_usd is not None:
                 await self.daily.add(usd, client)
+        n = sum(int(s.detail.get("searches", 0)) for s in trace.steps if s.kind == "tool")
+        if self.searches is not None and n:
+            await self.searches.add(n)
+            if client is not None and self.search_limit_per_client is not None:
+                await self.searches.add(n, client)
+
+    async def _web_allowed(self, client: str | None) -> bool:
+        """False once today's search limit (all visitors, or this one) is used up."""
+        if self.searches is None:
+            return True
+        if self.search_limit is not None and await self.searches.spent() >= self.search_limit:
+            return False
+        cap = self.search_limit_per_client
+        return client is None or cap is None or await self.searches.spent(client) < cap
 
     @property
     def profiles(self) -> list[str]:
@@ -236,7 +269,7 @@ class Engine:
             transcript = text
             if not query and heard_nothing(text):
                 # Silence or noise: answering "Thank you." would only spend money.
-                await self._spend(trace.cost_usd, client)
+                await self._spend(trace, client)
                 heard = text.strip()[:60]
                 raise BadRequest(
                     "No question heard in the recording"
@@ -268,17 +301,18 @@ class Engine:
                 }
             )
             await self._save(res, trace, kind)
-            await self._spend(trace.cost_usd, client)
+            await self._spend(trace, client)
             return res
 
         await self._check_daily(client)
+        web_token = WEB_ALLOWED.set(await self._web_allowed(client))
         try:
             if image is not None and image_type is not None:
                 res = await self._vision(query, image, image_type, trace)
             else:
                 res = await self._route_and_answer(query, mode, trace, audio is not None)
         except AllProvidersFailed as e:
-            await self._spend(trace.cost_usd, client)
+            await self._spend(trace, client)
             log.error("all_providers_failed", trace_id=trace.id, error=str(e))
             res = self._result(
                 trace,
@@ -296,8 +330,10 @@ class Engine:
             res.answer = ""
             await self._save(res, trace, kind, status="error")
             raise
+        finally:
+            WEB_ALLOWED.reset(web_token)
         res.transcript = transcript
-        await self._spend(trace.cost_usd, client)
+        await self._spend(trace, client)
         await self._save(res, trace, kind)
         if not res.low_confidence and res.answer:
             await self.cache.set(
@@ -374,6 +410,18 @@ class Engine:
             **extra,
         )
 
+    async def _small_talk(self, query: str, trace: Trace) -> AnswerResult:
+        """A greeting or thanks is not a question: the cheapest model answers it once, with no
+        tools, checks or escalation (it used to reach the web route and escalate twice)."""
+        route = self.cfg.route_names[0]
+        why = "not a question (greeting or thanks): smallest model, no tools or checks"
+        extra: dict[str, Any] = {"complexity": "easy", "plan": [route]}
+        trace.add(
+            Step(kind="route", name="decision", detail={"route": route, "reason": why, **extra})
+        )
+        attempt = await self.executor.run(plan_for_route(self.cfg, route), query, trace)
+        return self._result(trace, query, "auto", route, route, None, attempt, 0, why, **extra)
+
     def _complexity(self, route: str, p: float) -> str:
         if p < self.tau:
             return "high-risk"
@@ -400,12 +448,33 @@ class Engine:
                 trace, query, mode, route, route, None, attempt, 0, why, plan=[route]
             )
 
+        if is_small_talk(query):
+            return await self._small_talk(query, trace)
         # Complexity estimator: the router predicts each route's chance of success.
         probs = await self.router.predict(query, is_audio)
-        route, why = choose_route(probs, self.cfg.route_names, self.tau)
+        web_ok = WEB_ALLOWED.get()
+        blocked = (
+            ()
+            if web_ok
+            else tuple(r for r, spec in self.cfg.routing.routes.items() if spec.tool == "web")
+        )
+        route, why = choose_route(
+            probs,
+            self.cfg.route_names,
+            self.tau,
+            costs=self.route_costs,
+            tie=self.cfg.routing.router.tie,
+            blocked=blocked,
+        )
+        if blocked:
+            why = f"{why}; web search paused (today's search limit is used up)"
         p = probs.get(route, 0.0)
         # Model/tool graph: the chosen route, then the rungs it escalates to if unsure.
-        rungs = ladder(self.cfg, route) if self.escalate else [plan_for_route(self.cfg, route)]
+        rungs = (
+            ladder(self.cfg, route, web_allowed=web_ok)
+            if self.escalate
+            else [plan_for_route(self.cfg, route)]
+        )
         extra: dict[str, Any] = {
             "complexity": self._complexity(route, p),
             "plan": [r.name for r in rungs],

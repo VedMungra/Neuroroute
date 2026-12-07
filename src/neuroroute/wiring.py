@@ -151,6 +151,7 @@ async def build(
     cache: ResponseCache
     bucket: TokenBucket | None
     daily: DailySpend | None = None
+    searches: DailySpend | None = None
     if for_eval:
         store, cache, bucket = NullStore(), NoCache(), None
         client_bucket = None
@@ -161,6 +162,15 @@ async def build(
         ):
             daily = (
                 Resilient(RedisDailySpend(redis), MemoryDailySpend(), "daily_spend")
+                if redis
+                else MemoryDailySpend()
+            )
+        wc = cfg.routing.web
+        if wc.daily_search_limit is not None or wc.daily_search_limit_per_client is not None:
+            searches = (
+                Resilient(
+                    RedisDailySpend(redis, prefix="searches"), MemoryDailySpend(), "daily_searches"
+                )
                 if redis
                 else MemoryDailySpend()
             )
@@ -209,5 +219,6 @@ async def build(
         daily_max_usd=settings.daily_budget_usd,
         client_bucket=client_bucket,
         daily_per_client_usd=settings.daily_budget_per_client_usd,
+        searches=searches,
     )
     return Components(cfg, engine, gateway, retriever, store, redis, router_kind, calibrator.fitted)

@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import time
 from collections.abc import Callable
+from contextvars import ContextVar
 from dataclasses import dataclass, field
 from datetime import date
 
@@ -69,6 +70,18 @@ class Attempt:
     # A tool the plan needs failed or found nothing ("web search failed: ..."), so the answer
     # came without that context. The engine treats it like a failed answer check.
     tool_problem: str | None = None
+
+
+# False while a request may not search: today's search limit is used up (engine.py sets it).
+WEB_ALLOWED: ContextVar[bool] = ContextVar("neuroroute_web_allowed", default=True)
+WEB_PAUSED = "web search paused: today's search limit is used up"
+
+
+def trim_words(text: str, limit: int | None) -> str:
+    """At most `limit` characters, cut at a word boundary."""
+    if limit is None or len(text) <= limit:
+        return text
+    return text[:limit].rsplit(" ", 1)[0].rstrip(",;:") + " …"
 
 
 def _refused_search(trace: Trace) -> int | None:
@@ -141,7 +154,33 @@ class Executor:
                 )
             )
         refused = _refused_search(trace) if "web" in plan.tools else None
-        if "web" in plan.tools and self.web is not None and refused is not None:
+        recent = is_time_sensitive(query) and self.cfg.routing.web.recent_window
+        memo_key = f"web|{recent or ''}|{query}"
+        if "web" in plan.tools and self.web is not None and not WEB_ALLOWED.get():
+            problems.append(WEB_PAUSED)
+            trace.add(
+                Step(
+                    kind="tool",
+                    name="web_search",
+                    rung=rung,
+                    detail={"skipped": True, "error": WEB_PAUSED, "searches": 0},
+                )
+            )
+        elif "web" in plan.tools and self.web is not None and memo_key in trace.memo:
+            # Found at an earlier rung of this request: reuse it rather than pay again.
+            res = trace.memo[memo_key]
+            self._web_blocks(res, blocks, sources)
+            if not res:
+                problems.append("web search found nothing")
+            trace.add(
+                Step(
+                    kind="tool",
+                    name="web_search",
+                    rung=rung,
+                    detail={"reused": True, "results": len(res), "searches": 0},
+                )
+            )
+        elif "web" in plan.tools and self.web is not None and refused is not None:
             # A client error (such as 432, the plan's usage limit) will not clear up within one
             # request: later rungs skip the search instead of retrying it.
             problems.append("web search failed")
@@ -166,25 +205,14 @@ class Executor:
                 searches += 1
 
             try:
-                recent = is_time_sensitive(query) and self.cfg.routing.web.recent_window
                 res = await self.web.search(
                     query,
                     self.cfg.routing.web.max_results,
                     recent_window=recent or None,
                     on_call=count_search,
                 )
-                for r in res:
-                    date = f" ({r.published})" if r.published else ""
-                    blocks.append(f"[web] {r.title}{date} {r.url}\n{r.content}")
-                    sources.append(
-                        {
-                            "type": "web",
-                            "title": r.title,
-                            "url": r.url,
-                            "published": r.published,
-                            "text": r.content[:400],
-                        }
-                    )
+                trace.memo[memo_key] = res
+                self._web_blocks(res, blocks, sources)
                 detail = {"results": len(res), "recent_window": recent or None}
                 if not res:
                     problems.append("web search found nothing")
@@ -205,6 +233,21 @@ class Executor:
                 )
             )
         return "\n\n".join(blocks), sources, "; ".join(problems) or None
+
+    def _web_blocks(self, res: list, blocks: list[str], sources: list[dict]) -> None:
+        keep = self.cfg.routing.web.max_chars_per_result
+        for r in res:
+            date = f" ({r.published})" if r.published else ""
+            blocks.append(f"[web] {r.title}{date} {r.url}\n{trim_words(r.content, keep)}")
+            sources.append(
+                {
+                    "type": "web",
+                    "title": r.title,
+                    "url": r.url,
+                    "published": r.published,
+                    "text": r.content[:400],
+                }
+            )
 
     # -- one sample --------------------------------------------------------------------
     async def _sample(

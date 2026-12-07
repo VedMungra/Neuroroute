@@ -69,11 +69,17 @@ class ModelsFile(BaseModel):
 class RouteSpec(BaseModel):
     tier: Tier
     tool: Tool
+    # Measured mean model cost of one answer on this route (oracle run). With it, the policy
+    # orders routes by expected cost, web search fee included; without it, by config order.
+    usd: float | None = None
 
 
 class RouterConfig(BaseModel):
     path: str = "models/router_v1.joblib"
     tau: float = 0.7
+    # When no route reaches tau: among routes within `tie` of the best predicted success, the
+    # cheapest. 0 = always the best.
+    tie: float = 0.0
 
 
 class ConfidenceConfig(BaseModel):
@@ -110,6 +116,12 @@ class WebConfig(BaseModel):
     recent_window: Literal["day", "week", "month", "year"] | None = "year"
     # Fee per search request, added to the trace's cost (0 tracks model tokens only).
     usd_per_search: float = 0.0
+    # Text kept from each result (whole words); None keeps all of it.
+    max_chars_per_result: int | None = None
+    # Search requests allowed per UTC day, for all visitors and for each one. Once used up,
+    # the web route is not chosen and escalations answer without search. None = no limit.
+    daily_search_limit: int | None = None
+    daily_search_limit_per_client: int | None = None
 
 
 class CacheConfig(BaseModel):

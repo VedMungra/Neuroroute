@@ -1,0 +1,111 @@
+{
+  "tau": 0.8,
+  "fee": 0.008,
+  "splits": {
+    "test2": {
+      "n": 150,
+      "rows": {
+        "fixed pipeline": {
+          "accuracy": 0.8866666666666667,
+          "model_usd": 0.00036747526666666664,
+          "searches": 0.0,
+          "large_share": 1.0
+        },
+        "router v2, v2 policy": {
+          "accuracy": 0.8533333333333334,
+          "model_usd": 0.00021691673333333337,
+          "searches": 0.09333333333333334,
+          "large_share": 0.49333333333333335
+        },
+        "router v2, cost-aware": {
+          "accuracy": 0.8666666666666667,
+          "model_usd": 0.00022141806666666665,
+          "searches": 0.02666666666666667,
+          "large_share": 0.56
+        },
+        "router v3, v2 policy": {
+          "accuracy": 0.8533333333333334,
+          "model_usd": 0.0001944004,
+          "searches": 0.10666666666666667,
+          "large_share": 0.4
+        },
+        "router v3, cost-aware": {
+          "accuracy": 0.86,
+          "model_usd": 0.0002004704,
+          "searches": 0.03333333333333333,
+          "large_share": 0.47333333333333333
+        }
+      }
+    },
+    "fresh": {
+      "n": 157,
+      "rows": {
+        "fixed pipeline": {
+          "accuracy": 0.7643312101910829,
+          "model_usd": 0.0003803512738853503,
+          "searches": 0.0,
+          "large_share": 1.0
+        },
+        "router v2, v2 policy": {
+          "accuracy": 0.8726114649681529,
+          "model_usd": 0.00023357095541401277,
+          "searches": 0.17197452229299362,
+          "large_share": 0.47770700636942676
+        },
+        "router v2, cost-aware": {
+          "accuracy": 0.8726114649681529,
+          "model_usd": 0.00023413203821656052,
+          "searches": 0.1337579617834395,
+          "large_share": 0.5159235668789809
+        },
+        "router v3, v2 policy": {
+          "accuracy": 0.8598726114649682,
+          "model_usd": 0.0002069715286624204,
+          "searches": 0.2356687898089172,
+          "large_share": 0.3248407643312102
+        },
+        "router v3, cost-aware": {
+          "accuracy": 0.8726114649681529,
+          "model_usd": 0.00021020133757961783,
+          "searches": 0.1337579617834395,
+          "large_share": 0.4267515923566879
+        }
+      }
+    },
+    "easy_test": {
+      "n": 51,
+      "rows": {
+        "fixed pipeline": {
+          "accuracy": 1.0,
+          "model_usd": 0.00030616313725490197,
+          "searches": 0.0,
+          "large_share": 1.0
+        },
+        "router v2, v2 policy": {
+          "accuracy": 1.0,
+          "model_usd": 0.00030021862745098043,
+          "searches": 0.0392156862745098,
+          "large_share": 0.9607843137254902
+        },
+        "router v2, cost-aware": {
+          "accuracy": 1.0,
+          "model_usd": 0.0003040786274509804,
+          "searches": 0.0196078431372549,
+          "large_share": 0.9803921568627451
+        },
+        "router v3, v2 policy": {
+          "accuracy": 1.0,
+          "model_usd": 8.498274509803924e-05,
+          "searches": 0.058823529411764705,
+          "large_share": 0.11764705882352941
+        },
+        "router v3, cost-aware": {
+          "accuracy": 1.0,
+          "model_usd": 8.952470588235297e-05,
+          "searches": 0.0,
+          "large_share": 0.17647058823529413
+        }
+      }
+    }
+  }
+}

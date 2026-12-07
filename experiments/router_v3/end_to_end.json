@@ -1,0 +1,416 @@
+{
+  "easy_test": {
+    "n": 51,
+    "summary": {
+      "fixed": {
+        "n": 51,
+        "accuracy": 1.0,
+        "per_category": {
+          "fact": 1.0,
+          "math": 1.0
+        },
+        "avg_cost_usd": 0.00030616313725490197,
+        "p50_ms": 426.84770000050776,
+        "p95_ms": 1543.9535500045167,
+        "large_calls_rate": 1.0,
+        "escalation_rate": 0.0,
+        "errors": 0
+      },
+      "neuroroute v2": {
+        "n": 51,
+        "accuracy": 1.0,
+        "per_category": {
+          "fact": 1.0,
+          "math": 1.0
+        },
+        "avg_cost_usd": 0.0003216947058823529,
+        "p50_ms": 533.0360000079963,
+        "p95_ms": 5235.866249990067,
+        "large_calls_rate": 0.9803921568627451,
+        "escalation_rate": 0.0,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                51,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "statistic": 0.0,
+            "p_value": 1.0,
+            "a_only_correct": 0,
+            "b_only_correct": 0
+          },
+          "cost_saving": {
+            "saving_pct": -5.072971477464283,
+            "ci95": [
+              -8.619136209316965,
+              -2.1825101165635235
+            ]
+          },
+          "web_route_share": 0.0196078431372549
+        }
+      },
+      "neuroroute v3": {
+        "n": 51,
+        "accuracy": 1.0,
+        "per_category": {
+          "fact": 1.0,
+          "math": 1.0
+        },
+        "avg_cost_usd": 8.952470588235297e-05,
+        "p50_ms": 481.85409999859985,
+        "p95_ms": 742.7129499919829,
+        "large_calls_rate": 0.17647058823529413,
+        "escalation_rate": 0.0,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                51,
+                0
+              ],
+              [
+                0,
+                0
+              ]
+            ],
+            "statistic": 0.0,
+            "p_value": 1.0,
+            "a_only_correct": 0,
+            "b_only_correct": 0
+          },
+          "cost_saving": {
+            "saving_pct": 70.75914929372524,
+            "ci95": [
+              61.756406216982704,
+              78.84184913340437
+            ]
+          },
+          "web_route_share": 0.0
+        }
+      }
+    }
+  },
+  "test2": {
+    "n": 150,
+    "summary": {
+      "fixed": {
+        "n": 150,
+        "accuracy": 0.8933333333333333,
+        "per_category": {
+          "doc": 0.8,
+          "fact": 0.88,
+          "math": 1.0
+        },
+        "avg_cost_usd": 0.00036747526666666664,
+        "p50_ms": 516.2084499957018,
+        "p95_ms": 1074.542395000844,
+        "large_calls_rate": 1.0,
+        "escalation_rate": 0.0,
+        "errors": 0
+      },
+      "neuroroute v2": {
+        "n": 150,
+        "accuracy": 0.8733333333333333,
+        "per_category": {
+          "doc": 0.78,
+          "fact": 0.86,
+          "math": 0.98
+        },
+        "avg_cost_usd": 0.00035454053333333326,
+        "p50_ms": 573.0034999999134,
+        "p95_ms": 11953.819379982891,
+        "large_calls_rate": 0.5933333333333334,
+        "escalation_rate": 0.08666666666666667,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                131,
+                0
+              ],
+              [
+                3,
+                16
+              ]
+            ],
+            "statistic": 0.0,
+            "p_value": 0.25,
+            "a_only_correct": 0,
+            "b_only_correct": 3
+          },
+          "cost_saving": {
+            "saving_pct": 3.5198922231319374,
+            "ci95": [
+              -16.40705127981578,
+              21.38317350566332
+            ]
+          },
+          "web_route_share": 0.03333333333333333
+        }
+      },
+      "neuroroute v3": {
+        "n": 150,
+        "accuracy": 0.8666666666666667,
+        "per_category": {
+          "doc": 0.76,
+          "fact": 0.86,
+          "math": 0.98
+        },
+        "avg_cost_usd": 0.0002525996,
+        "p50_ms": 568.7490499999512,
+        "p95_ms": 6479.741269995666,
+        "large_calls_rate": 0.48,
+        "escalation_rate": 0.04,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                129,
+                1
+              ],
+              [
+                5,
+                15
+              ]
+            ],
+            "statistic": 1.0,
+            "p_value": 0.21875,
+            "a_only_correct": 1,
+            "b_only_correct": 5
+          },
+          "cost_saving": {
+            "saving_pct": 31.26078870795658,
+            "ci95": [
+              19.0393370041232,
+              42.279230082842645
+            ]
+          },
+          "web_route_share": 0.04
+        }
+      }
+    }
+  },
+  "fresh": {
+    "n": 158,
+    "summary": {
+      "fixed": {
+        "n": 158,
+        "accuracy": 0.7848101265822784,
+        "per_category": {
+          "current": 0.16666666666666666,
+          "doc": 0.78,
+          "fact": 0.825,
+          "math": 0.98
+        },
+        "avg_cost_usd": 0.00037052291139240504,
+        "p50_ms": 530.0955999991857,
+        "p95_ms": 1034.3496599809444,
+        "large_calls_rate": 1.0,
+        "escalation_rate": 0.0,
+        "errors": 0
+      },
+      "neuroroute v2": {
+        "n": 158,
+        "accuracy": 0.8924050632911392,
+        "per_category": {
+          "current": 1.0,
+          "doc": 0.8,
+          "fact": 0.875,
+          "math": 0.96
+        },
+        "avg_cost_usd": 0.0002693913924050633,
+        "p50_ms": 582.799950017943,
+        "p95_ms": 7260.117915004963,
+        "large_calls_rate": 0.5253164556962026,
+        "escalation_rate": 0.0379746835443038,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                123,
+                18
+              ],
+              [
+                1,
+                16
+              ]
+            ],
+            "statistic": 1.0,
+            "p_value": 7.62939453125e-05,
+            "a_only_correct": 18,
+            "b_only_correct": 1
+          },
+          "cost_saving": {
+            "saving_pct": 27.294268688350453,
+            "ci95": [
+              15.255106575125158,
+              37.86599015673289
+            ]
+          },
+          "web_route_share": 0.1518987341772152
+        }
+      },
+      "neuroroute v3": {
+        "n": 158,
+        "accuracy": 0.8924050632911392,
+        "per_category": {
+          "current": 1.0,
+          "doc": 0.8,
+          "fact": 0.875,
+          "math": 0.96
+        },
+        "avg_cost_usd": 0.00023569411392405064,
+        "p50_ms": 587.3460499860812,
+        "p95_ms": 3249.0168350042954,
+        "large_calls_rate": 0.43037974683544306,
+        "escalation_rate": 0.03164556962025317,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                123,
+                18
+              ],
+              [
+                1,
+                16
+              ]
+            ],
+            "statistic": 1.0,
+            "p_value": 7.62939453125e-05,
+            "a_only_correct": 18,
+            "b_only_correct": 1
+          },
+          "cost_saving": {
+            "saving_pct": 36.388788202509545,
+            "ci95": [
+              25.435722837411827,
+              46.3630060843077
+            ]
+          },
+          "web_route_share": 0.1518987341772152
+        }
+      }
+    }
+  },
+  "pooled": {
+    "splits": [
+      "easy_test",
+      "test2",
+      "fresh"
+    ],
+    "n": 359,
+    "summary": {
+      "fixed": {
+        "n": 359,
+        "accuracy": 0.8607242339832869,
+        "per_category": {
+          "current": 0.16666666666666666,
+          "doc": 0.79,
+          "fact": 0.8968253968253969,
+          "math": 0.991304347826087
+        },
+        "avg_cost_usd": 0.0003601064902506964,
+        "p50_ms": 509.5449000073131,
+        "p95_ms": 1092.6682600021636,
+        "large_calls_rate": 1.0,
+        "escalation_rate": 0.0,
+        "errors": 0
+      },
+      "neuroroute v2": {
+        "n": 359,
+        "accuracy": 0.8997214484679665,
+        "per_category": {
+          "current": 1.0,
+          "doc": 0.79,
+          "fact": 0.9047619047619048,
+          "math": 0.9739130434782609
+        },
+        "avg_cost_usd": 0.00031239930362116997,
+        "p50_ms": 572.885199999746,
+        "p95_ms": 9185.016049989688,
+        "large_calls_rate": 0.6183844011142061,
+        "escalation_rate": 0.052924791086350974,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                305,
+                18
+              ],
+              [
+                4,
+                32
+              ]
+            ],
+            "statistic": 4.0,
+            "p_value": 0.004343509674072266,
+            "a_only_correct": 18,
+            "b_only_correct": 4
+          },
+          "cost_saving": {
+            "saving_pct": 13.248077421852066,
+            "ci95": [
+              3.3354445273348725,
+              22.363895796961252
+            ]
+          }
+        }
+      },
+      "neuroroute v3": {
+        "n": 359,
+        "accuracy": 0.8969359331476323,
+        "per_category": {
+          "current": 1.0,
+          "doc": 0.78,
+          "fact": 0.9047619047619048,
+          "math": 0.9739130434782609
+        },
+        "avg_cost_usd": 0.00022199267409470753,
+        "p50_ms": 565.6599999997525,
+        "p95_ms": 3405.1835299931317,
+        "large_calls_rate": 0.415041782729805,
+        "escalation_rate": 0.03064066852367688,
+        "errors": 0,
+        "vs_fixed": {
+          "mcnemar": {
+            "table": [
+              [
+                303,
+                19
+              ],
+              [
+                6,
+                31
+              ]
+            ],
+            "statistic": 6.0,
+            "p_value": 0.01463329792022705,
+            "a_only_correct": 19,
+            "b_only_correct": 6
+          },
+          "cost_saving": {
+            "saving_pct": 38.35360369646149,
+            "ci95": [
+              31.295970526632672,
+              45.065765133938555
+            ]
+          }
+        }
+      }
+    }
+  }
+}

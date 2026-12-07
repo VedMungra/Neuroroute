@@ -124,6 +124,13 @@ class WebConfig(BaseModel):
     daily_search_limit_per_client: int | None = None
 
 
+class RiskConfig(BaseModel):
+    # Requests for personal medical, legal, financial or security advice (risk.py): the large
+    # model from the start, the full check every time, and this confidence bar.
+    enabled: bool = True
+    accept: float = 0.90
+
+
 class CacheConfig(BaseModel):
     ttl_s: int = 86400
     # Answers built on web search results change with the news: kept this long instead.
@@ -144,6 +151,7 @@ class RoutingFile(BaseModel):
     retrieval: RetrievalConfig = RetrievalConfig()
     web: WebConfig = WebConfig()
     cache: CacheConfig = CacheConfig()
+    risk: RiskConfig = RiskConfig()
 
     @model_validator(mode="after")
     def _check(self) -> RoutingFile:

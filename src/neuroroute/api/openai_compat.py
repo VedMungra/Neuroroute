@@ -165,6 +165,7 @@ def _details(res, earlier_turns_ignored: bool) -> dict[str, Any]:
         "escalations": res.escalations,
         "cached": res.cached,
         "reason": res.reason,
+        "risk": res.risk,
         "sources": [{"title": s.get("title"), "url": s.get("url")} for s in res.sources],
     }
     if res.transcript:

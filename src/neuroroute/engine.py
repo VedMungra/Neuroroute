@@ -26,6 +26,7 @@ from neuroroute.escalation import ladder
 from neuroroute.logs import log
 from neuroroute.providers.gateway import PROFILE, AllProvidersFailed
 from neuroroute.providers.groq_provider import GroqProvider
+from neuroroute.risk import detect_risk
 from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route, is_small_talk
 from neuroroute.routes import WEB_ALLOWED, Attempt, Executor, Plan, plan_for_route
@@ -110,6 +111,7 @@ class AnswerResult:
     complexity: str | None = None  # one of COMPLEXITY; None outside auto mode
     plan: list[str] = field(default_factory=list)  # rung 0 first, then the escalation ladder
     profile: str = DEFAULT_PROFILE  # serving profile (models.yaml `profiles`)
+    risk: str | None = None  # high-stakes domain of a personal-advice request (risk.py)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -248,6 +250,10 @@ class Engine:
         finally:
             PROFILE.reset(token)
         res.profile = profile
+        # Flag high-stakes requests in every mode (and from the cache), so the dashboard can
+        # say "general information, not professional advice"; auto mode also routes on it.
+        if res.risk is None and query and self.cfg.routing.risk.enabled:
+            res.risk = detect_risk(res.query or query)
         return res
 
     async def _answer(
@@ -536,26 +542,33 @@ class Engine:
             return await self._small_talk(query, trace)
         # Complexity estimator: the router predicts each route's chance of success.
         probs = await self.router.predict(query, is_audio)
+        routes = self.cfg.routing.routes
         # Today's search limit used up: with a free fallback (Wikipedia) the web route still
         # works at no fee; without one it is not chosen and the top rung drops web search.
         web_ok = WEB_ALLOWED.get() or bool(getattr(self.executor.web, "free_fallback", False))
-        blocked = (
-            ()
-            if web_ok
-            else tuple(r for r, spec in self.cfg.routing.routes.items() if spec.tool == "web")
-        )
+        no_web = () if web_ok else tuple(r for r, s in routes.items() if s.tool == "web")
+        # A request for personal medical, legal, financial or security advice (risk.py): the
+        # large model from the start, the full check every time, and a higher bar.
+        rc = self.cfg.routing.risk
+        risk = detect_risk(query) if rc.enabled else None
+        no_small = tuple(r for r, s in routes.items() if s.tier == "small") if risk else ()
         route, why = choose_route(
             probs,
             self.cfg.route_names,
             self.tau,
             costs=self.route_costs,
             tie=self.cfg.routing.router.tie,
-            blocked=blocked,
+            blocked=no_web + no_small,
         )
-        if blocked:
+        if no_web:
             why = f"{why}; web search paused (today's search limit is used up)"
         elif not WEB_ALLOWED.get():
             why = f"{why}; today's search limit is used up, so web search uses Wikipedia (free)"
+        if risk:
+            why = (
+                f"{why}; high-stakes request ({risk.replace('_', '-')}): the large model, "
+                f"full checks and a confidence bar of {rc.accept:.2f}"
+            )
         p = probs.get(route, 0.0)
         # Model/tool graph: the chosen route, then the rungs it escalates to if unsure.
         rungs = (
@@ -564,8 +577,9 @@ class Engine:
             else [plan_for_route(self.cfg, route)]
         )
         extra: dict[str, Any] = {
-            "complexity": self._complexity(route, p),
+            "complexity": "high-risk" if risk else self._complexity(route, p),
             "plan": [r.name for r in rungs],
+            "risk": risk,
         }
         trace.add(
             Step(
@@ -593,7 +607,7 @@ class Engine:
         # Confident router: one answer, no sampling or verifier. Those cost extra samples, a
         # verifier call and sometimes escalation, and paid off only when the router was
         # unsure. The answer still gets a free check: a non-answer escalates.
-        if conf_cfg.skip_above is not None and p >= conf_cfg.skip_above:
+        if conf_cfg.skip_above is not None and p >= conf_cfg.skip_above and not risk:
             attempt = await self.executor.run(rungs[0], query, trace, rung=0, samples=1)
             problem = attempt.tool_problem or answer_problem(query, attempt.answer)
             trace.add(
@@ -628,7 +642,17 @@ class Engine:
                 best=(attempt, failed),
                 note=f"answer check failed: {problem}",
             )
-        return await self._climb(query, route, rungs, probs, trace, why, budget, extra)
+        return await self._climb(
+            query,
+            route,
+            rungs,
+            probs,
+            trace,
+            why,
+            budget,
+            extra,
+            accept=rc.accept if risk else None,
+        )
 
     async def _climb(
         self,
@@ -644,12 +668,14 @@ class Engine:
         start: int = 0,
         best: tuple[Attempt, Confidence] | None = None,
         note: str | None = None,
+        accept: float | None = None,
     ) -> AnswerResult:
         """Confidence check and escalation: answer, score, and climb the ladder until an
         answer reaches `accept`, the budget runs out, or the ladder ends. The per-request cost
         cap counts model calls only; tool fees are tracked in the trace but do not block an
         escalation. Escalations (rungs above 0) are cut off at the latency cap."""
         conf_cfg = self.cfg.routing.confidence
+        bar = conf_cfg.accept if accept is None else accept  # higher for high-stakes requests
         escalations = 0
         stop_reason = why
         for rung, plan in enumerate(rungs):
@@ -667,7 +693,7 @@ class Engine:
                 escalations += 1
                 detail: dict[str, Any] = {
                     "from_confidence": round(best[1].calibrated, 3) if best else None,
-                    "accept": conf_cfg.accept,
+                    "accept": bar,
                 }
                 if note and escalations == 1:
                     detail["reason"] = note
@@ -719,18 +745,18 @@ class Engine:
                 best[1].calibrated,
             ):
                 best = (attempt, conf)
-            if has_context and conf.calibrated >= conf_cfg.accept:
+            if has_context and conf.calibrated >= bar:
                 stop_reason = (
                     why if rung == 0 else (f"{why}; accepted at rung {rung} ({plan.name})")
                 )
                 break
         else:
-            stop_reason = f"{why}; ladder exhausted below accept={conf_cfg.accept}"
+            stop_reason = f"{why}; ladder exhausted below accept={bar}"
 
         if best is None:
             raise AllProvidersFailed("no rung produced an answer")
         attempt, conf = best
-        low = conf.calibrated < conf_cfg.accept
+        low = conf.calibrated < bar
         return self._result(
             trace,
             query,
@@ -763,6 +789,7 @@ class Engine:
         status: str = "ok",
         complexity: str | None = None,
         plan: list[str] | None = None,
+        risk: str | None = None,
     ) -> AnswerResult:
         if attempt is not None and attempt.tool_problem:
             # Say so, and keep the answer out of the cache (only confident answers go there).
@@ -794,6 +821,7 @@ class Engine:
             steps=steps,
             complexity=complexity,
             plan=plan or [],
+            risk=risk,
         )
 
     def baseline_cost(self, profile: str | None = None) -> float:

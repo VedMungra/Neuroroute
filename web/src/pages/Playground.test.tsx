@@ -146,6 +146,20 @@ describe("Playground", () => {
     expect(screen.getByTestId("answer").textContent).toContain("Economy (DeepInfra)"); // chip on the answer
   });
 
+  it("adds a not-professional-advice note to a high-stakes answer", async () => {
+    stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json({ ...ANSWER, risk: "medical" }) });
+    render(<Playground />);
+    await ask("Can I take ibuprofen with my blood pressure medication?");
+    expect((await screen.findByTestId("risk-note")).textContent).toContain("not professional advice");
+  });
+
+  it("points to a helpline for self-harm", async () => {
+    stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json({ ...ANSWER, risk: "self_harm" }) });
+    render(<Playground />);
+    await ask("I want to kill myself");
+    expect((await screen.findByTestId("risk-note")).textContent).toContain("14416");
+  });
+
   it("marks an answer wrong and says it left the cache", async () => {
     const f = stubFetch({
       "/v1/config": () => json(CONFIG),

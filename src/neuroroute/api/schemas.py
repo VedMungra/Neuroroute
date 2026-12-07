@@ -65,6 +65,7 @@ class AnswerResponse(BaseModel):
     complexity: str | None = None  # easy | moderate | high-risk (auto mode only)
     plan: list[str] = []  # the chosen route, then the rungs it may escalate to
     profile: str = "fast"  # serving profile: fast, or economy (same models, cheaper provider)
+    risk: str | None = None  # medical | legal | financial | security | self_harm (risk.py)
 
 
 class FeedbackRequest(BaseModel):

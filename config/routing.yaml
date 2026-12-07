@@ -87,3 +87,10 @@ cache:
   # near miss passed above 0.916 ("boiling point ... Celsius" vs "... Fahrenheit"); 0.94 keeps
   # a margin and still served 18 of 24 paraphrases (experiments/semantic_cache/README.md).
   semantic_threshold: 0.94
+
+# Requests for personal medical, legal, financial or security advice, and self-harm
+# (neuroroute/risk.py): the large model from the start, the full confidence check every
+# time, and a higher bar. The dashboard adds "general information, not professional advice".
+risk:
+  enabled: true
+  accept: 0.90

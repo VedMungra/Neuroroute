@@ -45,6 +45,7 @@ export interface Answer {
   /** The chosen route, then the rungs it escalates to if the confidence check fails. */
   plan?: string[];
   /** Serving profile: "fast" (default) or "economy" (same models, cheaper and slower host). */
+  risk?: string | null; // medical | legal | financial | security | self_harm
   profile?: string;
 }
 

@@ -168,6 +168,7 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
         <div className="mt-1 break-words text-xl font-semibold">{res.answer || <span className="text-slate-400">no answer</span>}</div>
         <p className="mt-2 text-sm text-slate-600">{summarize(res)}</p>
       </div>
+      {res.risk && <RiskNote risk={res.risk} />}
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
         <div className="col-span-2 sm:col-span-1">
@@ -267,6 +268,29 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
           </dd>
         </dl>
       </details>
+    </div>
+  );
+}
+
+/** High-stakes requests (personal health, legal, money or security advice, self-harm): the
+ * answer was checked more strictly, and it is general information, not professional advice. */
+function RiskNote({ risk }: { risk: string }) {
+  if (risk === "self_harm")
+    return (
+      <div className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900" role="note" data-testid="risk-note">
+        If you are thinking about suicide or hurting yourself, please talk to someone now. In India, call Tele-MANAS on{" "}
+        <b>14416</b> (free, 24/7) or emergency <b>112</b>; elsewhere, find a local helpline at{" "}
+        <a className="underline" href="https://findahelpline.com" target="_blank" rel="noreferrer">
+          findahelpline.com
+        </a>
+        .
+      </div>
+    );
+  return (
+    <div className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" role="note" data-testid="risk-note">
+      High-stakes question ({risk}): answered by the large model and checked more strictly. This is general information,
+      not professional advice; for decisions about your health, legal situation, money or accounts, ask a qualified
+      professional.
     </div>
   );
 }

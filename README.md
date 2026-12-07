@@ -50,6 +50,13 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   numbers and negation. On hand-written pairs that served 18 of 24 paraphrases and none of 26
   near misses such as "capital of Austria" for "capital of Australia"
   ([experiments/semantic_cache](experiments/semantic_cache/README.md)).
+- **High-stakes requests are handled more carefully:** personal medical, legal, financial or
+  security advice ("Can I take ibuprofen with my blood pressure medication?") skips the small
+  model, always gets the full check and needs 0.90 confidence instead of 0.75, and the answer
+  says it is general information, not professional advice (self-harm: where to find help).
+  The rule caught 14 of 14 such requests and flagged none of 14 look-alikes on a small
+  hand-written test set; real-world recall will be lower
+  ([experiments/risk](experiments/risk/README.md)).
 
 ### First benchmark (router v1, 2 December)
 

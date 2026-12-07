@@ -144,8 +144,8 @@ class TokenBucketConfig(BaseModel):
 
 
 class FixedEstimate(BaseModel):
-    tokens_in: int = 1400
-    tokens_out: int = 600
+    tokens_in: int = 830  # budgets.yaml: measured on the benchmark
+    tokens_out: int = 155
 
 
 class BreakerConfig(BaseModel):

@@ -37,6 +37,10 @@ export default function MetricsPage() {
       </div>
     );
 
+  const n = m.answered;
+  const saved = m.cost_saved_usd;
+  // With few answers a p95 is just the slowest one: say so instead of implying a percentile.
+  const fewForP95 = n < 20;
   const mix = Object.entries(m.route_mix ?? {})
     .sort(([a], [b]) => routeOrder(a) - routeOrder(b))
     .map(([route, share]) => ({ route: routeName(route), share: 100 * share }));
@@ -45,7 +49,9 @@ export default function MetricsPage() {
       <div>
         <h1 className="text-lg font-semibold">Metrics</h1>
         <p className="text-sm text-slate-600">
-          Last {m.requests.toLocaleString("en-US")} requests, live. Costs include web search fees.
+          Last {m.requests.toLocaleString("en-US")} requests, live. Spent {usd(m.cost_usd, 5)}: {usd((m.cost_usd ?? 0) - (m.search_fees_usd ?? 0), 5)} on
+          models
+          {m.searches ? `, ${usd(m.search_fees_usd, 4)} on ${m.searches} web search${m.searches > 1 ? "es" : ""} (Tavily's paid rate)` : ""}.
         </p>
       </div>
       {m.benchmark_headline && (
@@ -63,16 +69,24 @@ export default function MetricsPage() {
           sub={m.errors ? `${m.errors} failed (${pct(m.error_rate)})` : "none failed"}
         />
         <StatCard
-          label="Cost saved"
+          label="Model cost saved"
           value={m.cost_saved_pct != null ? `${m.cost_saved_pct}%` : "–"}
-          sub={`${usd(m.cost_saved_usd, 4)} less than sending every question to the large model (estimate)`}
+          sub={
+            saved == null || !m.compared
+              ? "no routed text questions yet"
+              : `${usd(Math.abs(saved), 5)} ${saved >= 0 ? "less" : "more"} than the fixed pipeline on ${m.compared} routed question${m.compared > 1 ? "s" : ""} (search fees apart)`
+          }
         />
         <StatCard label="Typical time" value={ms(m.p50_ms)} sub="median (p50) time to answer" />
-        <StatCard label="Slow-case time" value={ms(m.p95_ms)} sub="95% of answers were faster (p95)" />
-        <StatCard label="Large model avoided" value={pct(m.large_avoided_rate)} sub="answered without the large model" />
+        {fewForP95 ? (
+          <StatCard label="Slowest time" value={ms(m.max_ms)} sub={`slowest of ${n} answer${n > 1 ? "s" : ""}; a p95 needs 20+`} />
+        ) : (
+          <StatCard label="Slow-case time" value={ms(m.p95_ms)} sub="95% of answers took this long or less (p95)" />
+        )}
+        <StatCard label="Large model avoided" value={pct(m.large_avoided_rate)} sub="answered by the small model or the cache" />
         <StatCard label="Escalation rate" value={pct(m.escalation_rate)} sub="moved up to a stronger model" />
         <StatCard label="Cache hit rate" value={pct(m.cache_hit_rate)} sub="repeat questions answered for free" />
-        <StatCard label="Avg cost / question" value={usd(m.avg_cost_usd, 6)} sub={`≈ ₹${((m.avg_cost_usd ?? 0) * 95).toFixed(4)}`} />
+        <StatCard label="Avg cost / question" value={usd(m.avg_cost_usd, 6)} sub={`including search fees; ≈ ₹${((m.avg_cost_usd ?? 0) * 95).toFixed(4)}`} />
       </div>
       <div className="card">
         <h3 className="text-sm font-semibold">Which route answered</h3>

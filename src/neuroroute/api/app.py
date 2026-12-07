@@ -162,7 +162,7 @@ def create_app(components: Components | None = None) -> FastAPI:
 
     @app.get("/v1/metrics")
     async def metrics(request: Request):
-        m = await store(request).metrics()
+        m = await store(request).metrics(baseline_usd=c(request).engine.baselines())
         bench = _load_benchmark(settings.results_path)
         if bench:
             m["benchmark_headline"] = bench.get("headline")

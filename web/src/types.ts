@@ -63,12 +63,17 @@ export interface Metrics {
   errors?: number;
   error_rate?: number;
   cost_usd?: number;
-  baseline_cost_usd?: number;
-  cost_saved_usd?: number;
+  search_fees_usd?: number;
+  searches?: number;
+  compared?: number; // routed text questions in the cost comparison
+  model_cost_usd?: number; // their model cost (no search fees, no transcription)
+  baseline_cost_usd?: number; // the fixed pipeline's cost for the same questions
+  cost_saved_usd?: number | null;
   cost_saved_pct?: number | null;
   avg_cost_usd?: number;
   p50_ms?: number;
   p95_ms?: number;
+  max_ms?: number;
   escalation_rate?: number;
   large_avoided_rate?: number;
   cache_hit_rate?: number;

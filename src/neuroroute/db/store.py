@@ -9,7 +9,8 @@ import numpy as np
 from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async_engine
 
-from neuroroute.db.models import Base, StepRow, TraceRow
+from neuroroute.config import DEFAULT_PROFILE
+from neuroroute.db.models import Base, TraceRow
 
 
 class Store(Protocol):
@@ -103,7 +104,12 @@ class TraceStore:
             res = await s.execute(q)
             return list(res.scalars())
 
-    async def metrics(self, window: int = 1000) -> dict[str, Any]:
+    async def metrics(
+        self, window: int = 1000, baseline_usd: dict[str, float] | None = None
+    ) -> dict[str, Any]:
+        """Aggregates over the last `window` requests. `baseline_usd`: what the fixed pipeline
+        costs per question under each serving profile; without it, the per-row estimate saved
+        with each trace is used."""
         recent = await self.recent(window)
         if not recent:
             return {"requests": 0}
@@ -111,11 +117,10 @@ class TraceStore:
         rows = [r for r in recent if r.status == "ok"]
         errors = len(recent) - len(rows)
         n = len(rows)
-        async with self.session() as s:
-            fb = await s.execute(
-                select(StepRow.provider).where(StepRow.kind == "fallback").limit(10000)
-            )
-            fallbacks = Counter(p or "?" for p in fb.scalars())
+        # Fallbacks within the same window as everything else on the page.
+        fallbacks = Counter(
+            s.provider or "?" for r in recent for s in r.steps if s.kind == "fallback"
+        )
         if n == 0:
             return {
                 "requests": len(recent),
@@ -126,7 +131,23 @@ class TraceStore:
             }
         lat = np.array([r.latency_ms for r in rows])
         cost = sum(r.cost_usd for r in rows)
-        base = sum(r.baseline_cost_usd for r in rows)
+        fees = sum(_tool_fees(r) for r in rows)
+        searches = sum(_searches(r) for r in rows)
+        # Cost saved compares like with like, the way the benchmark does: the router's own
+        # decisions (auto mode, not served from the cache) on text questions, by model cost
+        # (no web search fees, no transcription, which the fixed pipeline would pay too),
+        # against the fixed pipeline on the same serving profile. Image questions are left
+        # out: the fixed pipeline is a text model and cannot answer them.
+        compared = [
+            r for r in rows if r.mode == "auto" and not r.cached and r.input_kind != "image"
+        ]
+        routed = sum(r.cost_usd - _tool_fees(r) - _transcription(r) for r in compared)
+        base = sum(
+            baseline_usd.get(_profile(r), r.baseline_cost_usd)
+            if baseline_usd
+            else r.baseline_cost_usd
+            for r in compared
+        )
         mix = Counter(r.final_route or "none" for r in rows)
         return {
             "requests": len(recent),
@@ -134,12 +155,19 @@ class TraceStore:
             "errors": errors,
             "error_rate": errors / len(recent),
             "cost_usd": round(cost, 6),
+            "search_fees_usd": round(fees, 6),
+            "searches": searches,
+            "compared": len(compared),
+            "model_cost_usd": round(routed, 6),
             "baseline_cost_usd": round(base, 6),
-            "cost_saved_usd": round(base - cost, 6),
-            "cost_saved_pct": round(100 * (base - cost) / base, 1) if base else None,
+            "cost_saved_usd": round(base - routed, 6) if compared else None,
+            "cost_saved_pct": round(100 * (base - routed) / base, 1) if base else None,
             "avg_cost_usd": cost / n,
             "p50_ms": float(np.percentile(lat, 50)),
-            "p95_ms": float(np.percentile(lat, 95)),
+            # An observed time, not one interpolated between the slowest answers: with few
+            # requests this is the slowest one, and the page says so.
+            "p95_ms": float(np.percentile(lat, 95, method="higher")),
+            "max_ms": float(lat.max()),
             "escalation_rate": sum(r.escalations > 0 for r in rows) / n,
             "large_avoided_rate": sum(not r.used_large for r in rows) / n,
             "cache_hit_rate": sum(r.cached for r in rows) / n,
@@ -148,3 +176,25 @@ class TraceStore:
             "fallbacks_by_provider": dict(fallbacks),
             "window": len(recent),
         }
+
+
+def _tool_fees(r: TraceRow) -> float:
+    """Web search fees in a trace (tool steps carry them)."""
+    return sum(s.cost_usd for s in r.steps if s.kind == "tool")
+
+
+def _searches(r: TraceRow) -> int:
+    return sum(int((s.detail or {}).get("searches", 0)) for s in r.steps if s.kind == "tool")
+
+
+def _transcription(r: TraceRow) -> float:
+    return sum(s.cost_usd for s in r.steps if s.kind == "transcribe")
+
+
+def _profile(r: TraceRow) -> str:
+    """The serving profile that answered: steps record it unless it was the default."""
+    for s in r.steps:
+        p = (s.detail or {}).get("profile")
+        if p:
+            return p
+    return DEFAULT_PROFILE

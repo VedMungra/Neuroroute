@@ -639,10 +639,16 @@ class Engine:
             plan=plan or [],
         )
 
-    def baseline_cost(self) -> float:
+    def baseline_cost(self, profile: str | None = None) -> float:
+        """What the fixed pipeline costs per question (models.yaml estimate), under `profile`
+        (default: the request being answered)."""
         est = self.cfg.budgets.fixed_pipeline_estimate
-        large = self.cfg.models.models[self.cfg.routing.routes[self.cfg.routing.fixed_route].tier]
-        return large.cost(est.tokens_in, est.tokens_out)
+        tier = self.cfg.routing.routes[self.cfg.routing.fixed_route].tier
+        tier = self.cfg.models.profiles.get(profile or PROFILE.get(), {}).get(tier, tier)
+        return self.cfg.models.models[tier].cost(est.tokens_in, est.tokens_out)
+
+    def baselines(self) -> dict[str, float]:
+        return {p: self.baseline_cost(p) for p in self.profiles}
 
     async def _save(
         self, res: AnswerResult, trace: Trace, input_kind: str, status: str = "ok"

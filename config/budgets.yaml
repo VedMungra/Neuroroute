@@ -10,10 +10,13 @@ token_bucket_per_client:  # per visitor (client IP), on top of the shared bucket
   capacity: 10
   refill_per_s: 0.2    # 12 a minute sustained
 
-# Used by /v1/metrics to estimate what the fixed pipeline would have cost.
+# Used by /v1/metrics to estimate what the fixed pipeline would have cost per question.
+# Measured: the mean of the 1,305 gpt-oss-120b calls with documents in data/replay.sqlite is
+# 832 tokens in and 153 out ($0.00038), the fixed pipeline's cost in the benchmark
+# (docs/results.json: $0.000380 a question). The old 1,400 / 600 guess was 2.3 times that.
 fixed_pipeline_estimate:
-  tokens_in: 1400
-  tokens_out: 600
+  tokens_in: 830
+  tokens_out: 155
 
 circuit_breaker:
   failure_threshold: 3   # consecutive failures before a provider is opened

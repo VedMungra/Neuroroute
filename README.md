@@ -57,6 +57,10 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   The rule caught 14 of 14 such requests and flagged none of 14 look-alikes on a small
   hand-written test set; real-world recall will be lower
   ([experiments/risk](experiments/risk/README.md)).
+- **What each part is worth** (one switched off at a time, stored answers, free): without
+  retrieval accuracy falls 12 points, without web search 4.4, without the small model 4.1 (and
+  cost rises 34%); checks and escalation add 1.2 points for 17% more cost; NeuroRoute captures
+  50% to 62% of a perfect router's saving ([experiments/ablations](experiments/ablations/README.md)).
 - **PDF input:** attach a PDF and ask about it. Its text is read locally (pypdf: up to 10 MB, 50
   pages, 15 s), cut into passages, and the four that bear on the question (word overlap, then
   the router's embedding model, both free) go to the small model; an unsure answer climbs to

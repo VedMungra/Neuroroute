@@ -20,6 +20,11 @@ class Passage:
 
 class Embedder:
     dim = 384
+    # Texts per ONNX run. fastembed's default (256) runs a whole upsert chunk at once, and
+    # 128 long passages peak at about 4.4 GB: more than the API's 1.5 GB limit on a server.
+    # At 16 the full passage load peaks at about 0.9 GB, runs faster, and the vectors are
+    # identical (measured on the API image, 2 CPUs).
+    batch_size = 16
 
     def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
         self.model_name = model_name
@@ -31,7 +36,8 @@ class Embedder:
         return TextEmbedding(self.model_name)
 
     def embed(self, texts: list[str]) -> np.ndarray:
-        return np.asarray(list(self._model.embed(texts)), dtype=np.float32)
+        vecs = self._model.embed(texts, batch_size=self.batch_size)
+        return np.asarray(list(vecs), dtype=np.float32)
 
     async def aembed(self, texts: list[str]) -> np.ndarray:
         return await asyncio.to_thread(self.embed, texts)

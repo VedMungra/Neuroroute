@@ -30,6 +30,8 @@ count=$($compose exec -T api python -c \
   "import json, urllib.request; print(json.load(urllib.request.urlopen(
   'http://qdrant:6333/collections/squad_passages'))['result']['points_count'])" 2>/dev/null || echo 0)
 if [ "${1:-}" = "--reindex" ] || [ "$count" = "0" ]; then
+  # Embeds in small batches (tools/retrieval.py), so it fits the API's 1.5 GB limit.
+  echo "loading the passages into Qdrant: about 4 minutes on 2 CPUs, silent until done..."
   $compose run --rm -v "$PWD/data:/app/data:ro" api \
     uv run --no-sync python -m neuroroute.tools.load_index
 fi

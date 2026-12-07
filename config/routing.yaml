@@ -82,3 +82,8 @@ cache:
   # The last confident answer to each question, kept a week and served (marked) only when
   # every model provider fails.
   last_good_ttl_s: 604800
+  # A reworded repeat ("whats the capital of france") reuses the cached answer when its
+  # similarity is at least this and its numbers and negation match. On hand-written pairs no
+  # near miss passed above 0.916 ("boiling point ... Celsius" vs "... Fahrenheit"); 0.94 keeps
+  # a margin and still served 18 of 24 paraphrases (experiments/semantic_cache/README.md).
+  semantic_threshold: 0.94

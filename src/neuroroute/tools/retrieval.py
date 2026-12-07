@@ -4,6 +4,7 @@ embedder supplies the router's query features."""
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 from dataclasses import dataclass
 from functools import cached_property
 
@@ -28,6 +29,7 @@ class Embedder:
 
     def __init__(self, model_name: str = "BAAI/bge-small-en-v1.5"):
         self.model_name = model_name
+        self._recent: OrderedDict[str, np.ndarray] = OrderedDict()
 
     @cached_property
     def _model(self):
@@ -36,8 +38,19 @@ class Embedder:
         return TextEmbedding(self.model_name)
 
     def embed(self, texts: list[str]) -> np.ndarray:
-        vecs = self._model.embed(texts, batch_size=self.batch_size)
-        return np.asarray(list(vecs), dtype=np.float32)
+        # One question is embedded by the semantic cache, then by the router: the second
+        # call reuses the first.
+        if len(texts) == 1 and texts[0] in self._recent:
+            self._recent.move_to_end(texts[0])
+            return self._recent[texts[0]][None, :]
+        vecs = np.asarray(
+            list(self._model.embed(texts, batch_size=self.batch_size)), dtype=np.float32
+        )
+        if len(texts) == 1:
+            self._recent[texts[0]] = vecs[0]
+            while len(self._recent) > 256:
+                self._recent.popitem(last=False)
+        return vecs
 
     async def aembed(self, texts: list[str]) -> np.ndarray:
         return await asyncio.to_thread(self.embed, texts)

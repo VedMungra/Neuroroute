@@ -29,6 +29,7 @@ from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route, is_small_talk
 from neuroroute.routes import WEB_ALLOWED, Attempt, Executor, Plan, plan_for_route
+from neuroroute.semantic_cache import SemanticIndex
 from neuroroute.tools.vision import DEFAULT_QUESTION, SYSTEM_VISION, image_digest, vision_message
 from neuroroute.trace import Step, Trace
 
@@ -134,8 +135,11 @@ class Engine:
         daily_per_client_usd: float | None = None,
         searches: DailySpend | None = None,
         last_good: ResponseCache | None = None,
+        semantic: SemanticIndex | None = None,
     ):
         self.cfg = cfg
+        # Reworded repeats reuse a cached answer (semantic_cache.py); None: exact repeats only.
+        self.semantic = semantic
         # Stale-if-error: the last confident answer per question, served only when every
         # model provider fails, and marked as such.
         self.last_good = last_good or NoCache()
@@ -315,8 +319,29 @@ class Engine:
         cache_key = query if image is None else f"{query} image {image_digest(image)}"
         cache_mode = mode if PROFILE.get() == DEFAULT_PROFILE else f"{mode}@{PROFILE.get()}"
         cached = await self.cache.get(cache_key, cache_mode)
+        reason = "response cache hit"
+        if cached is None and image is None and self.semantic is not None:
+            # A reworded repeat of a question answered before (semantic_cache.py).
+            near = await asyncio.to_thread(self.semantic.nearest, query, cache_mode)
+            if near is not None:
+                earlier, sim = near
+                cached = await self.cache.get(earlier, cache_mode)
+                if cached is None:  # its answer expired: forget the question too
+                    self.semantic.remove(earlier, cache_mode)
+                else:
+                    reason = (
+                        f"similar question already answered: “{earlier}” (similarity {sim:.2f})"
+                    )
+                    trace.add(
+                        Step(
+                            kind="cache",
+                            name="semantic cache hit",
+                            detail={"similar_to": earlier, "similarity": round(sim, 3)},
+                        )
+                    )
         if cached is not None:
-            trace.add(Step(kind="cache", name="response cache hit"))
+            if reason == "response cache hit":
+                trace.add(Step(kind="cache", name="response cache hit"))
             res = AnswerResult(
                 **{
                     **cached,
@@ -326,7 +351,7 @@ class Engine:
                     "latency_ms": trace.elapsed_ms,
                     "escalations": 0,
                     "transcript": transcript,
-                    "reason": "response cache hit",
+                    "reason": reason,
                     "used_large": False,
                     "steps": [s.to_dict() for s in trace.steps],
                 }
@@ -380,6 +405,8 @@ class Engine:
             ttl = self.cfg.routing.cache.web_ttl_s if used_web else None
             await self.cache.set(cache_key, cache_mode, value, ttl_s=ttl)
             await self.last_good.set(cache_key, cache_mode, {**value, "saved_at": time.time()})
+            if image is None and self.semantic is not None:
+                await asyncio.to_thread(self.semantic.add, query, cache_mode)
         return res
 
     async def forget(self, query: str, mode: str, profile: str = DEFAULT_PROFILE) -> bool:
@@ -388,6 +415,8 @@ class Engine:
         cache_mode = mode if profile == DEFAULT_PROFILE else f"{mode}@{profile}"
         dropped = await self.cache.delete(query, cache_mode)
         kept = await self.last_good.delete(query, cache_mode)
+        if self.semantic is not None:
+            self.semantic.remove(query, cache_mode)
         return bool(dropped or kept)
 
     def _last_good_result(

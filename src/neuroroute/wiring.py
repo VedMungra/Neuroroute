@@ -32,6 +32,7 @@ from neuroroute.resilient import RedisOutage, Resilient
 from neuroroute.router.features import FeatureBuilder
 from neuroroute.router.model import HeuristicRouter, LearnedRouter, Router, RouterBundle
 from neuroroute.routes import Executor
+from neuroroute.semantic_cache import SemanticIndex
 from neuroroute.settings import Settings
 from neuroroute.tools.retrieval import Embedder, Retriever
 from neuroroute.tools.web import WebSearch
@@ -241,5 +242,10 @@ async def build(
         daily_per_client_usd=settings.daily_budget_per_client_usd,
         searches=searches,
         last_good=last_good,
+        semantic=(
+            SemanticIndex(embedder.embed, cfg.routing.cache.semantic_threshold)
+            if not for_eval and cfg.routing.cache.semantic_threshold is not None
+            else None
+        ),
     )
     return Components(cfg, engine, gateway, retriever, store, redis, router_kind, calibrator.fitted)

@@ -45,6 +45,11 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   tokens; searches are counted apart.
 - **When every model provider fails**, the last confident answer to the same question (kept a
   week) is returned, marked low confidence with its age, instead of an error.
+- **Reworded repeats are free:** "whats the capital of france" reuses the cached answer to
+  "What is the capital of France?" when the two are at least 0.94 similar and share their
+  numbers and negation. On hand-written pairs that served 18 of 24 paraphrases and none of 26
+  near misses such as "capital of Austria" for "capital of Australia"
+  ([experiments/semantic_cache](experiments/semantic_cache/README.md)).
 
 ### First benchmark (router v1, 2 December)
 

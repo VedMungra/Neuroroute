@@ -130,6 +130,9 @@ class CacheConfig(BaseModel):
     web_ttl_s: int = 3600
     # The last confident answer per question, served only when every provider fails.
     last_good_ttl_s: int = 7 * 86400
+    # A reworded repeat at least this similar (bge-small cosine) reuses the cached answer;
+    # None: exact repeats only. Measured in experiments/semantic_cache.
+    semantic_threshold: float | None = None
 
 
 class RoutingFile(BaseModel):

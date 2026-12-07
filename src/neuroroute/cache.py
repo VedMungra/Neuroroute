@@ -33,51 +33,69 @@ def cache_text(query: str) -> str:
     return s[:cut]
 
 
-def cache_key(query: str, mode: str) -> str:
+def cache_key(query: str, mode: str, prefix: str = "nr:cache") -> str:
     raw = f"v{CACHE_VERSION}|{mode}|{cache_text(query)}"
-    return "nr:cache:" + hashlib.sha256(raw.encode()).hexdigest()
+    return f"{prefix}:" + hashlib.sha256(raw.encode()).hexdigest()
+
+
+# The last confident answer to each question, kept a week and served only when every model
+# provider fails, marked as such (stale-if-error); see Engine._last_good.
+LAST_GOOD_PREFIX = "nr:last"
 
 
 class ResponseCache(Protocol):
     async def get(self, query: str, mode: str) -> dict[str, Any] | None: ...
-    async def set(self, query: str, mode: str, value: dict[str, Any]) -> None: ...
+    async def set(
+        self, query: str, mode: str, value: dict[str, Any], ttl_s: int | None = None
+    ) -> None: ...
 
 
 class NoCache:
     async def get(self, query: str, mode: str) -> dict[str, Any] | None:
         return None
 
-    async def set(self, query: str, mode: str, value: dict[str, Any]) -> None:
+    async def set(
+        self, query: str, mode: str, value: dict[str, Any], ttl_s: int | None = None
+    ) -> None:
         return None
 
 
 class MemoryCache:
-    def __init__(self, ttl_s: int = 86400, max_items: int = 5000):
+    def __init__(self, ttl_s: int = 86400, max_items: int = 5000, prefix: str = "nr:cache"):
         self.ttl = ttl_s
         self.max = max_items
+        self.prefix = prefix
         self._d: dict[str, tuple[float, dict]] = {}
 
     async def get(self, query: str, mode: str) -> dict[str, Any] | None:
-        k = cache_key(query, mode)
+        k = cache_key(query, mode, self.prefix)
         hit = self._d.get(k)
         if hit is None or hit[0] < time.time():
             return None
         return hit[1]
 
-    async def set(self, query: str, mode: str, value: dict[str, Any]) -> None:
+    async def set(
+        self, query: str, mode: str, value: dict[str, Any], ttl_s: int | None = None
+    ) -> None:
+        """`ttl_s` overrides the cache's lifetime for this entry (web answers: one hour)."""
         if len(self._d) >= self.max:
             self._d.pop(next(iter(self._d)))
-        self._d[cache_key(query, mode)] = (time.time() + self.ttl, value)
+        ttl = self.ttl if ttl_s is None else ttl_s
+        self._d[cache_key(query, mode, self.prefix)] = (time.time() + ttl, value)
 
 
 class RedisCache:
-    def __init__(self, redis: Redis, ttl_s: int = 86400):
+    def __init__(self, redis: Redis, ttl_s: int = 86400, prefix: str = "nr:cache"):
         self.r = redis
         self.ttl = ttl_s
+        self.prefix = prefix
 
     async def get(self, query: str, mode: str) -> dict[str, Any] | None:
-        raw = await self.r.get(cache_key(query, mode))
+        raw = await self.r.get(cache_key(query, mode, self.prefix))
         return json.loads(raw) if raw else None
 
-    async def set(self, query: str, mode: str, value: dict[str, Any]) -> None:
-        await self.r.set(cache_key(query, mode), json.dumps(value), ex=self.ttl)
+    async def set(
+        self, query: str, mode: str, value: dict[str, Any], ttl_s: int | None = None
+    ) -> None:
+        ttl = self.ttl if ttl_s is None else ttl_s
+        await self.r.set(cache_key(query, mode, self.prefix), json.dumps(value), ex=ttl)

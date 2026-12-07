@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import time
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -43,6 +44,32 @@ def _profile_detail() -> dict[str, str]:
     """The serving profile for a route decision step; nothing for the default one."""
     p = PROFILE.get()
     return {} if p == DEFAULT_PROFILE else {"profile": p}
+
+
+# What a cached answer keeps: enough to show it again, nothing about the request that made it.
+CACHED_FIELDS = (
+    "query",
+    "answer",
+    "mode",
+    "route",
+    "final_route",
+    "confidence",
+    "low_confidence",
+    "fallback",
+    "router_probs",
+    "sources",
+    "complexity",
+    "plan",
+)
+
+
+def _age(seconds: float) -> str:
+    """'5 minutes ago', '3 hours ago', '2 days ago'."""
+    for unit, size in (("day", 86400), ("hour", 3600), ("minute", 60)):
+        if seconds >= size:
+            n = int(seconds // size)
+            return f"{n} {unit}{'' if n == 1 else 's'} ago"
+    return "just now"
 
 
 def _money(usd: float) -> str:
@@ -106,8 +133,12 @@ class Engine:
         client_bucket: TokenBucket | None = None,
         daily_per_client_usd: float | None = None,
         searches: DailySpend | None = None,
+        last_good: ResponseCache | None = None,
     ):
         self.cfg = cfg
+        # Stale-if-error: the last confident answer per question, served only when every
+        # model provider fails, and marked as such.
+        self.last_good = last_good or NoCache()
         # Daily spending cap for a public deployment: once today's spend reaches it, only
         # cached answers are served. Concurrent requests can overshoot it by at most one
         # per-request cap each.
@@ -314,6 +345,11 @@ class Engine:
         except AllProvidersFailed as e:
             await self._spend(trace, client)
             log.error("all_providers_failed", trace_id=trace.id, error=str(e))
+            stale = await self.last_good.get(cache_key, cache_mode)
+            if stale is not None:
+                res = self._last_good_result(stale, trace, transcript)
+                await self._save(res, trace, kind)
+                return res
             res = self._result(
                 trace,
                 query,
@@ -336,30 +372,41 @@ class Engine:
         await self._spend(trace, client)
         await self._save(res, trace, kind)
         if not res.low_confidence and res.answer:
-            await self.cache.set(
-                cache_key,
-                cache_mode,
-                {
-                    k: v
-                    for k, v in res.to_dict().items()
-                    if k
-                    in (
-                        "query",
-                        "answer",
-                        "mode",
-                        "route",
-                        "final_route",
-                        "confidence",
-                        "low_confidence",
-                        "fallback",
-                        "router_probs",
-                        "sources",
-                        "complexity",
-                        "plan",
-                    )
-                },
+            value = {k: v for k, v in res.to_dict().items() if k in CACHED_FIELDS}
+            # Built on web search results: about the news, so kept an hour, not a day.
+            used_web = any(
+                s["name"] == "web_search" and s["detail"].get("results") for s in res.steps
             )
+            ttl = self.cfg.routing.cache.web_ttl_s if used_web else None
+            await self.cache.set(cache_key, cache_mode, value, ttl_s=ttl)
+            await self.last_good.set(cache_key, cache_mode, {**value, "saved_at": time.time()})
         return res
+
+    def _last_good_result(
+        self, stale: dict[str, Any], trace: Trace, transcript: str | None
+    ) -> AnswerResult:
+        """Every provider failed: the last confident answer to this question, flagged low
+        confidence with its age, rather than an error."""
+        saved_at = stale.pop("saved_at", None)
+        age = _age(time.time() - saved_at) if saved_at else "earlier"
+        why = f"every model provider failed; this is the last good answer, saved {age}"
+        trace.add(Step(kind="cache", name="last good answer", detail={"reason": why}))
+        return AnswerResult(
+            **{
+                **{k: v for k, v in stale.items() if k in CACHED_FIELDS},
+                "trace_id": trace.id,
+                "cached": True,
+                "fallback": True,
+                "low_confidence": True,
+                "cost_usd": trace.cost_usd,
+                "latency_ms": trace.elapsed_ms,
+                "escalations": 0,
+                "transcript": transcript,
+                "reason": why,
+                "used_large": False,
+                "steps": [s.to_dict() for s in trace.steps],
+            }
+        )
 
     async def _vision(
         self, query: str, image: bytes, image_type: str, trace: Trace
@@ -452,7 +499,9 @@ class Engine:
             return await self._small_talk(query, trace)
         # Complexity estimator: the router predicts each route's chance of success.
         probs = await self.router.predict(query, is_audio)
-        web_ok = WEB_ALLOWED.get()
+        # Today's search limit used up: with a free fallback (Wikipedia) the web route still
+        # works at no fee; without one it is not chosen and the top rung drops web search.
+        web_ok = WEB_ALLOWED.get() or bool(getattr(self.executor.web, "free_fallback", False))
         blocked = (
             ()
             if web_ok
@@ -468,6 +517,8 @@ class Engine:
         )
         if blocked:
             why = f"{why}; web search paused (today's search limit is used up)"
+        elif not WEB_ALLOWED.get():
+            why = f"{why}; today's search limit is used up, so web search uses Wikipedia (free)"
         p = probs.get(route, 0.0)
         # Model/tool graph: the chosen route, then the rungs it escalates to if unsure.
         rungs = (

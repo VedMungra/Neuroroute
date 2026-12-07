@@ -126,6 +126,10 @@ class WebConfig(BaseModel):
 
 class CacheConfig(BaseModel):
     ttl_s: int = 86400
+    # Answers built on web search results change with the news: kept this long instead.
+    web_ttl_s: int = 3600
+    # The last confident answer per question, served only when every provider fails.
+    last_good_ttl_s: int = 7 * 86400
 
 
 class RoutingFile(BaseModel):

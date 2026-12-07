@@ -39,8 +39,12 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
 - **Web search is a last resort** ([experiments/web_policy](experiments/web_policy/README.md)):
   routes are ranked by measured cost with the $0.008 search fee included, a request searches at
   most once, results are cut to 600 characters (28% cheaper, same accuracy), and searches are
-  limited by count (30 a day, 6 per visitor) to stay inside the free 1,000 a month. 8.4% of the
-  held-out questions searched. Costs above are model tokens; searches are counted apart.
+  limited by count (30 a day, 6 per visitor) to stay inside the free 1,000 a month; past the
+  limit, or when Tavily fails, it searches Wikipedia for free. Web answers are cached for an
+  hour, others for a day. 8.4% of the held-out questions searched. Costs above are model
+  tokens; searches are counted apart.
+- **When every model provider fails**, the last confident answer to the same question (kept a
+  week) is returned, marked low confidence with its age, instead of an error.
 
 ### First benchmark (router v1, 2 December)
 

@@ -76,3 +76,9 @@ web:
 
 cache:
   ttl_s: 86400
+  # An answer built on web search results is about the news: cache it for an hour only,
+  # so "who won the latest..." is not a day out of date.
+  web_ttl_s: 3600
+  # The last confident answer to each question, kept a week and served (marked) only when
+  # every model provider fails.
+  last_good_ttl_s: 604800

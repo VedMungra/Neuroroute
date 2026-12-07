@@ -33,6 +33,7 @@ class CachedWebSearch(WebSearch):
         max_results: int = 4,
         recent_window: str | None = None,
         on_call: Callable[[], None] | None = None,
+        paid: bool = True,
     ) -> list[WebResult]:
         raw = f"{max_results}|{query}" + (f"|{recent_window}" if recent_window else "")
         key = "web:" + hashlib.sha256(raw.encode()).hexdigest()

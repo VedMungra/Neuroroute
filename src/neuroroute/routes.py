@@ -156,7 +156,11 @@ class Executor:
         refused = _refused_search(trace) if "web" in plan.tools else None
         recent = is_time_sensitive(query) and self.cfg.routing.web.recent_window
         memo_key = f"web|{recent or ''}|{query}"
-        if "web" in plan.tools and self.web is not None and not WEB_ALLOWED.get():
+        # Today's search limit used up: a free fallback (Wikipedia) still searches; without
+        # one, the web step is skipped.
+        paid = WEB_ALLOWED.get()
+        free = bool(getattr(self.web, "free_fallback", False))
+        if "web" in plan.tools and self.web is not None and not paid and not free:
             problems.append(WEB_PAUSED)
             trace.add(
                 Step(
@@ -210,10 +214,13 @@ class Executor:
                     self.cfg.routing.web.max_results,
                     recent_window=recent or None,
                     on_call=count_search,
+                    **({} if paid else {"paid": False}),
                 )
                 trace.memo[memo_key] = res
                 self._web_blocks(res, blocks, sources)
                 detail = {"results": len(res), "recent_window": recent or None}
+                if res:
+                    detail["provider"] = getattr(res[0], "source", "tavily")
                 if not res:
                     problems.append("web search found nothing")
             except Exception as e:  # e.g. the search quota is used up
@@ -246,6 +253,7 @@ class Executor:
                     "url": r.url,
                     "published": r.published,
                     "text": r.content[:400],
+                    "provider": getattr(r, "source", "tavily"),
                 }
             )
 

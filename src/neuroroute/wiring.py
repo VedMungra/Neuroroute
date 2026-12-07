@@ -16,7 +16,7 @@ from neuroroute.budget import (
     RedisTokenBucket,
     TokenBucket,
 )
-from neuroroute.cache import MemoryCache, NoCache, RedisCache, ResponseCache
+from neuroroute.cache import LAST_GOOD_PREFIX, MemoryCache, NoCache, RedisCache, ResponseCache
 from neuroroute.confidence import Calibrator, ConfidenceScorer
 from neuroroute.config import AppConfig, load_config
 from neuroroute.db.store import NullStore, Store, TraceStore
@@ -128,7 +128,9 @@ async def build(
 
     embedder = Embedder(cfg.routing.retrieval.embed_model)
     retriever = Retriever(settings.qdrant_url, cfg.routing.retrieval.collection, embedder)
-    web = web or WebSearch(settings.tavily_api_key.get_secret_value())
+    web = web or WebSearch(
+        settings.tavily_api_key.get_secret_value(), contact=settings.web_search_contact
+    )
     pinned = today or settings.answer_date
     executor = Executor(
         cfg,
@@ -152,6 +154,7 @@ async def build(
     bucket: TokenBucket | None
     daily: DailySpend | None = None
     searches: DailySpend | None = None
+    last_good: ResponseCache | None = None
     if for_eval:
         store, cache, bucket = NullStore(), NoCache(), None
         client_bucket = None
@@ -182,6 +185,16 @@ async def build(
             Resilient(RedisCache(redis, ttl), MemoryCache(ttl), "cache")
             if redis
             else MemoryCache(ttl)
+        )
+        keep = cfg.routing.cache.last_good_ttl_s
+        last_good = (
+            Resilient(
+                RedisCache(redis, keep, prefix=LAST_GOOD_PREFIX),
+                MemoryCache(keep, prefix=LAST_GOOD_PREFIX),
+                "last_good",
+            )
+            if redis
+            else MemoryCache(keep, prefix=LAST_GOOD_PREFIX)
         )
         tb = cfg.budgets.token_bucket
         local_bucket = MemoryTokenBucket(tb.capacity, tb.refill_per_s)
@@ -220,5 +233,6 @@ async def build(
         client_bucket=client_bucket,
         daily_per_client_usd=settings.daily_budget_per_client_usd,
         searches=searches,
+        last_good=last_good,
     )
     return Components(cfg, engine, gateway, retriever, store, redis, router_kind, calibrator.fitted)

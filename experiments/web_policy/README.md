@@ -16,6 +16,8 @@ rate. This study changed six things. Every number below was measured; the script
 | 4 | **Daily search limits by count:** 30 a day for everyone, 6 per visitor. Once used up, the web route is not chosen and the top rung answers without search. The dollar caps then count model calls only. | The free plan is a count (1,000 a month), not money; counting searches at $0.008 against a $0.05 visitor cap allowed six news questions a day per IP, shared by everyone behind one network. | `tests/test_web_strategy.py` |
 | 5 | **No search for arithmetic.** A calculator route escalates to the top model with the calculator, not with documents and web search. | Rung 2 added retrieval and a search to every escalated sum. | `tests/test_web_strategy.py` |
 | 6 | **No search for small talk.** "Thank you", "hi", "ok" get the smallest model once: no tools, checks or escalation. | "Thank you." reached the web route and escalated twice ($0.0017). | `tests/test_web_strategy.py` |
+| 7 | **Free fallback:** when Tavily refuses or fails (out of quota), finds nothing, has no key, or today's search limit is used up, the search goes to Wikipedia's API at no fee; after a refusal Tavily is skipped for 10 minutes. | The web route kept its accuracy only while the quota lasted; a used-up limit now costs nothing instead of losing the search. Wikipedia asks for a contact in the User-Agent: set `WEB_SEARCH_CONTACT`. | `tests/test_web.py`, `tests/test_quick_wins.py` |
+| 8 | **Web answers cached for an hour**, other answers for a day. | "Who won the latest..." should not be a day old. | `tests/test_quick_wins.py` |
 
 Tried and not adopted:
 

@@ -99,7 +99,9 @@ async def test_refused_search_is_not_billed_but_accepted_ones_are():
     respx.post(TAVILY_URL).mock(return_value=httpx.Response(432, json={"detail": "usage limit"}))
     calls = []
     try:
-        await WebSearch("k").search("who won", 4, on_call=lambda: calls.append(1))
+        await WebSearch("k", wikipedia_fallback=False).search(
+            "who won", 4, on_call=lambda: calls.append(1)
+        )
     except httpx.HTTPStatusError as e:
         assert e.response.status_code == 432
     assert calls == []  # refused: nothing to bill
@@ -107,3 +109,55 @@ async def test_refused_search_is_not_billed_but_accepted_ones_are():
     respx.post(TAVILY_URL).mock(return_value=httpx.Response(200, json={"results": [_result("ok")]}))
     await WebSearch("k").search("who won", 4, on_call=lambda: calls.append(1))
     assert calls == [1]
+
+
+WIKI = {
+    "query": {
+        "pages": [
+            {"index": 2, "title": "Second", "fullurl": "https://en.wikipedia.org/wiki/B",
+             "extract": "Second article."},
+            {"index": 1, "title": "First", "fullurl": "https://en.wikipedia.org/wiki/A",
+             "extract": "First article."},
+            {"index": 3, "title": "Empty", "fullurl": "https://en.wikipedia.org/wiki/C"},
+        ]
+    }
+}  # fmt: skip
+
+
+@respx.mock
+async def test_refused_tavily_falls_back_to_wikipedia_for_free_and_pauses():
+    from neuroroute.tools.web import WIKIPEDIA_URL
+
+    tavily = respx.post(TAVILY_URL).mock(return_value=httpx.Response(432, json={}))
+    wiki = respx.get(WIKIPEDIA_URL).mock(return_value=httpx.Response(200, json=WIKI))
+    calls, now = [], [0.0]
+    web = WebSearch("k", clock=lambda: now[0])
+    res = await web.search("who won", 4, on_call=lambda: calls.append(1))
+    assert [r.title for r in res] == ["First", "Second"]  # search order, empty extracts dropped
+    assert all(r.source == "wikipedia" for r in res) and calls == []  # free: nothing billed
+    assert "llm-router" in wiki.calls[0].request.headers["user-agent"]
+    # Refused once: Tavily is skipped for a while instead of refusing every request.
+    await web.search("who won again", 4)
+    assert tavily.call_count == 1 and wiki.call_count == 2
+    now[0] = 601.0
+    await web.search("and again", 4)
+    assert tavily.call_count == 2
+
+
+@respx.mock
+async def test_search_limit_or_no_key_goes_straight_to_wikipedia():
+    from neuroroute.tools.web import WIKIPEDIA_URL
+
+    tavily = respx.post(TAVILY_URL).mock(return_value=httpx.Response(200, json={"results": []}))
+    respx.get(WIKIPEDIA_URL).mock(return_value=httpx.Response(200, json=WIKI))
+    assert (await WebSearch("k").search("q", 4, paid=False))[0].source == "wikipedia"
+    assert (await WebSearch("").search("q", 4))[0].source == "wikipedia"
+    assert tavily.call_count == 0
+    # Tavily finds nothing: Wikipedia is tried too.
+    respx.post(TAVILY_URL).mock(return_value=httpx.Response(200, json={"results": []}))
+    assert (await WebSearch("k").search("q", 4))[0].source == "wikipedia"
+
+
+def test_wikipedia_user_agent_carries_the_configured_contact():
+    assert "(ops@example.org)" in WebSearch("k", contact="ops@example.org").user_agent
+    assert "llm-router/1.0" in WebSearch("k").user_agent

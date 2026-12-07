@@ -56,15 +56,20 @@ class FakeRetriever:
 
 
 class FakeWeb:
-    def __init__(self):
-        self.calls: list[dict] = []
+    """A billed search; with free_fallback, paid=False answers from a free source instead."""
 
-    async def search(self, query, max_results=4, recent_window=None, on_call=None):
+    def __init__(self, free_fallback: bool = False):
+        self.calls: list[dict] = []
+        self.free_fallback = free_fallback
+
+    async def search(self, query, max_results=4, recent_window=None, on_call=None, paid=True):
         from neuroroute.tools.web import WebResult
 
+        self.calls.append({"query": query, "recent_window": recent_window, "paid": paid})
+        if not paid:
+            return [WebResult("Article", "https://wiki.example", "A fact.", None, "wikipedia")]
         if on_call is not None:
             on_call()  # one billed search
-        self.calls.append({"query": query, "recent_window": recent_window})
         return [WebResult("News", "https://example.com", "Today's fact.", "2026-11-29")]
 
 

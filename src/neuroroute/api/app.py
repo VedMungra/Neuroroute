@@ -17,7 +17,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from neuroroute import __version__
-from neuroroute.api.schemas import MAX_QUERY_CHARS, AnswerRequest, AnswerResponse
+from neuroroute.api.schemas import MAX_QUERY_CHARS, AnswerRequest, AnswerResponse, clean_query
 from neuroroute.db.store import TraceStore, trace_to_dict
 from neuroroute.engine import BadRequest, RateLimited
 from neuroroute.logs import configure_logging, log
@@ -250,7 +250,7 @@ async def _read_form(
     profile = form.get("profile") or "fast"
     if not all(isinstance(v, str) for v in (q or "", mode, profile)):
         raise HTTPException(422, "query, mode and profile must be text fields")
-    query = (q or "").strip() or None
+    query = clean_query(q or "") or None
     if query and len(query) > MAX_QUERY_CHARS:
         raise HTTPException(422, f"query is longer than {MAX_QUERY_CHARS} characters")
     audio = None

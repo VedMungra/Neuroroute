@@ -1,10 +1,18 @@
 from __future__ import annotations
 
+import re
 from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
 MAX_QUERY_CHARS = 4000
+# Control characters other than tab and newlines: PostgreSQL cannot store NUL, so a question
+# with one was answered (and paid for) and then failed with a 500 when its trace was saved.
+_CONTROL = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+
+
+def clean_query(text: str) -> str:
+    return _CONTROL.sub("", text).strip()
 
 
 class AnswerRequest(BaseModel):
@@ -15,7 +23,7 @@ class AnswerRequest(BaseModel):
     @field_validator("query")
     @classmethod
     def not_blank(cls, v: str) -> str:
-        v = v.strip()
+        v = clean_query(v)
         if not v:
             raise ValueError("query is blank")
         return v

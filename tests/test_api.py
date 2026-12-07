@@ -78,3 +78,14 @@ def test_failed_requests_are_errors_not_savings(client, providers):
     m = client.get("/v1/metrics").json()
     assert m["requests"] == 1 and m["answered"] == 0 and m["errors"] == 1
     assert "cost_saved_pct" not in m
+
+
+def test_control_characters_are_dropped_before_any_model_call(client):
+    # PostgreSQL cannot store NUL: such a question used to be answered (and paid for), then
+    # fail with a 500 when its trace was saved.
+    r = client.post("/v1/answer", json={"query": "What is the capital\u0000 of France?\u0007"})
+    assert r.status_code == 200, r.text
+    assert r.json()["query"] == "What is the capital of France?"
+    assert client.post("/v1/answer", json={"query": "\u0000\u0001 "}).status_code == 422
+    form = client.post("/v1/answer", files={"query": (None, "\u0000"), "mode": (None, "auto")})
+    assert form.status_code == 400, form.text  # multipart: nothing left to answer

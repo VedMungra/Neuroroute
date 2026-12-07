@@ -25,6 +25,22 @@ const base = {
 
 const step = (kind: string, name: string) => ({ kind, name, rung: 1, cost_usd: 0, latency_ms: 0, tokens_in: 0, tokens_out: 0, detail: {} });
 
+describe("route map labels", () => {
+  it("names the live router and the cache lifetimes", () => {
+    render(<RouteMap res={null} busy={false} profile="fast" />);
+    expect(screen.getByText("Router v3")).toBeTruthy();
+    expect(screen.getByText("Redis · 24 h, web 1 h")).toBeTruthy();
+    expect(screen.getByText("documents + web")).toBeTruthy();
+  });
+
+  it("shows the tools rung 2 actually used", () => {
+    const math = { ...base, route: "small_math", escalations: 2, steps: [step("escalate", "large_math"), step("escalate", "top_math")] };
+    render(<RouteMap res={math as unknown as Answer} busy={false} profile="fast" />);
+    expect(screen.getAllByText("calculator")).toHaveLength(2); // the small+calc route and rung 2
+    expect(screen.queryByText("documents + web")).toBeNull();
+  });
+});
+
 describe("route map path", () => {
   it("follows router, route, model and check for an auto answer", () => {
     expect(pathOf(base)).toEqual(["input", "router", "small", "m20", "check", "answer"]);

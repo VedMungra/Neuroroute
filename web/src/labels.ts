@@ -11,6 +11,8 @@ const ROUTES: Record<string, string> = {
   large_math: "Large model + calculator",
   large_web: "Large model + web search",
   top_rag_web: "Claude Haiku + documents + web",
+  top_rag: "Claude Haiku + documents",
+  top_math: "Claude Haiku + calculator",
   vision: "Claude Haiku (vision)",
 };
 
@@ -32,6 +34,8 @@ const PHRASES: Record<string, string> = {
   large_math: "the large model with a calculator",
   large_web: "the large model with web search",
   top_rag_web: "Claude Haiku with documents and web search",
+  top_rag: "Claude Haiku with document search",
+  top_math: "Claude Haiku with a calculator",
   vision: "Claude Haiku reading the image",
 };
 

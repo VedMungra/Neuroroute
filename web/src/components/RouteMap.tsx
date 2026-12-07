@@ -17,17 +17,26 @@ const ROUTES: [string, string, string][] = [
   ["large_rag", "large+docs", "Qdrant"],
 ];
 
+/** Rung 2's tools for this answer: a calculator route escalates with the calculator, and
+ * without web search left today it keeps documents only. */
+function rung2Tools(res: Answer | null): string {
+  const name = res?.steps.find((s) => s.kind === "escalate" && s.name.startsWith("top"))?.name;
+  if (name === "top_math") return "calculator";
+  if (name === "top_rag") return "documents";
+  return "documents + web";
+}
+
 function layout(host: string, res: Answer | null): Record<string, Box> {
   const boxes: Record<string, Box> = {
     input: { x: 240, y: 8, w: 200, title: "Question", sub: res?.transcript ? "voice → Whisper (Groq)" : res?.route === "vision" ? "image attached" : "text, voice or image", kind: "plain" },
-    cache: { x: 30, y: 78, w: 170, title: "Cache", sub: "Redis, 24 hours", kind: "plain" },
-    router: { x: 240, y: 78, w: 200, title: "Router v2", sub: "bge-small + ExtraTrees", kind: "decide" },
+    cache: { x: 30, y: 78, w: 170, title: "Cache", sub: "Redis · 24 h, web 1 h", kind: "plain" },
+    router: { x: 240, y: 78, w: 200, title: "Router v3", sub: "bge-small + ExtraTrees", kind: "decide" },
     vision: { x: 480, y: 78, w: 170, title: "Vision", sub: "Claude Haiku 5.5", kind: "model" },
     m20: { x: 60, y: 228, w: 240, title: "gpt-oss-20b", sub: host, kind: "model" },
     m120: { x: 380, y: 228, w: 240, title: "gpt-oss-120b", sub: host, kind: "model" },
     check: { x: 160, y: 298, w: 360, title: "Confidence check", sub: "samples · verifier · calibrator", kind: "decide" },
     rung1: { x: 30, y: 368, w: 260, title: "Rung 1: gpt-oss-120b", sub: "same tool", kind: "model" },
-    rung2: { x: 390, y: 368, w: 260, title: "Rung 2: Claude Haiku 5.5", sub: "documents + web", kind: "model" },
+    rung2: { x: 390, y: 368, w: 260, title: "Rung 2: Claude Haiku 5.5", sub: rung2Tools(res), kind: "model" },
     answer: { x: 160, y: 438, w: 360, title: "Answer", sub: "trace saved", kind: "plain" },
   };
   ROUTES.forEach(([id, title, sub], i) => {

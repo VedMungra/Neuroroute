@@ -11,6 +11,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import time
+from contextvars import ContextVar
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -29,6 +30,7 @@ from neuroroute.providers.groq_provider import GroqProvider
 from neuroroute.risk import detect_risk
 from neuroroute.router.model import Router
 from neuroroute.router.policy import choose_route, is_small_talk
+from neuroroute.router.similar import SimilarQuestions
 from neuroroute.routes import WEB_ALLOWED, Attempt, Executor, Plan, plan_for_route
 from neuroroute.semantic_cache import SemanticIndex
 from neuroroute.tools.pdf import (
@@ -48,10 +50,18 @@ from neuroroute.trace import Step, Trace
 COMPLEXITY = ("easy", "moderate", "high-risk", "vision")
 
 
+# The accuracy dial: this request's level when it is not the default one (None: tau).
+LEVEL: ContextVar[str | None] = ContextVar("accuracy_level", default=None)
+
+
 def _profile_detail() -> dict[str, str]:
-    """The serving profile for a route decision step; nothing for the default one."""
-    p = PROFILE.get()
-    return {} if p == DEFAULT_PROFILE else {"profile": p}
+    """The serving profile and accuracy level for a route decision step; nothing for the
+    default ones."""
+    p, level = PROFILE.get(), LEVEL.get()
+    return {
+        **({} if p == DEFAULT_PROFILE else {"profile": p}),
+        **({"accuracy": level} if level else {}),
+    }
 
 
 # What a cached answer keeps: enough to show it again, nothing about the request that made it.
@@ -68,6 +78,7 @@ CACHED_FIELDS = (
     "sources",
     "complexity",
     "plan",
+    "similar",
 )
 
 
@@ -118,6 +129,10 @@ class AnswerResult:
     plan: list[str] = field(default_factory=list)  # rung 0 first, then the escalation ladder
     profile: str = DEFAULT_PROFILE  # serving profile (models.yaml `profiles`)
     risk: str | None = None  # high-stakes domain of a personal-advice request (risk.py)
+    accuracy: str = "balanced"  # the accuracy dial's level (routing.yaml router.levels)
+    # The practice questions closest to this one and the routes that answered each correctly
+    # (router/similar.py): what the router learned from, shown as "why this route".
+    similar: list[dict] = field(default_factory=list)
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -144,8 +159,11 @@ class Engine:
         searches: DailySpend | None = None,
         last_good: ResponseCache | None = None,
         semantic: SemanticIndex | None = None,
+        similar: SimilarQuestions | None = None,
     ):
         self.cfg = cfg
+        # "Why this route": the closest practice questions, attached to routed answers.
+        self.similar = similar
         # Reworded repeats reuse a cached answer (semantic_cache.py); None: exact repeats only.
         self.semantic = semantic
         # Stale-if-error: the last confident answer per question, served only when every
@@ -190,6 +208,17 @@ class Engine:
     @property
     def modes(self) -> list[str]:
         return ["auto", "fixed", *self.cfg.route_names]
+
+    @property
+    def levels(self) -> dict[str, float]:
+        """The accuracy dial: level name -> confidence bar. The default level is tau."""
+        rc = self.cfg.routing.router
+        return {**rc.levels, rc.default_level: self.tau}
+
+    @property
+    def current_tau(self) -> float:
+        level = LEVEL.get()
+        return self.tau if level is None else self.levels[level]
 
     async def _check_daily(self, client: str | None = None) -> None:
         if self.daily is None:
@@ -244,19 +273,28 @@ class Engine:
         session: str | None = None,
         profile: str = DEFAULT_PROFILE,
         pdf: bytes | None = None,
+        accuracy: str | None = None,
     ) -> AnswerResult:
         """Answer one request. `profile` picks the endpoints that serve the tiers ("economy":
-        the same models on a cheaper, slower provider); routing and checks are the same."""
+        the same models on a cheaper, slower provider); routing and checks are the same.
+        `accuracy` picks the router's confidence bar (the accuracy dial; default: tau)."""
         if profile not in self.profiles:
             raise BadRequest(f"profile must be one of {self.profiles}")
+        default = self.cfg.routing.router.default_level
+        level = accuracy or default
+        if level not in self.levels:
+            raise BadRequest(f"accuracy must be one of {list(self.levels)}")
         token = PROFILE.set(profile)
+        level_token = LEVEL.set(None if level == default else level)
         try:
             res = await self._answer(
                 query, mode, audio, filename, image, image_type, client, session, pdf
             )
         finally:
             PROFILE.reset(token)
+            LEVEL.reset(level_token)
         res.profile = profile
+        res.accuracy = level
         # Flag high-stakes requests in every mode (and from the cache), so the dashboard can
         # say "general information, not professional advice"; auto mode also routes on it.
         if res.risk is None and query and self.cfg.routing.risk.enabled:
@@ -339,7 +377,7 @@ class Engine:
         cache_key = query if image is None else f"{query} image {image_digest(image)}"
         if pdf is not None:
             cache_key = f"{query} pdf {image_digest(pdf)}"
-        cache_mode = mode if PROFILE.get() == DEFAULT_PROFILE else f"{mode}@{PROFILE.get()}"
+        cache_mode = self._cache_mode(mode, PROFILE.get(), LEVEL.get())
         cached = await self.cache.get(cache_key, cache_mode)
         reason = "response cache hit"
         if cached is None and image is None and pdf is None and self.semantic is not None:
@@ -391,6 +429,8 @@ class Engine:
                 res = await self._document(query, pdf, trace)
             else:
                 res = await self._route_and_answer(query, mode, trace, audio is not None)
+                if self.similar is not None and res.router_probs:
+                    res.similar = await self._similar(query)
         except AllProvidersFailed as e:
             await self._spend(trace, client)
             log.error("all_providers_failed", trace_id=trace.id, error=str(e))
@@ -436,12 +476,32 @@ class Engine:
     async def forget(self, query: str, mode: str, profile: str = DEFAULT_PROFILE) -> bool:
         """Drop a cached answer (and its last-good copy) the asker marked wrong. Image answers
         are cached under the image's content hash, which traces do not keep: not dropped."""
-        cache_mode = mode if profile == DEFAULT_PROFILE else f"{mode}@{profile}"
-        dropped = await self.cache.delete(query, cache_mode)
-        kept = await self.last_good.delete(query, cache_mode)
-        if self.semantic is not None:
-            self.semantic.remove(query, cache_mode)
-        return bool(dropped or kept)
+        default = self.cfg.routing.router.default_level
+        found = False
+        # A wrong answer is dropped at every accuracy level: the asker saw one of them.
+        for level in [None, *(lv for lv in self.levels if lv != default)]:
+            cache_mode = self._cache_mode(mode, profile, level)
+            dropped = await self.cache.delete(query, cache_mode)
+            kept = await self.last_good.delete(query, cache_mode)
+            if self.semantic is not None:
+                self.semantic.remove(query, cache_mode)
+            found = found or bool(dropped or kept)
+        return found
+
+    async def _similar(self, query: str) -> list[dict]:
+        """The closest practice questions; an explanation only, so a failure costs nothing."""
+        try:
+            return await asyncio.to_thread(self.similar.nearest, query)  # type: ignore[union-attr]
+        except Exception as e:
+            log.warning("similar_questions_failed", error=str(e))
+            return []
+
+    @staticmethod
+    def _cache_mode(mode: str, profile: str, level: str | None) -> str:
+        """The cache's mode key: each serving profile and, in auto mode, each accuracy level
+        has its own entries (their routes, costs and latencies are their own)."""
+        key = mode if profile == DEFAULT_PROFILE else f"{mode}@{profile}"
+        return f"{key}~{level}" if level and mode == "auto" else key
 
     def _last_good_result(
         self, stale: dict[str, Any], trace: Trace, transcript: str | None
@@ -577,7 +637,7 @@ class Engine:
         return self._result(trace, query, "auto", route, route, None, attempt, 0, why, **extra)
 
     def _complexity(self, route: str, p: float) -> str:
-        if p < self.tau:
+        if p < self.current_tau:
             return "high-risk"
         spec = self.cfg.routing.routes[route]
         return "easy" if spec.tier == "small" and spec.tool in ("none", "math") else "moderate"
@@ -619,7 +679,7 @@ class Engine:
         route, why = choose_route(
             probs,
             self.cfg.route_names,
-            self.tau,
+            self.current_tau,
             costs=self.route_costs,
             tie=self.cfg.routing.router.tie,
             blocked=no_web + no_small,
@@ -653,7 +713,7 @@ class Engine:
                     "route": route,
                     "reason": why,
                     "probs": probs,
-                    "tau": self.tau,
+                    "tau": self.current_tau,
                     **extra,
                     **_profile_detail(),
                 },

@@ -21,6 +21,34 @@ const ROUTES: Record<string, string> = {
 
 export const routeName = (id: string | null | undefined) => (id ? (ROUTES[id] ?? id) : "–");
 
+const SHORT: Record<string, string> = {
+  small: "small",
+  small_math: "small + calc",
+  small_rag: "small + docs",
+  small_web: "small + web",
+  large: "large",
+  large_rag: "large + docs",
+};
+
+/** A route in a few characters, for chips: "small + web". */
+export const routeShort = (id: string) => SHORT[id] ?? id;
+
+/** The accuracy dial. Numbers: router only, 358 held-out questions (experiments/accuracy_dial). */
+export const LEVEL_LABELS: Record<string, string> = {
+  cheapest: "Cheapest",
+  balanced: "Balanced",
+  careful: "Careful",
+};
+
+export const LEVEL_HELP: Record<string, string> = {
+  cheapest: "Bar 0.60: 84.4% right on held-out questions (fixed pipeline 84.9%) at 72% lower model cost.",
+  balanced: "Bar 0.80 (default): 88.5% right on held-out questions at 48% lower model cost.",
+  careful: "Bar 0.90: 88.8% right on held-out questions at 37% lower model cost; little gain over Balanced.",
+};
+
+export const levelLabel = (l: string) => LEVEL_LABELS[l] ?? l;
+export const levelHelp = (l: string) => LEVEL_HELP[l] ?? "";
+
 /** Routes cheapest first, then the escalation rungs. */
 export const routeOrder = (id: string) => {
   const i = Object.keys(ROUTES).indexOf(id);

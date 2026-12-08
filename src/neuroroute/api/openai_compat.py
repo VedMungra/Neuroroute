@@ -6,7 +6,9 @@
 
 POST /v1/chat/completions and GET /v1/models. The model name picks the serving profile:
 `neuroroute` and `neuroroute-fast` (Groq), `neuroroute-economy` (DeepInfra, cheaper, slower).
-Any other name gets the default, so clients with a hard-coded model keep working. NeuroRoute
+Any other name gets the default, so clients with a hard-coded model keep working. An extra
+body field `accuracy` (cheapest, balanced or careful; `extra_body` in the OpenAI SDK) sets the
+accuracy dial. NeuroRoute
 chooses the models and tools itself, so sampling options (temperature, max_tokens, ...) are
 accepted and ignored, and tool calling or n > 1 is refused. It answers one question: the last
 user message, with an optional image (a base64 data URL) or recording (input_audio). Streaming
@@ -184,6 +186,7 @@ def _details(res, earlier_turns_ignored: bool) -> dict[str, Any]:
         "route": res.route,
         "final_route": res.final_route,
         "profile": res.profile,
+        "accuracy": res.accuracy,
         "cost_usd": res.cost_usd,
         "latency_ms": round(res.latency_ms, 1),
         "confidence": res.confidence,
@@ -237,6 +240,9 @@ def make_router(
             raise OpenAIError(400, "n must be 1")
         engine = components(request).engine
         profile, model = profile_for(body.get("model"), engine.profiles)
+        accuracy = body.get("accuracy")
+        if accuracy is not None and not isinstance(accuracy, str):
+            raise OpenAIError(400, "accuracy must be a string")
         q = parse_messages(body.get("messages"))
         try:
             res = await engine.answer(
@@ -250,6 +256,7 @@ def make_router(
                 client=client_id(request),
                 session=request.state.session,
                 profile=profile,
+                accuracy=accuracy,
             )
         except BadRequest as e:
             raise OpenAIError(400, str(e)) from e

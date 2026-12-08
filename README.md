@@ -6,9 +6,34 @@ escalates only when it needs to, within a budget.**
 
 Built solo for SNH'26 Track 1 (AI), challenge SNH-AI-02.
 
+**Live demo:** <https://54-66-76-20.sslip.io> (no sign-in) · **API docs:**
+<https://54-66-76-20.sslip.io/docs> · **OpenAI-compatible endpoint:**
+`https://54-66-76-20.sslip.io/v1` · **Submission write-up:** [docs/submission.md](docs/submission.md)
+
 It works like a hospital: triage (the router) sends you to the right department (a route), a
 second opinion (the verifier) checks the answer, a referral (escalation) sends hard cases to a
 specialist (a stronger model), and billing (the budget) stops over-treatment.
+
+**Who it is for:** teams that run an AI feature and pay per token (a support chatbot, an
+internal assistant, a search box). An app that already calls OpenAI changes one base URL.
+
+## What is different
+
+Routers such as RouteLLM pick one of two models. NeuroRoute:
+
+- **Routes over model-and-tool paths, not just models:** six routes (small or large model,
+  alone or with a calculator, document retrieval or web search), ranked by what each really
+  costs, the web search fee included.
+- **Learns from every option tried on every question:** each practice question was answered
+  by every route (the oracle run), so the router learns which paths succeed, not which model
+  "wins" a preference vote.
+- **Checks its own answers and escalates only when unsure,** with a calibrated confidence and
+  a per-request budget, and says why: each answer shows the closest practice questions it
+  learned from and which routes got them right ("why this route").
+- **Lets each request choose the trade-off:** an accuracy dial (cheapest, balanced, careful)
+  whose cost and accuracy are measured, not guessed.
+- **Reports honestly:** a held-out split frozen before testing, significance tests, ablations,
+  and the cases where it does not win stated next to the headline.
 
 ## Results
 
@@ -66,6 +91,23 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   the router's embedding model, both free) go to the small model; an unsure answer climbs to
   the large model and Claude Haiku with the same passages. Sources show the page numbers. A
   scanned PDF without a text layer is refused with that reason.
+- **Why this route:** every routed answer shows the 3 closest of the router's 1,150 practice
+  questions and which of the 6 routes answered each correctly in the oracle run, so a
+  decision can be checked against the evidence it came from. Free: one cached embedding and
+  a dot product (`router/similar.py`, built by `scripts/build_similar.py`). The router itself
+  is ExtraTrees, so this is an explanation by example, not its exact computation.
+- **The accuracy dial:** each request can ask for `cheapest`, `balanced` (default) or
+  `careful`, the confidence the router needs before taking a cheaper route. Router only, on
+  358 held-out questions ([experiments/accuracy_dial](experiments/accuracy_dial/curve.py)):
+  cheapest 84.4% right at 72% lower model cost than the fixed pipeline (84.9%); balanced
+  88.5% at 48% lower; careful 88.8% at 37% lower. Past 0.80 more caution buys almost nothing,
+  which is why balanced is the default.
+- **What it saves at scale:** $222 against $360 of model cost per million questions at
+  today's prices (end to end). The same routing decisions re-priced with a pricier large
+  model save more, because the router keeps 59% of questions off it: 60% lower at 5× the
+  price, 62% at 10× (router only, model tokens;
+  [experiments/pricing](experiments/pricing/reprice.py)). Accuracy was measured only with
+  today's models. The Benchmark page has a calculator for any monthly volume.
 
 ### First benchmark (router v1, 2 December)
 
@@ -160,10 +202,11 @@ Escalation: rung 1 is the same tool on the large model; rung 2 is Claude Haiku 5
 provider) with retrieval and web context together. Audio is an input step: Whisper transcribes
 it, then routing continues as text. An image goes to the `vision` route in one call, followed
 by the free answer check; it has no fallback, because the other models cannot read images. Every model call goes through a gateway with retries, a
-circuit breaker per model and a fallback to another model when one is down (small and large
-fall back to Claude Haiku, Claude Haiku to the large model). All model tiers are currently
-reached through OpenRouter, so an OpenRouter outage stops answers; a second provider (for
-example a Groq key for the small and large models) is a change in `config/models.yaml`.
+circuit breaker per model and a chain of fallbacks when one is down. Small and large are
+called through OpenRouter; if OpenRouter fails, the same model answers from Groq's own API
+(`small_direct`, `large_direct`), and only then Claude Haiku. Claude Haiku falls back to the
+large model, then to the large model on Groq. So an OpenRouter outage no longer stops text
+answers (tested in `tests/test_gateway.py`); images still need Claude Haiku.
 
 More: [docs/architecture.md](docs/architecture.md) ·
 [docs/design-decisions.md](docs/design-decisions.md) ·
@@ -220,8 +263,15 @@ docker compose up -d --build  # API, Redis, Qdrant, Postgres, dashboard behind C
 - Dashboard: <https://localhost> (Caddy's local certificate) · API: <http://localhost:8000/docs>
 - The frozen router and calibrator are in `models/` (hashes in `models/frozen.sha256`);
   without them the API falls back to a rule-based router.
-- Public server: [deploy/azure.md](deploy/azure.md) (one Ubuntu VM, only Caddy exposed, and a
-  daily spending cap set with `DAILY_BUDGET_USD`).
+- Public server: the live demo runs on one AWS EC2 Ubuntu server (2 vCPU, 8 GB). The guide in
+  [deploy/azure.md](deploy/azure.md) was written for Azure; `deploy/setup.sh` and
+  `deploy/up.sh` work on any Ubuntu VM (only Caddy exposed, and a daily spending cap set with
+  `DAILY_BUDGET_USD`).
+- Scaling out: the API keeps no state of its own. Rate limits, circuit breakers, spending caps
+  and the answer cache live in Redis, traces in Postgres, documents in Qdrant, so more API
+  replicas share them; each replica keeps its own semantic cache index (a miss costs one
+  normal answer). If Redis stops, each replica carries on from memory and rejoins when it
+  returns.
 
 ```bash
 curl -s localhost:8000/v1/answer -H 'content-type: application/json' \
@@ -392,7 +442,7 @@ build on every push, with actions pinned to commit SHAs.
 
 | Item | Use | Licence or terms |
 | --- | --- | --- |
-| openai/gpt-oss-20b, openai/gpt-oss-120b via Groq | Small and large rungs | Apache 2.0 weights; Groq API terms |
+| openai/gpt-oss-20b, openai/gpt-oss-120b via Groq | Small and large rungs (through OpenRouter's Groq endpoint), and Groq's own API as the backup when OpenRouter fails | Apache 2.0 weights; Groq and OpenRouter API terms |
 | openai/gpt-oss-20b, openai/gpt-oss-120b via DeepInfra (bf16, through OpenRouter) | Economy serving profile | Apache 2.0 weights; OpenRouter and DeepInfra terms |
 | anthropic/claude-haiku-5.5 via OpenRouter | Top rung, verifier, vision route, fallback | OpenRouter and Anthropic terms |
 | Tavily Search API | Web search route | Tavily terms; free plan 1,000 searches a month |

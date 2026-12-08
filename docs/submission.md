@@ -73,6 +73,17 @@ NeuroRoute designs a computational path for each input:
   the cache and becomes a training label; the router is retrained and replaced only if it does
   no worse on held-out questions.
 - **Ablations:** what each part contributes, measured by switching one off at a time.
+- **"Why this route":** each answer shows the 3 closest of the router's 1,150 practice
+  questions and which of the six routes got each right, so every decision can be checked
+  against the evidence it learned from. Free: no model call.
+- **An accuracy dial:** Cheapest, Balanced or Careful per request (also in the OpenAI
+  endpoint), with each setting's accuracy and cost measured on 358 held-out questions:
+  cheapest matches the fixed pipeline's accuracy (84.4% against 84.9%) at 72% lower model cost.
+- **Savings at scale:** a calculator on the Benchmark page turns the measured costs into a
+  monthly bill for any volume, and shows the saving growing to 62% with a large model 10× the
+  price.
+- **No single provider to lose:** if OpenRouter fails, the small and large models answer from
+  Groq's own API before any other model is tried.
 - Cost and latency on every step of every request: tokens, model cost, web search fees,
   milliseconds. A live Metrics page and a Benchmark page.
 - Reliability: retries, a circuit breaker per model, fallback to another model tier (chaos test:
@@ -189,7 +200,10 @@ decision is traced and shown on the dashboard."
 | How do images, audio and PDFs work? | Audio is transcribed and then routed as text. An image goes to the vision route by rule, since the router was trained on text. A PDF's text is read on the server, the four most relevant passages go to the small model, and an unsure answer climbs to stronger models with the same passages. |
 | What about medical or legal questions? | A rule spots personal medical, legal, financial and security advice: those skip the small model, get the full check and a higher bar, and say they are not professional advice. It caught 14 of 14 on a small hand-written set with no false alarms on 14 look-alikes; real-world recall will be lower. |
 | How does feedback improve it? | A "Wrong" click removes the answer from the cache and stores a label. Retraining uses those labels and keeps the new router only if held-out accuracy is no lower and cost no more than 5% higher. |
-| What if a provider goes down? | If a model fails, its circuit breaker opens and another model tier answers; the chaos test answered 5 of 5 with the large model blocked. All tiers currently go through OpenRouter, so an OpenRouter outage would stop answers: a second provider (a Groq key) is the next step. |
+| What if a provider goes down? | If a model fails, its circuit breaker opens and the next tier in its fallback chain answers; the chaos test answered 5 of 5 with the large model blocked. Small and large go through OpenRouter, and if OpenRouter fails the same model answers from Groq's own API before any other model is tried, so an OpenRouter outage does not stop text answers. |
+| Isn't this just RouteLLM? | RouteLLM picks one of two models. NeuroRoute picks among six model-and-tool paths by their real cost (search fees included), learned from an oracle run where every practice question went through every path; it then checks the answer and escalates only when unsure, shows the closest practice questions behind each decision, and lets each request choose the trade-off. |
+| The saving is a fraction of a cent. So what? | Per million questions: $222 against $360 of model cost. With a pricier large model, the same decisions save more (62% at 10× the price, router only), because 59% of questions never reach it. The Benchmark page has a calculator. |
+| Why is "careful" barely better than "balanced"? | Measured, not assumed: past a bar of 0.80 more caution buys almost nothing on the held-out questions (88.5% to 88.8%) and costs more, which is why balanced is the default. |
 | What if Redis goes down? | Answers continue from in-memory state on each server and switch back when Redis returns; tested by freezing the real Redis. |
 | How do you stop runaway cost? | $0.01 and 20 seconds per question, a daily cap that serves only cached answers once reached, and a shared rate limit. |
 | How fast is it? | About 0.6 s median; every call crosses the network, and cached answers return in milliseconds. p95 latency showed no clear change against the fixed pipeline. |

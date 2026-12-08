@@ -76,9 +76,13 @@ async def test_economy_falls_back_when_its_endpoint_is_down(cfg, gateway, provid
         return "Answer: Paris"
 
     providers["openrouter"].script = script
+    providers["groq"].script = lambda m, msgs, system, t: "Answer: Paris"
     res = await make_engine(cfg, gateway).answer("Capital of France?", "auto", profile="economy")
     assert res.answer == "Paris" and res.fallback
     assert any(s["kind"] == "fallback" for s in res.steps)
+    # The same model on Groq's own API answered first, before another model family.
+    served = [s for s in res.steps if s["detail"].get("fallback_from") == "small"]
+    assert served and served[0]["provider"] == "groq"
 
 
 def test_one_breaker_per_served_endpoint():

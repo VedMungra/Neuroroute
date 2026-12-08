@@ -138,3 +138,45 @@ async def test_replay_makes_reruns_free(cfg, providers, tmp_path):
     assert b.replayed and b.text == a.text and b.latency_ms == a.latency_ms
     await gw.complete("small", MSG, temperature=0.0, sample_idx=1)
     assert len(providers["groq"].calls) == 2
+
+
+async def test_an_openrouter_outage_is_served_by_the_same_model_on_groq(providers):
+    """Live config: small and large go through OpenRouter; when it is down, the same model on
+    Groq's own API answers, before any other model family."""
+    from neuroroute.config import load_config
+    from tests.conftest import ROOT
+
+    live = load_config(ROOT / "config")
+    providers["openrouter"].fail_with = ProviderError(
+        "502", provider="openrouter", retryable=False, status=502
+    )
+    providers["openrouter"].fail_times = -1
+    gw = Gateway(live, providers, attempts=1, backoff_initial=0)
+    for tier in ("small", "large"):
+        trace = Trace("q", "auto")
+        c = await gw.complete(tier, MSG, trace=trace)
+        assert c.provider == "groq" and c.model == live.models.models[tier].id
+        assert [s.kind for s in trace.steps] == ["fallback", "route"]
+        assert trace.steps[-1].detail == {"tier": f"{tier}_direct", "fallback_from": tier}
+
+
+async def test_a_fallback_on_an_endpoint_already_tried_is_skipped(cfg, providers):
+    """Test config: small is already Groq direct, so small_direct is the same endpoint and the
+    chain goes on to another model family."""
+    providers["groq"].fail_with = ProviderError("down", provider="groq", retryable=False)
+    providers["groq"].fail_times = -1
+    trace = Trace("q", "auto")
+    c = await Gateway(cfg, providers, attempts=1).complete("small", MSG, trace=trace)
+    assert c.provider == "openrouter"
+    assert len(providers["groq"].calls) == 1  # small tried once, small_direct skipped
+
+
+def test_a_single_fallback_name_is_a_one_item_chain():
+    from neuroroute.config import ModelsFile
+
+    m = {"provider": "groq", "id": "x", "price_in": 0.1, "price_out": 0.1}
+    f = ModelsFile(
+        models={"small": m, "large": m, "top": m, "verifier": m},
+        fallbacks={"small": "top", "large": ["top", "small"]},
+    )
+    assert f.fallbacks == {"small": ["top"], "large": ["top", "small"]}

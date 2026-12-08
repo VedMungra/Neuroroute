@@ -11,9 +11,145 @@ import {
   YAxis,
 } from "recharts";
 import { ApiError, api, ms, pct } from "../api";
-import { routeName, routeOrder } from "../labels";
-import type { Benchmark } from "../types";
+import { levelLabel, routeName, routeOrder } from "../labels";
+import type { AccuracyDial, Benchmark, LiveRouter, Pricing } from "../types";
 import { TOOLTIP } from "../chartTheme";
+
+const VOLUMES: [number, string][] = [
+  [100_000, "100k"],
+  [1_000_000, "1M"],
+  [10_000_000, "10M"],
+];
+const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString("en-US")}` : `$${x.toFixed(2)}`);
+
+/** Monthly cost at a chosen volume, from the measured per-question costs, and what the same
+ * routing decisions would save with a pricier large model (experiments/pricing). */
+export function SavingsCard({ l, p, fee }: { l: LiveRouter; p?: Pricing; fee: number }) {
+  const [volume, setVolume] = useState(1_000_000);
+  const [mult, setMult] = useState(10);
+  const a = l.all;
+  const nr = a.cost_usd * volume;
+  const fx = a.fixed_cost_usd * volume;
+  const searches = a.web_share * volume;
+  const row = p?.curve.find((c) => c.large_price_x === mult);
+  return (
+    <div className="card space-y-3" data-testid="savings">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="text-base font-semibold">What would you save?</h3>
+        <div className="flex items-center gap-1.5" role="group" aria-label="Questions a month">
+          <span className="text-xs text-slate-500">Questions a month:</span>
+          {VOLUMES.map(([v, label]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={volume === v}
+              className={`chip ${volume === v ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+              onClick={() => setVolume(v)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div>
+          <div className="text-xs text-slate-500">Fixed pipeline (always the large model)</div>
+          <div className="text-xl font-bold tabular-nums">{money(fx)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">NeuroRoute</div>
+          <div className="text-xl font-bold tabular-nums text-blue-900">{money(nr)}</div>
+        </div>
+        <div>
+          <div className="text-xs text-slate-500">Saved every month</div>
+          <div className="text-xl font-bold tabular-nums text-emerald-700" data-testid="saved">
+            {money(fx - nr)} <span className="text-sm font-medium">({a.cost_saving.saving_pct.toFixed(0)}%)</span>
+          </div>
+        </div>
+      </div>
+      <p className="text-xs text-slate-500">
+        Model tokens at today&apos;s prices, measured end to end on {a.n} held-out questions ({pct(a.accuracy, 1)} vs{" "}
+        {pct(a.fixed_accuracy, 1)} accurate). Web search is extra: about {Math.round(searches).toLocaleString("en-US")}{" "}
+        searches ({pct(a.web_share, 1)} of questions), free up to 1,000 a month, then ${fee.toFixed(3)} each (
+        {money(Math.max(0, searches - 1000) * fee)}). They buy the news answers the fixed pipeline cannot give.
+      </p>
+      {p && row && (
+        <div className="border-t border-slate-200 pt-3" data-testid="pricier">
+          <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Large model price">
+            <span className="text-sm font-medium">With a pricier large model:</span>
+            {p.curve
+              .filter((c) => [1, 5, 10, 20].includes(c.large_price_x))
+              .map((c) => (
+                <button
+                  key={c.large_price_x}
+                  type="button"
+                  aria-pressed={mult === c.large_price_x}
+                  className={`chip ${mult === c.large_price_x ? "bg-blue-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                  onClick={() => setMult(c.large_price_x)}
+                >
+                  {c.large_price_x === 1 ? "today's price" : `${c.large_price_x}× the price`}
+                </button>
+              ))}
+          </div>
+          <p className="mt-2 text-sm">
+            The same routing decisions save <b className="text-emerald-700">{pct(row.saving, 0)}</b>:{" "}
+            {money(row.neuroroute_usd * volume)} instead of {money(row.fixed_usd * volume)} a month. The more the large model
+            costs, the more each question kept on the small model is worth.
+          </p>
+          <p className="text-xs text-slate-500">
+            Router only (one answer per question), {p.n} held-out questions, model tokens re-priced. Accuracy was measured
+            only with today&apos;s models ({p.large_model}); another large model would answer differently.
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** The accuracy dial: each bar's measured accuracy and cost (experiments/accuracy_dial). */
+export function AccuracyDialCard({ d }: { d: AccuracyDial }) {
+  const named = Object.fromEntries(Object.entries(d.levels).map(([k, v]) => [v.toFixed(2), k]));
+  return (
+    <div className="card space-y-2" data-testid="accuracy-dial">
+      <h3 className="text-base font-semibold">The accuracy dial: you choose the trade-off</h3>
+      <p className="text-sm text-slate-600">
+        Each request can ask for Cheapest, Balanced or Careful: the confidence the router needs before it takes a cheaper
+        route. Measured on {d.n} held-out questions; the fixed pipeline scores {pct(d.fixed.accuracy, 1)}.
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+              <th className="py-1 pr-3">Setting</th>
+              <th className="py-1 pr-3 text-right">Bar</th>
+              <th className="py-1 pr-3 text-right">Accuracy</th>
+              <th className="py-1 pr-3 text-right">Lower model cost</th>
+              <th className="py-1 text-right">Small model</th>
+            </tr>
+          </thead>
+          <tbody>
+            {d.curve.map((c) => {
+              const level = named[c.tau.toFixed(2)];
+              return (
+                <tr key={c.tau} className={`border-t border-slate-200 ${level ? "font-semibold" : "text-slate-500"}`}>
+                  <td className="py-1 pr-3">{level ? levelLabel(level) : ""}</td>
+                  <td className="py-1 pr-3 text-right tabular-nums">{c.tau.toFixed(2)}</td>
+                  <td className="py-1 pr-3 text-right tabular-nums">{pct(c.accuracy, 1)}</td>
+                  <td className="py-1 pr-3 text-right tabular-nums">{pct(c.saving_vs_fixed, 0)}</td>
+                  <td className="py-1 text-right tabular-nums">{pct(c.small_share, 0)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-slate-500">
+        Router only (one answer, no checks or escalation), so the numbers differ a little from the end-to-end headline.
+        Past 0.80, more caution costs more and buys almost nothing on these questions; that is why Balanced is the default.
+      </p>
+    </div>
+  );
+}
 
 const LABELS: Record<string, string> = {
   always_small: "Always small",
@@ -189,6 +325,10 @@ export default function BenchmarkPage() {
         </p>
       </div>
       {b.live_router && <LiveRouterCard l={b.live_router} />}
+      {b.live_router && (
+        <SavingsCard l={b.live_router} p={b.pricing} fee={b.breakdown?.web_search?.usd_per_search ?? 0.008} />
+      )}
+      {b.accuracy_dial && <AccuracyDialCard d={b.accuracy_dial} />}
       {b.live_router && (
         <h2 className="pt-2 text-base font-semibold">
           First benchmark: router v1, {b.date}, {b.n_test} questions

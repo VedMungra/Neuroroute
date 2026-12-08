@@ -1,0 +1,45 @@
+{
+  "n": 358,
+  "basis": "router v3, tau 0.80, router only (rung 0); model tokens re-priced",
+  "small_model": "openai/gpt-oss-20b",
+  "large_model": "openai/gpt-oss-120b",
+  "large_share": 0.4106145251396648,
+  "curve": [
+    {
+      "large_price_x": 1,
+      "neuroroute_usd": 0.00018990527932960893,
+      "fixed_usd": 0.0003685064804469274,
+      "saving": 0.4846623074327203
+    },
+    {
+      "large_price_x": 2,
+      "neuroroute_usd": 0.00032539393854748603,
+      "fixed_usd": 0.0007370129608938548,
+      "saving": 0.5584963144300124
+    },
+    {
+      "large_price_x": 5,
+      "neuroroute_usd": 0.0007318599162011173,
+      "fixed_usd": 0.0018425324022346371,
+      "saving": 0.6027967186283877
+    },
+    {
+      "large_price_x": 10,
+      "neuroroute_usd": 0.0014093032122905029,
+      "fixed_usd": 0.0036850648044692742,
+      "saving": 0.6175635200278461
+    },
+    {
+      "large_price_x": 20,
+      "neuroroute_usd": 0.002764189804469274,
+      "fixed_usd": 0.0073701296089385485,
+      "saving": 0.6249469207275753
+    },
+    {
+      "large_price_x": 50,
+      "neuroroute_usd": 0.006828849581005586,
+      "fixed_usd": 0.018425324022346368,
+      "saving": 0.6293769611474128
+    }
+  ]
+}

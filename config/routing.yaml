@@ -24,6 +24,16 @@ router:
   path: models/router_v3.joblib
   tau: 0.80            # minimum predicted success for the cheapest route
   tie: 0.0             # no route reaches tau: the best one (a margin did not pay, web_policy)
+  # The accuracy dial, chosen per request (`accuracy` in the API). Router only, on 358
+  # held-out questions (experiments/accuracy_dial): cheapest 84.4% at 72% lower model cost
+  # than the fixed pipeline (84.9%); balanced (tau) 88.5% at 48% lower; careful 88.8% at 37%.
+  levels:
+    cheapest: 0.60
+    careful: 0.90
+  default_level: balanced
+  # "Why this route": the 3 closest of router v3's 1,150 practice questions and the routes
+  # that answered each correctly (scripts/build_similar.py). Free: one cached embedding.
+  similar_path: models/similar_v1.npz
 
 confidence:
   calibrator_path: models/calibrator_v1.joblib

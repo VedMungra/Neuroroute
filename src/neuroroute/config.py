@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 Tier = Literal["small", "large", "top", "verifier"]
 Tool = Literal["none", "math", "rag", "web"]
@@ -39,20 +39,28 @@ DEFAULT_PROFILE = "fast"
 class ModelsFile(BaseModel):
     models: dict[str, ModelConfig]
     audio: AudioConfig = AudioConfig()
-    fallbacks: dict[str, str] = Field(default_factory=dict)
+    # Tier -> the tiers that serve it, in order, when its endpoint fails (a single name is
+    # a one-item chain). An entry served by an endpoint already tried is skipped.
+    fallbacks: dict[str, list[str]] = Field(default_factory=dict)
     # Serving profiles: per request, a tier can be swapped for another (economy: small ->
     # small_economy, the same model on a cheaper, slower provider). Routing, tools and
     # fallbacks are unchanged; only the endpoint that serves the tier differs.
     profiles: dict[str, dict[str, str]] = Field(default_factory=dict)
+
+    @field_validator("fallbacks", mode="before")
+    @classmethod
+    def _chains(cls, v):
+        return {k: [d] if isinstance(d, str) else d for k, d in (v or {}).items()}
 
     @model_validator(mode="after")
     def _check(self) -> ModelsFile:
         for tier in ("small", "large", "top", "verifier"):
             if tier not in self.models:
                 raise ValueError(f"models.yaml is missing tier '{tier}'")
-        for src, dst in self.fallbacks.items():
-            if src not in self.models or dst not in self.models:
-                raise ValueError(f"fallback {src}->{dst} names an unknown tier")
+        for src, chain in self.fallbacks.items():
+            for dst in chain:
+                if src not in self.models or dst not in self.models:
+                    raise ValueError(f"fallback {src}->{dst} names an unknown tier")
         if DEFAULT_PROFILE in self.profiles:
             raise ValueError(f"profile '{DEFAULT_PROFILE}' is the tiers as written; do not map it")
         for name, swaps in self.profiles.items():
@@ -80,6 +88,13 @@ class RouterConfig(BaseModel):
     # When no route reaches tau: among routes within `tie` of the best predicted success, the
     # cheapest. 0 = always the best.
     tie: float = 0.0
+    # The accuracy dial: named bars a request may choose instead of tau
+    # (experiments/accuracy_dial). `default_level` always means tau itself.
+    levels: dict[str, float] = Field(default_factory=dict)
+    default_level: str = "balanced"
+    # "Why this route": the router's practice questions with their per-route results
+    # (scripts/build_similar.py). None or a missing file: answers carry no similar questions.
+    similar_path: str | None = None
 
 
 class ConfidenceConfig(BaseModel):

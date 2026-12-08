@@ -293,4 +293,37 @@ describe("Playground", () => {
     await ask("What is the capital of Australia?");
     expect(await screen.findByText("Canberra")).toBeTruthy();
   });
+
+  it("sends the accuracy level and explains the route with similar practice questions", async () => {
+    const withLevels = { ...CONFIG, levels: { cheapest: 0.6, balanced: 0.8, careful: 0.9 }, default_level: "balanced" };
+    const similar = [
+      { question: "Who won the 2026 F1 title?", similarity: 0.82, kind: "current", right: ["small_web"] },
+      { question: "Who won the last World Cup?", similarity: 0.66, kind: "current", right: ["small_web", "large"] },
+    ];
+    const f = stubFetch({
+      "/v1/config": () => json(withLevels),
+      "/v1/answer": () => json({ ...ANSWER, route: "small_web", final_route: "small_web", accuracy: "careful", similar }),
+    });
+    render(<Playground />);
+    const careful = await screen.findByRole("button", { name: "Careful" });
+    fireEvent.click(careful);
+    expect(careful.getAttribute("aria-pressed")).toBe("true");
+    expect(screen.getByTestId("accuracy-help").textContent).toContain("Bar 0.90");
+    await ask("Who won the most recent F1 championship?");
+    const why = await screen.findByTestId("why-this-route");
+    const call = f.mock.calls.find(([u]) => u === "/v1/answer");
+    expect(JSON.parse(String(call?.[1]?.body)).accuracy).toBe("careful");
+    expect(why.textContent).toContain("Small model + web search got 2 of 2 right");
+    expect(screen.getAllByTestId("similar-question")[0].textContent).toContain("Who won the 2026 F1 title?");
+    expect(screen.getByText("accuracy: Careful")).toBeTruthy();
+  });
+
+  it("turns the accuracy dial off outside auto mode", async () => {
+    stubFetch({ "/v1/config": () => json({ ...CONFIG, levels: { cheapest: 0.6, balanced: 0.8 } }) });
+    render(<Playground />);
+    const cheapest = await screen.findByRole("button", { name: "Cheapest" });
+    fireEvent.change(screen.getByLabelText("Mode"), { target: { value: "small" } });
+    expect(cheapest).toHaveProperty("disabled", true);
+    expect(screen.getByTestId("accuracy-help").textContent).toContain("Applies when NeuroRoute chooses");
+  });
 });

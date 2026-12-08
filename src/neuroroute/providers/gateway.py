@@ -123,9 +123,17 @@ class Gateway:
         rung: int = 0,
     ) -> Completion:
         candidates = [tier]
-        fb = self.cfg.models.fallbacks.get(tier)
-        if fb and fb != tier and self.allow_fallback:
-            candidates.append(fb)
+        if self.allow_fallback:
+            # The chain in order, skipping any endpoint already tried: with small and large
+            # called through OpenRouter, "small_direct" is the same model on Groq's own API,
+            # so an OpenRouter outage does not stop answers; with direct calls it is the same
+            # endpoint and is skipped.
+            seen = {self.breaker_key(self.model_for(tier))}
+            for fb in self.cfg.models.fallbacks.get(tier, []):
+                key = self.breaker_key(self.model_for(fb))
+                if key not in seen:
+                    seen.add(key)
+                    candidates.append(fb)
 
         last: Exception | None = None
         profile = PROFILE.get()

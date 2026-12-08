@@ -1,8 +1,10 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 // The real file the API serves at /v1/benchmark: the page must render what the backend writes.
 import results from "../../../docs/results.json";
 import live from "../../../docs/live-router.json";
+import dial from "../../../docs/accuracy-dial.json";
+import pricing from "../../../docs/pricing.json";
 import { json, stubFetch } from "../test/setup";
 import BenchmarkPage from "./Benchmark";
 
@@ -56,5 +58,28 @@ describe("Benchmark page", () => {
     stubFetch({ "/v1/benchmark": () => json({ detail: "database down" }, 503) });
     render(<BenchmarkPage />);
     expect(await screen.findByText("database down")).toBeTruthy();
+  });
+
+  it("prices a month of questions and re-prices them with a pricier large model", async () => {
+    stubFetch({ "/v1/benchmark": () => json({ ...results, live_router: live, pricing }) });
+    render(<BenchmarkPage />);
+    const card = await screen.findByTestId("savings");
+    const saved = (live.all.fixed_cost_usd - live.all.cost_usd) * 1_000_000;
+    expect(screen.getByTestId("saved").textContent).toContain(`$${Math.round(saved).toLocaleString("en-US")}`);
+    fireEvent.click(screen.getByRole("button", { name: "10M" }));
+    expect(screen.getByTestId("saved").textContent).toContain(`$${Math.round(saved * 10).toLocaleString("en-US")}`);
+    expect(card.textContent).toContain("Web search is extra");
+    fireEvent.click(screen.getByRole("button", { name: "20× the price" }));
+    const x20 = pricing.curve.find((c) => c.large_price_x === 20)!;
+    expect(screen.getByTestId("pricier").textContent).toContain(`${(100 * x20.saving).toFixed(0)}%`);
+  });
+
+  it("shows the accuracy dial's measured curve with the three named levels", async () => {
+    stubFetch({ "/v1/benchmark": () => json({ ...results, accuracy_dial: dial }) });
+    render(<BenchmarkPage />);
+    const card = await screen.findByTestId("accuracy-dial");
+    for (const name of ["Cheapest", "Balanced", "Careful"]) expect(card.textContent).toContain(name);
+    const cheapest = dial.curve.find((c) => c.tau === 0.6)!;
+    expect(card.textContent).toContain(`${(100 * cheapest.accuracy).toFixed(1)}%`);
   });
 });

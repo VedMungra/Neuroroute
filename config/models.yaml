@@ -57,6 +57,25 @@ models:
     timeout_s: 30
     max_tokens: 1024
     effort: low
+  # The same two models on Groq's own API: the backup when OpenRouter fails, so an
+  # OpenRouter outage does not stop answers (GROQ_API_KEY, also used for audio). Groq's free
+  # tier allows 1,000 requests a day per model, enough for an outage.
+  small_direct:
+    provider: groq
+    id: openai/gpt-oss-20b
+    price_in: 0.075
+    price_out: 0.30
+    timeout_s: 20
+    max_tokens: 1024
+    extra: { reasoning_effort: low }
+  large_direct:
+    provider: groq
+    id: openai/gpt-oss-120b
+    price_in: 0.15
+    price_out: 0.60
+    timeout_s: 40
+    max_tokens: 2048
+    extra: { reasoning_effort: medium }
   # The same two models on DeepInfra's unquantized (bf16) endpoint, used by the economy
   # profile below. Measured on the 150 held-out questions (docs/scorer-and-models.md): same
   # accuracy within noise, 82% cheaper per question for router v2, 3 to 7 times slower.
@@ -94,11 +113,11 @@ audio:
   id: whisper-large-v3-turbo
   price_per_hour: 0.04
 
-# When a provider's circuit breaker is open, a tier is served by this tier instead.
-# With direct Groq calls this crosses providers (Groq <-> OpenRouter); while small and large
-# go through OpenRouter it still switches model and upstream host (Groq <-> Anthropic).
+# When a tier's endpoint fails (or its circuit breaker is open), the tiers that serve it
+# instead, in order. First the same model on Groq's own API (no OpenRouter in the path), then
+# another model family. An entry served by an endpoint already tried is skipped.
 fallbacks:
-  small: top
-  large: top
-  top: large
-  verifier: large
+  small: [small_direct, top]
+  large: [large_direct, top]
+  top: [large, large_direct]
+  verifier: [large, large_direct]

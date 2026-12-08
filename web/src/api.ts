@@ -30,17 +30,18 @@ export const api = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ trace_id: traceId, correct }),
     }),
-  answer: (query: string, mode: string, profile = "fast") =>
+  answer: (query: string, mode: string, profile = "fast", accuracy?: string) =>
     req<Answer>("/v1/answer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ query, mode, profile }),
+      body: JSON.stringify({ query, mode, profile, ...(accuracy ? { accuracy } : {}) }),
     }),
-  answerAudio: (audio: Blob, mode: string, query?: string, profile = "fast") => {
+  answerAudio: (audio: Blob, mode: string, query?: string, profile = "fast", accuracy?: string) => {
     const fd = new FormData();
     fd.append("audio", audio, "question.webm");
     fd.append("mode", mode);
     fd.append("profile", profile);
+    if (accuracy) fd.append("accuracy", accuracy);
     if (query) fd.append("query", query);
     return req<Answer>("/v1/answer", { method: "POST", body: fd });
   },

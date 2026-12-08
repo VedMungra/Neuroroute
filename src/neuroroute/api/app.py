@@ -112,7 +112,7 @@ def create_app(components: Components | None = None) -> FastAPI:
         """JSON {query, mode, profile}, or multipart with an `audio` or `image` file and optional
         `query`, `mode`, `profile`."""
         ctype = request.headers.get("content-type", "")
-        audio = image = image_type = pdf = None
+        audio = image = image_type = pdf = accuracy = None
         filename = "audio.webm"
         if ctype.startswith("multipart/form-data"):
             form = await request.form()
@@ -126,6 +126,7 @@ def create_app(components: Components | None = None) -> FastAPI:
                     image,
                     image_type,
                     pdf,
+                    accuracy,
                 ) = await _read_form(form, filename)
             finally:
                 await form.close()
@@ -135,6 +136,7 @@ def create_app(components: Components | None = None) -> FastAPI:
             except Exception as e:
                 raise HTTPException(422, f"invalid body: {e}") from e
             query, mode, profile = body.query, body.mode, body.profile
+            accuracy = body.accuracy
         try:
             res = await c(request).engine.answer(
                 query,
@@ -147,6 +149,7 @@ def create_app(components: Components | None = None) -> FastAPI:
                 client=_client_id(request),
                 session=request.state.session,
                 profile=profile,
+                accuracy=accuracy,
             )
         except BadRequest as e:
             raise HTTPException(400, str(e)) from e
@@ -250,7 +253,15 @@ def create_app(components: Components | None = None) -> FastAPI:
             raise HTTPException(404, "no benchmark yet: run `neuroroute-eval benchmark`")
         # The first benchmark measured router v1; the router now live has its own result.
         live = _load_benchmark(settings.results_path.with_name(LIVE_ROUTER))
-        return {**bench, "live_router": live} if live else bench
+        if live:
+            bench = {**bench, "live_router": live}
+        # The accuracy dial's measured curve and the same decisions at other prices
+        # (experiments/accuracy_dial, experiments/pricing): stored answers, no model calls.
+        for key, name in (("accuracy_dial", ACCURACY_DIAL), ("pricing", PRICING)):
+            extra = _load_benchmark(settings.results_path.with_name(name))
+            if extra:
+                bench = {**bench, key: extra}
+        return bench
 
     @app.get("/v1/config")
     async def config(request: Request):
@@ -260,6 +271,8 @@ def create_app(components: Components | None = None) -> FastAPI:
             "profiles": c(request).engine.profiles,
             "routes": {k: v.model_dump() for k, v in cfg.routing.routes.items()},
             "tau": c(request).engine.tau,
+            "levels": c(request).engine.levels,
+            "default_level": cfg.routing.router.default_level,
             "accept": cfg.routing.confidence.accept,
             "router": c(request).router_kind,
             "calibrated": c(request).calibrated,
@@ -295,6 +308,8 @@ def create_app(components: Components | None = None) -> FastAPI:
 SESSION_COOKIE = "nr_session"
 # The live router's held-out result, next to results.json (experiments/router_v3/summary.py).
 LIVE_ROUTER = "live-router.json"
+ACCURACY_DIAL = "accuracy-dial.json"
+PRICING = "pricing.json"
 _SESSION_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 
 
@@ -325,13 +340,18 @@ async def _redis_up(redis) -> bool:
 
 async def _read_form(
     form, filename: str
-) -> tuple[str | None, str, str, bytes | None, str, bytes | None, str | None, bytes | None]:
-    """query, mode, profile, audio bytes and filename, image bytes and type, and PDF bytes,
-    from a multipart form, with the same limits as the JSON body."""
+) -> tuple[
+    str | None, str, str, bytes | None, str, bytes | None, str | None, bytes | None, str | None
+]:
+    """query, mode, profile, audio bytes and filename, image bytes and type, PDF bytes and the
+    accuracy level, from a multipart form, with the same limits as the JSON body."""
     q, mode = form.get("query"), form.get("mode") or "auto"
     profile = form.get("profile") or "fast"
-    if not all(isinstance(v, str) for v in (q or "", mode, profile)):
-        raise HTTPException(422, "query, mode and profile must be text fields")
+    accuracy = form.get("accuracy") or None
+    if not all(isinstance(v, str) for v in (q or "", mode, profile, accuracy or "")):
+        raise HTTPException(422, "query, mode, profile and accuracy must be text fields")
+    if accuracy is not None and len(accuracy) > 32:
+        raise HTTPException(422, "accuracy is too long")
     query = clean_query(q or "") or None
     if query and len(query) > MAX_QUERY_CHARS:
         raise HTTPException(422, f"query is longer than {MAX_QUERY_CHARS} characters")
@@ -369,7 +389,7 @@ async def _read_form(
             raise HTTPException(413, "PDF is larger than 10 MB")
         if not is_pdf(pdf):  # from the bytes, not the client's claim
             raise HTTPException(415, "that file is not a PDF")
-    return query, mode, profile, audio, filename, image, image_type, pdf
+    return query, mode, profile, audio, filename, image, image_type, pdf, accuracy
 
 
 # Formats Whisper accepts; it decides by file extension.

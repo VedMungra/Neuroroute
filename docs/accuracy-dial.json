@@ -1,0 +1,85 @@
+{
+  "n": 358,
+  "held_out": [
+    "test2",
+    "fresh",
+    "easy_test"
+  ],
+  "router": "models/router_v3.joblib",
+  "note": "router only (rung 0, one answer): the live system adds checks and escalation",
+  "fixed": {
+    "accuracy": 0.8491620111731844,
+    "model_usd": 0.0003643875977653631
+  },
+  "curve": [
+    {
+      "tau": 0.5,
+      "accuracy": 0.7960893854748603,
+      "model_usd": 8.302301675977653e-05,
+      "saving_vs_fixed": 0.7721574025325725,
+      "small_share": 0.9972067039106145,
+      "search_share": 0.04189944134078212
+    },
+    {
+      "tau": 0.6,
+      "accuracy": 0.8435754189944135,
+      "model_usd": 0.0001027676815642458,
+      "saving_vs_fixed": 0.7179715166090255,
+      "small_share": 0.9608938547486033,
+      "search_share": 0.04189944134078212
+    },
+    {
+      "tau": 0.7,
+      "accuracy": 0.8575418994413407,
+      "model_usd": 0.0001243018994413408,
+      "saving_vs_fixed": 0.658874505598894,
+      "small_share": 0.8715083798882681,
+      "search_share": 0.04748603351955307
+    },
+    {
+      "tau": 0.75,
+      "accuracy": 0.8687150837988827,
+      "model_usd": 0.0001539023184357542,
+      "saving_vs_fixed": 0.5776411728072722,
+      "small_share": 0.7430167597765364,
+      "search_share": 0.055865921787709494
+    },
+    {
+      "tau": 0.8,
+      "accuracy": 0.8854748603351955,
+      "model_usd": 0.00018893276536312848,
+      "saving_vs_fixed": 0.4815060487190722,
+      "small_share": 0.5893854748603352,
+      "search_share": 0.07262569832402235
+    },
+    {
+      "tau": 0.85,
+      "accuracy": 0.888268156424581,
+      "model_usd": 0.00021321195530726254,
+      "saving_vs_fixed": 0.4148759271314326,
+      "small_share": 0.5,
+      "search_share": 0.0893854748603352
+    },
+    {
+      "tau": 0.9,
+      "accuracy": 0.888268156424581,
+      "model_usd": 0.00022815583798882683,
+      "saving_vs_fixed": 0.37386497403311403,
+      "small_share": 0.4301675977653631,
+      "search_share": 0.0893854748603352
+    },
+    {
+      "tau": 0.95,
+      "accuracy": 0.8854748603351955,
+      "model_usd": 0.00025688972067039104,
+      "saving_vs_fixed": 0.29500970327807985,
+      "small_share": 0.2681564245810056,
+      "search_share": 0.0893854748603352
+    }
+  ],
+  "levels": {
+    "cheapest": 0.6,
+    "careful": 0.9,
+    "balanced": 0.8
+  }
+}

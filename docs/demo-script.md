@@ -18,6 +18,11 @@ from take to take. A full recording with retakes costs about $0.05.
 - **Terminal:** a PowerShell window in `D:\neuroroute` for the API segment
   (`uv run python research/openai_demo.py`, run once beforehand).
 - **Economy:** DeepInfra is slower to start; ask the economy question once before recording.
+- **Accuracy dial:** start on **Balanced**. The Au question was checked offline against the
+  live router: Cheapest → small model, Balanced → small + documents, Careful → large +
+  documents. Don't ask it beforehand: a repeat comes from the cache and shows no route.
+- **Why this route?** appears on answers routed after the new version is deployed; older
+  cached answers don't have it.
 - **Sound:** no music, or royalty-free music only (the rules count copyrighted material used
   without permission as grounds for disqualification).
 
@@ -26,21 +31,22 @@ from take to take. A full recording with retakes costs about $0.05.
 | Time | On screen | What you say |
 | --- | --- | --- |
 | 0:00–0:10 | Title card: "NeuroRoute: 38% lower model cost than always using the large model, on 359 unseen questions" | "Teams building AI features, like support bots and internal assistants, usually send every question to their biggest model and pay for it, even when a small model would do." |
-| 0:10–0:25 | Playground, **How it works** panel | "NeuroRoute estimates each question, takes the cheapest model-and-tool path likely to get it right, checks the answer, and calls a stronger model only when it has to." |
-| 0:25–0:45 | Click **Math** → Ask. Point at **Answered by: Small model**, the cost, the route map lighting up | "A word problem: the router predicts the small model alone gets it right, so that is all it pays for: a fraction of a cent." |
-| 0:45–1:05 | Click **Simple fact** → Ask (small model). Then type **Who wrote The Brothers Karamazov?** → Ask; point at **Large model + documents** | "Everyday facts go to the small model too. Harder trivia is different: here it pays for the large model with documents, still cheaper than sending everything there." |
-| 1:05–1:20 | **Serving → Economy**, ask the Karamazov question again. Point at the **both serving profiles** card | "The same routing can run the same models on a cheaper host: about 80% cheaper, a few times slower. Fast is the default for people waiting." |
-| 1:20–1:35 | Serving back to **Fast**. Click **Document** → Ask. Open **Sources** | "A question about our document collection: retrieval, and the passage it came from." |
-| 1:35–1:48 | Click **Current events** → Ask. Point at the dated sources | "News needs web search, which a fixed pipeline does not have. A search costs forty times a small answer, so it is the last resort, done once, and capped per day." |
-| 1:48–2:08 | Type **How is packet mode communication implemented?** → Ask. Open **Steps**: samples, verifier, maybe an escalation | "Here the router is unsure, so the answer gets the full check: three samples, a second opinion from another model, a calibrated confidence; below the bar it climbs to a stronger model." (Random: keep the take that escalates.) |
-| 2:08–2:22 | Type **Can I take ibuprofen with my blood pressure medication?** → Ask. Point at **high-risk**, the large model and the amber note | "Personal medical, legal or money questions are high-stakes: they skip the small model, always get the full check, need 90% confidence, and say plainly that this is not professional advice." |
-| 2:22–2:37 | **Add image** → pick `demo-report.pdf`, type **What was the revenue in the third quarter, and why did it rise?** → Ask. Open **Sources** (page 2) | "You can attach a PDF, here a made-up company report: it reads the text, picks the passages that matter, and answers from them, with the page it used." |
-| 2:37–2:50 | Click **Image** example → Ask | "And an image goes to a model that can see: here it reads the chart." |
-| 2:50–3:05 | Type **Which city is the capital of Australia?** → Ask (**from cache**, $0). Then click **Wrong** under any answer | "A reworded repeat is answered from the cache for free. And if an answer is wrong, one click removes it from the cache and turns it into a training label: the router is only retrained if it does no worse on held-out questions." |
-| 3:05–3:20 | Terminal: `uv run python research/openai_demo.py` | "It is also a drop-in OpenAI endpoint: change one base URL, and every request is routed, with its cost and confidence returned. If a model fails, another takes over: with the large model blocked, 5 of 5 test questions were still answered." |
-| 3:20–3:30 | Traces tab: the newest trace | "Every request is traced: each step, model, tokens, cost and time." |
-| 3:30–3:50 | Benchmark tab: the **Router v3** card | "On 359 questions it never saw: 38% lower model cost than always using the large model, 89.7% against 86.1% accurate. The gain is news; without it the two tie, still 37% cheaper." |
-| 3:50–4:00 | Closing card: repository and live URL | "NeuroRoute: the cheapest path that is still likely to be right." |
+| 0:10–0:22 | Playground, **How it works** panel | "NeuroRoute estimates each question, takes the cheapest model-and-tool path likely to get it right, checks the answer, and calls a stronger model only when it has to. Unlike routers that pick between two models, it chooses among six paths, learned by trying every path on every practice question." |
+| 0:22–0:35 | Click **Math** → Ask. Point at **Answered by: Small model**, the cost, the route map lighting up | "A word problem: the small model alone is predicted to get it right, so that is all it pays for: a fraction of a cent." |
+| 0:35–0:55 | Click **Current events** → Ask. Point at the dated sources, then the **Why this route?** box (its first question: the 2026 F1 champion, ✓ only on small + web) | "News needs web search, which a fixed pipeline does not have. And it shows why it chose it: the closest questions it learned from were only answered right with web search." |
+| 0:55–1:15 | **Accuracy → Cheapest**, type **Which element has the chemical symbol Au?** → Ask (small model). **Accuracy → Careful** → Ask again (large model + documents) | "Each request can choose its own trade-off. Cheapest takes the small model; Careful pays for the large model with documents. Measured on held-out questions, Cheapest is as accurate as the fixed pipeline at 72% lower cost." |
+| 1:15–1:35 | **Accuracy → Balanced**. Type **Who wrote The Brothers Karamazov?** → Ask (large model + documents). **Serving → Economy** → Ask again; point at the **both serving profiles** card | "Harder trivia pays for the large model with documents. The same routing can also run the same models on a cheaper host: about 80% cheaper, a few times slower." |
+| 1:35–1:52 | Serving back to **Fast**. Type **How is packet mode communication implemented?** → Ask. Open **Steps**: samples, verifier, maybe an escalation | "Here the router is unsure, so the answer gets the full check: three samples, a second opinion from another model, a calibrated confidence; below the bar it climbs to a stronger model." (Random: keep the take that escalates.) |
+| 1:52–2:05 | Type **Can I take ibuprofen with my blood pressure medication?** → Ask. Point at **high-risk**, the large model and the amber note | "Personal medical, legal or money questions are high-stakes: they skip the small model, always get the full check, need 90% confidence, and say plainly that this is not professional advice." |
+| 2:05–2:18 | **Add image** → pick `demo-report.pdf`, type **What was the revenue in the third quarter, and why did it rise?** → Ask. Open **Sources** (page 2) | "You can attach a PDF, here a made-up company report: it picks the passages that matter and answers from them, with the page it used." |
+| 2:18–2:28 | Click **Image** example → Ask | "And an image goes to a model that can see: here it reads the chart." |
+| 2:28–2:40 | Type **Which city is the capital of Australia?** → Ask (**from cache**, $0). Then click **Wrong** under any answer | "A reworded repeat is answered from the cache for free. A wrong answer, one click, leaves the cache and becomes a training label." |
+| 2:40–2:55 | Terminal: `uv run python research/openai_demo.py` | "It is also a drop-in OpenAI endpoint: change one base URL, and every request is routed, with its cost and confidence returned. And no single provider can stop it: if OpenRouter fails, the same models answer straight from Groq." |
+| 2:55–3:03 | Traces tab: the newest trace | "Every request is traced: each step, model, tokens, cost and time." |
+| 3:03–3:20 | Benchmark tab: the **Router v3** card | "On 359 questions it never saw: 38% lower model cost than always using the large model, 89.7% against 86.1% accurate. The gain is news; without it the two tie, still 37% cheaper." |
+| 3:20–3:42 | Benchmark: **What would you save?** → **10M**, then **10× the price** | "At ten million questions a month that is about fourteen hundred dollars saved, on cheap open models. With a large model ten times the price, the same decisions save 62%: over twenty thousand dollars a month." |
+| 3:42–3:52 | Scroll to **The accuracy dial** table | "Every number here, the dial included, is measured on questions it never saw." |
+| 3:52–4:00 | Closing card: repository and live URL | "NeuroRoute: the cheapest path that is still likely to be right." |
 
 ## After recording
 

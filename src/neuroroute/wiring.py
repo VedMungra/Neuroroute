@@ -31,6 +31,7 @@ from neuroroute.providers.replay import ReplayCache
 from neuroroute.resilient import RedisOutage, Resilient
 from neuroroute.router.features import FeatureBuilder
 from neuroroute.router.model import HeuristicRouter, LearnedRouter, Router, RouterBundle
+from neuroroute.router.similar import SimilarQuestions
 from neuroroute.routes import Executor
 from neuroroute.semantic_cache import SemanticIndex
 from neuroroute.settings import Settings
@@ -245,6 +246,11 @@ async def build(
         semantic=(
             SemanticIndex(embedder.embed, cfg.routing.cache.semantic_threshold)
             if not for_eval and cfg.routing.cache.semantic_threshold is not None
+            else None
+        ),
+        similar=(
+            SimilarQuestions.load(cfg.routing.router.similar_path, embedder.embed)
+            if not for_eval and cfg.routing.router.similar_path
             else None
         ),
     )

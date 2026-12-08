@@ -8,14 +8,17 @@ import {
   COMPLEXITY_STYLE,
   IMAGE_TYPES,
   MAX_IMAGE_BYTES,
+  levelHelp,
+  levelLabel,
   modeHelp,
   modeLabel,
   profileHelp,
   profileLabel,
   routeName,
   routePhrase,
+  routeShort,
 } from "../labels";
-import type { Answer, AppConfig, FeedbackResult } from "../types";
+import type { Answer, AppConfig, FeedbackResult, SimilarQuestion } from "../types";
 
 const MAX_CHARS = 4000;
 
@@ -93,6 +96,59 @@ function PlannedPath({ plan, final }: { plan: string[]; final: string | null }) 
       ))}
       {plan.length > 1 && <span className="text-slate-400"> · later steps run only if the check fails</span>}
     </div>
+  );
+}
+
+const ROUTE_IDS = ["small", "small_math", "small_rag", "small_web", "large", "large_rag"];
+
+/** "Why this route": the practice questions closest to this one, and which routes answered
+ * each correctly when every route was tried on it. The router learned from these results. */
+export function WhyThisRoute({ similar, chosen }: { similar: SimilarQuestion[]; chosen: string | null }) {
+  const hits = chosen ? similar.filter((s) => s.right.includes(chosen)).length : 0;
+  return (
+    <details open className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" data-testid="why-this-route">
+      <summary className="cursor-pointer font-medium">
+        Why this route?{" "}
+        <span className="font-normal text-slate-500">· the closest questions it learned from</span>
+      </summary>
+      <p className="mt-2 text-xs text-slate-600">
+        The router learned from 1,150 practice questions, each answered by every route. These are the closest to yours
+        {chosen && (
+          <>
+            ; <b>{routeName(chosen)}</b> got {hits} of {similar.length} right
+          </>
+        )}
+        .
+      </p>
+      <ul className="mt-2 space-y-2">
+        {similar.map((s) => (
+          <li key={s.question} className="rounded-md bg-white p-2 text-xs" data-testid="similar-question">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-slate-800">“{s.question}”</span>
+              <span className="shrink-0 font-mono text-slate-400" title="Similarity of meaning (1 = same)">
+                {s.similarity.toFixed(2)}
+              </span>
+            </div>
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {ROUTE_IDS.map((r) => {
+                const ok = s.right.includes(r);
+                return (
+                  <span
+                    key={r}
+                    title={`${routeName(r)}: ${ok ? "right" : "wrong"} on this question`}
+                    className={`chip ${ok ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-400 line-through"} ${
+                      r === chosen ? "ring-2 ring-blue-500" : ""
+                    }`}
+                  >
+                    {ok ? "✓" : "✗"} {routeShort(r)}
+                  </span>
+                );
+              })}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -205,11 +261,17 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
             {profileLabel(res.profile)}
           </span>
         )}
+        {res.mode === "auto" && res.accuracy && res.accuracy !== "balanced" && (
+          <span className="chip bg-indigo-100 text-indigo-900" title={levelHelp(res.accuracy)}>
+            accuracy: {levelLabel(res.accuracy)}
+          </span>
+        )}
         {res.cached && <span className="chip bg-lime-100 text-lime-900">cache hit</span>}
         {!res.used_large && !res.cached && <span className="chip bg-emerald-100 text-emerald-800">no large model</span>}
       </div>
 
       {res.plan && res.plan.length > 0 && <PlannedPath plan={res.plan} final={res.final_route} />}
+      {res.similar && res.similar.length > 0 && <WhyThisRoute similar={res.similar} chosen={res.route} />}
       {checked ? (
         <ConfidenceMeter value={res.confidence} accept={accept} />
       ) : (
@@ -256,6 +318,12 @@ function AnswerCard({ res, accept, image }: { res: Answer; accept: number; image
           <dd className="font-mono">{res.mode}</dd>
           <dt className="text-slate-500">Serving</dt>
           <dd>{profileLabel(res.profile ?? "fast")}</dd>
+          {res.mode === "auto" && res.accuracy && (
+            <>
+              <dt className="text-slate-500">Accuracy</dt>
+              <dd>{levelLabel(res.accuracy)}</dd>
+            </>
+          )}
           <dt className="text-slate-500">Route</dt>
           <dd className="font-mono">
             {res.route ?? "–"}
@@ -437,6 +505,7 @@ export default function Playground() {
   const [query, setQuery] = useState("");
   const [mode, setMode] = useState("auto");
   const [profile, setProfile] = useState("fast");
+  const [accuracy, setAccuracy] = useState("balanced");
   const [panel, setPanel] = useState<Panel>("how");
   // The latest answer per serving profile for the current question, to compare them.
   const [byProfile, setByProfile] = useState<Record<string, Answer>>({});
@@ -537,6 +606,8 @@ export default function Playground() {
       return url;
     });
 
+  // The accuracy level to send: only in auto mode, and only when it is not the default.
+  const level = mode === "auto" && accuracy !== (cfg?.default_level ?? "balanced") ? accuracy : undefined;
   const tooLong = query.length > MAX_CHARS;
   const canAsk = !busy && !tooLong && (!!query.trim() || !!image || !!pdf);
   const ask = () => {
@@ -551,7 +622,7 @@ export default function Playground() {
       run(() => api.answerImage(sent, query, "auto"));
     } else {
       showSent(null);
-      run(() => api.answer(query, mode, profile));
+      run(() => api.answer(query, mode, profile, level));
     }
   };
 
@@ -569,7 +640,7 @@ export default function Playground() {
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
         const blob = new Blob(chunks.current, { type: r.mimeType || "audio/webm" });
-        run(() => api.answerAudio(blob, mode, undefined, profile));
+        run(() => api.answerAudio(blob, mode, undefined, profile, level));
       };
       rec.current = r;
       r.start();
@@ -583,6 +654,11 @@ export default function Playground() {
   const modes = cfg?.modes ?? ["auto", "fixed"];
   const forced = modes.filter((m) => m !== "auto" && m !== "fixed");
   const profiles = cfg?.profiles ?? ["fast"];
+  // The accuracy dial, cheapest bar first; it only applies to routed text questions.
+  const levels = Object.entries(cfg?.levels ?? {})
+    .sort(([, a], [, b]) => a - b)
+    .map(([name]) => name);
+  const dialOff = mode !== "auto" || !!image || !!pdf;
   return (
     <div className="space-y-6">
       <Hero />
@@ -744,6 +820,27 @@ export default function Playground() {
                 </span>
               </div>
             )}
+            {levels.length > 1 && (
+              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Accuracy">
+                <span className="text-xs text-slate-500">Accuracy:</span>
+                {levels.map((l) => (
+                  <button
+                    key={l}
+                    type="button"
+                    aria-pressed={accuracy === l}
+                    disabled={dialOff}
+                    title={levelHelp(l)}
+                    className={`chip ${accuracy === l ? "bg-indigo-600 text-white" : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}
+                    onClick={() => setAccuracy(l)}
+                  >
+                    {levelLabel(l)}
+                  </button>
+                ))}
+                <span className="text-xs text-slate-500" data-testid="accuracy-help">
+                  {dialOff ? "Applies when NeuroRoute chooses the route (Auto, text)." : levelHelp(accuracy)}
+                </span>
+              </div>
+            )}
             <div className="flex flex-wrap items-center gap-1.5">
               <span className="text-xs text-slate-500">Try an example:</span>
               {DEMOS.map((d) => (
@@ -799,7 +896,11 @@ export default function Playground() {
               <p className="mb-2 text-xs text-slate-500">
                 Cheapest first; the first route past the dashed line is chosen (blue).
               </p>
-              <RouterProbs probs={res.router_probs} tau={cfg?.tau ?? 0.8} chosen={res.route} />
+              <RouterProbs
+                probs={res.router_probs}
+                tau={cfg?.levels?.[res.accuracy ?? ""] ?? cfg?.tau ?? 0.8}
+                chosen={res.route}
+              />
             </div>
           )}
           {panel === "estimate" && res && !res.router_probs && (

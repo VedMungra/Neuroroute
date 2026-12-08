@@ -19,6 +19,8 @@ class AnswerRequest(BaseModel):
     query: str = Field(min_length=1, max_length=MAX_QUERY_CHARS)
     mode: str = Field(default="auto", max_length=32)  # auto | fixed | <route name>
     profile: str = Field(default="fast", max_length=32)  # fast | economy (models.yaml profiles)
+    # The accuracy dial: cheapest | balanced | careful (routing.yaml router.levels)
+    accuracy: str | None = Field(default=None, max_length=32)
 
     @field_validator("query")
     @classmethod
@@ -66,6 +68,9 @@ class AnswerResponse(BaseModel):
     plan: list[str] = []  # the chosen route, then the rungs it may escalate to
     profile: str = "fast"  # serving profile: fast, or economy (same models, cheaper provider)
     risk: str | None = None  # medical | legal | financial | security | self_harm (risk.py)
+    accuracy: str = "balanced"  # the accuracy dial's level
+    # "Why this route": the closest practice questions and the routes that got each right
+    similar: list[dict[str, Any]] = []
 
 
 class FeedbackRequest(BaseModel):

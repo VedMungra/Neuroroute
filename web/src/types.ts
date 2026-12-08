@@ -47,6 +47,35 @@ export interface Answer {
   /** Serving profile: "fast" (default) or "economy" (same models, cheaper and slower host). */
   risk?: string | null; // medical | legal | financial | security | self_harm
   profile?: string;
+  /** The accuracy dial's level: cheapest, balanced (default) or careful. */
+  accuracy?: string;
+  /** "Why this route": the closest practice questions and the routes that got each right. */
+  similar?: SimilarQuestion[];
+}
+
+export interface SimilarQuestion {
+  question: string;
+  similarity: number;
+  kind: string;
+  right: string[];
+}
+
+/** The accuracy dial measured on held-out questions (experiments/accuracy_dial). */
+export interface AccuracyDial {
+  n: number;
+  note: string;
+  fixed: { accuracy: number; model_usd: number };
+  levels: Record<string, number>;
+  curve: { tau: number; accuracy: number; model_usd: number; saving_vs_fixed: number; small_share: number }[];
+}
+
+/** The same routing decisions re-priced with a pricier large model (experiments/pricing). */
+export interface Pricing {
+  n: number;
+  basis: string;
+  large_model: string;
+  large_share: number;
+  curve: { large_price_x: number; neuroroute_usd: number; fixed_usd: number; saving: number }[];
 }
 
 export interface TraceSummary extends Omit<Answer, "trace_id" | "steps" | "transcript"> {
@@ -127,6 +156,8 @@ export interface LiveRouter {
 
 export interface Benchmark {
   live_router?: LiveRouter;
+  accuracy_dial?: AccuracyDial;
+  pricing?: Pricing;
   date: string;
   n_test: number;
   tau: number;
@@ -169,6 +200,8 @@ export interface Benchmark {
 export interface AppConfig {
   modes: string[];
   profiles?: string[];
+  levels?: Record<string, number>;
+  default_level?: string;
   tau: number;
   accept: number;
   router: string;

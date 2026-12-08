@@ -709,8 +709,9 @@ def chaos(n: int = 5, tier: str = "large"):
     items = [q for q in dataset.load_queries("test") if q.get("input") != "audio"][:n]
     rows = _run(run_strategy(comp, items, tier))
     ok = sum(1 for r in rows if r.get("fallback") and not r.get("error"))
-    fb = comp.cfg.models.fallbacks.get(tier)
-    fb_model = comp.cfg.models.models[fb].id if fb else "none"
+    chain = comp.cfg.models.fallbacks.get(tier, [])
+    fb = " then ".join(chain) or "none"
+    fb_model = ", ".join(comp.cfg.models.models[t].id for t in chain) or "none"
     lines = [
         "# Chaos test",
         "",

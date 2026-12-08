@@ -5,6 +5,7 @@ import results from "../../../docs/results.json";
 import live from "../../../docs/live-router.json";
 import dial from "../../../docs/accuracy-dial.json";
 import pricing from "../../../docs/pricing.json";
+import thousand from "../../../docs/thousand.json";
 import { json, stubFetch } from "../test/setup";
 import BenchmarkPage from "./Benchmark";
 
@@ -82,5 +83,17 @@ describe("Benchmark page", () => {
     for (const name of ["Cheapest", "Balanced", "Careful"]) expect(card.textContent).toContain(name);
     const cheapest = dial.curve.find((c) => c.tau === 0.6)!;
     expect(card.textContent).toContain(`${(100 * cheapest.accuracy).toFixed(1)}%`);
+  });
+
+  it("shows the 1,000-question test as it came out, including where it costs more", async () => {
+    stubFetch({ "/v1/benchmark": () => json({ ...results, thousand }) });
+    render(<BenchmarkPage />);
+    const card = await screen.findByTestId("thousand");
+    const a = thousand.all;
+    expect(card.textContent).toContain(`${a.cost_saving.saving_pct.toFixed(0)}% lower model cost, accuracy a tie`);
+    expect(card.textContent).toContain(`${(100 * a.accuracy).toFixed(1)}% vs ${(100 * a.fixed_accuracy).toFixed(1)}%`);
+    const dear = thousand.by_route.large_rag.cost_saving.saving_pct;
+    expect(card.textContent).toContain(`${(-dear).toFixed(0)}% higher`);
+    expect(card.textContent).toContain("Large model + documents");
   });
 });

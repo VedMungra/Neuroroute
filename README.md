@@ -109,6 +109,23 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   [experiments/pricing](experiments/pricing/reprice.py)). Accuracy was measured only with
   today's models. The Benchmark page has a calculator for any monthly volume.
 
+### A larger test: 1,000 more unseen questions (8 December)
+
+Equal thirds of new TriviaQA, GSM8K and SQuAD questions that no split had used, through the
+live system and the fixed pipeline ([experiments/thousand](experiments/thousand/README.md)):
+
+| Questions | NeuroRoute | Fixed pipeline | Model cost |
+| --- | --- | --- | --- |
+| Trivia (333) | 82.6% | 82.6% | 17% lower |
+| Maths (333) | 94.3% | 96.1% | 86% lower |
+| Documents (334) | 74.0% | 75.4% | 24% higher |
+| **All 1,000** | **83.6%** | **84.7%** | **28% lower** (95% CI 23% to 33%) |
+
+Accuracy is a tie (McNemar p = 0.14), as on the earlier sets without news. There are no news or
+easy everyday questions here, where NeuroRoute gains most. It costs more on document questions:
+large + documents is the fixed pipeline's own call, and the extra checks on unsure questions
+added cost for 2 more right answers.
+
 ### First benchmark (router v1, 2 December)
 
 On a fresh test split of 158 questions that no part of the design saw (40 TriviaQA, 50 GSM8K,

@@ -310,7 +310,11 @@ def create_app(components: Components | None = None) -> FastAPI:
             bench = {**bench, "live_router": live}
         # The accuracy dial's measured curve and the same decisions at other prices
         # (experiments/accuracy_dial, experiments/pricing): stored answers, no model calls.
-        for key, name in (("accuracy_dial", ACCURACY_DIAL), ("pricing", PRICING)):
+        for key, name in (
+            ("accuracy_dial", ACCURACY_DIAL),
+            ("pricing", PRICING),
+            ("thousand", THOUSAND),
+        ):
             extra = _load_benchmark(settings.results_path.with_name(name))
             if extra:
                 bench = {**bench, key: extra}
@@ -363,6 +367,7 @@ SESSION_COOKIE = "nr_session"
 LIVE_ROUTER = "live-router.json"
 ACCURACY_DIAL = "accuracy-dial.json"
 PRICING = "pricing.json"
+THOUSAND = "thousand.json"
 _SESSION_RE = re.compile(r"[A-Za-z0-9_-]{16,64}")
 
 

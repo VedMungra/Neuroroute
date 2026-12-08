@@ -117,6 +117,11 @@ router saw, against the fixed pipeline (always the large model with documents):
   questions searched. Details: [experiments/router_v3](../experiments/router_v3/README.md),
   [experiments/web_policy](../experiments/web_policy/README.md).
 
+**A larger test (8 December):** 1,000 more unseen questions, equal thirds trivia, maths and
+documents: 83.6% against 84.7% for the fixed pipeline (a tie, McNemar p = 0.14) at **28% lower
+model cost** (95% CI 23% to 33%). Document questions cost 24% more: the checks on unsure ones
+add cost for little gain. Details: [experiments/thousand](../experiments/thousand/README.md).
+
 **First benchmark (router v1, 2 December):** fresh test split of 158 questions (40 TriviaQA, 50
 GSM8K, 50 SQuAD, 18 current events) that no part of the design saw; the design was frozen in a
 commit before any model answered them.

@@ -12,7 +12,7 @@ import {
 } from "recharts";
 import { ApiError, api, ms, pct } from "../api";
 import { levelLabel, routeName, routeOrder } from "../labels";
-import type { AccuracyDial, Benchmark, LiveRouter, Pricing } from "../types";
+import type { AccuracyDial, Benchmark, LiveRouter, Pricing, Thousand, ThousandResult } from "../types";
 import { TOOLTIP } from "../chartTheme";
 
 const VOLUMES: [number, string][] = [
@@ -173,6 +173,69 @@ const SET_LABELS: Record<string, string> = {
   fresh: "First benchmark's questions (with news)",
 };
 
+const KINDS: Record<string, string> = { fact: "Trivia", math: "Maths", doc: "Documents" };
+
+/** A saving as words: negative means NeuroRoute cost more than the fixed pipeline. */
+const costWords = (pc: number) =>
+  Math.abs(pc) < 2 ? "about the same" : pc > 0 ? `${pc.toFixed(0)}% lower` : `${(-pc).toFixed(0)}% higher`;
+
+function CompareRows({ title, rows }: { title: string; rows: [string, ThousandResult][] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead className="text-left text-xs uppercase tracking-wide text-slate-500">
+          <tr>
+            <th className="py-1 pr-3">{title}</th>
+            <th className="py-1 pr-3 text-right">Questions</th>
+            <th className="py-1 pr-3 text-right">NeuroRoute</th>
+            <th className="py-1 pr-3 text-right">Fixed</th>
+            <th className="py-1 text-right">Model cost</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([name, r]) => (
+            <tr key={name} className="border-t border-slate-200">
+              <td className="py-1 pr-3">{name}</td>
+              <td className="py-1 pr-3 text-right tabular-nums">{r.n}</td>
+              <td className="py-1 pr-3 text-right tabular-nums">{pct(r.accuracy, 1)}</td>
+              <td className="py-1 pr-3 text-right tabular-nums">{pct(r.fixed_accuracy, 1)}</td>
+              <td className="py-1 text-right tabular-nums">{costWords(r.cost_saving.saving_pct)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+/** The larger test: 1,000 new trivia, maths and document questions, end to end. */
+export function ThousandCard({ t }: { t: Thousand }) {
+  const a = t.all;
+  return (
+    <div className="card space-y-3" data-testid="thousand">
+      <div>
+        <div className="text-xs uppercase tracking-wide text-blue-700">
+          A larger test · {a.n.toLocaleString("en-US")} more unseen questions, end to end
+        </div>
+        <div className="mt-1 text-lg font-semibold">
+          {a.cost_saving.saving_pct.toFixed(0)}% lower model cost, accuracy a tie: {pct(a.accuracy, 1)} vs{" "}
+          {pct(a.fixed_accuracy, 1)}
+        </div>
+        <p className="text-sm text-slate-600">
+          McNemar p = {a.mcnemar_p.toFixed(2)} (no clear difference); cost 95% CI {a.cost_saving.ci95[0].toFixed(0)}% to{" "}
+          {a.cost_saving.ci95[1].toFixed(0)}%. Equal thirds of trivia, maths and document questions; no news or easy ones.
+        </p>
+      </div>
+      <CompareRows title="Question type" rows={Object.entries(t.by_category).map(([k, r]) => [KINDS[k] ?? k, r])} />
+      <CompareRows title="Route chosen" rows={Object.entries(t.by_route).map(([k, r]) => [routeName(k), r])} />
+      <p className="text-xs text-slate-500">
+        Large model + documents is the fixed pipeline&apos;s own call, so extra checks on unsure questions make it dearer
+        there. Costs are model tokens. Source: experiments/thousand.
+      </p>
+    </div>
+  );
+}
+
 /** The router now live, measured end to end after the first benchmark (docs/live-router.json). */
 function LiveRouterCard({ l }: { l: NonNullable<Benchmark["live_router"]> }) {
   const sets = Object.entries(l.by_set);
@@ -325,6 +388,7 @@ export default function BenchmarkPage() {
         </p>
       </div>
       {b.live_router && <LiveRouterCard l={b.live_router} />}
+      {b.thousand && <ThousandCard t={b.thousand} />}
       {b.live_router && (
         <SavingsCard
           l={b.live_router}

@@ -69,6 +69,22 @@ export interface AccuracyDial {
   curve: { tau: number; accuracy: number; model_usd: number; saving_vs_fixed: number; small_share: number }[];
 }
 
+/** 1,000 more unseen questions, end to end (experiments/thousand). */
+export interface ThousandResult {
+  n: number;
+  accuracy: number;
+  fixed_accuracy: number;
+  cost_usd: number;
+  fixed_cost_usd: number;
+  mcnemar_p: number;
+  cost_saving: { saving_pct: number; ci95: number[] };
+}
+export interface Thousand {
+  all: ThousandResult;
+  by_category: Record<string, ThousandResult>;
+  by_route: Record<string, ThousandResult>;
+}
+
 /** The same routing decisions re-priced with a pricier large model (experiments/pricing). */
 export interface Pricing {
   n: number;
@@ -157,6 +173,7 @@ export interface LiveRouter {
 export interface Benchmark {
   live_router?: LiveRouter;
   accuracy_dial?: AccuracyDial;
+  thousand?: Thousand;
   pricing?: Pricing;
   date: string;
   n_test: number;

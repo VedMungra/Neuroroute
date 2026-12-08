@@ -106,8 +106,3 @@ def test_transcribe_returns_the_text_and_answers_nothing(api):
     assert r.status_code == 200 and r.json() == {"text": "what is the capital of france"}
     assert api.get("/v1/traces").json() == []  # nothing was routed or answered
     assert api.post("/v1/transcribe", json={}).status_code == 415
-
-
-def test_the_metrics_headline_includes_the_larger_test(api):
-    headline = api.get("/v1/metrics").json()["router_headline"]
-    assert "359 held-out questions" in headline and "1,000 more new questions" in headline

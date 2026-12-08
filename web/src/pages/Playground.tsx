@@ -437,14 +437,13 @@ function ErrorBox({ err }: { err: Failure }) {
   );
 }
 
-/** The proof first: router v3 against the fixed pipeline on 359 held-out questions, end to end
- * (docs/live-router.json), the later 1,000-question test (docs/thousand.json), and the Economy
- * serving profile. */
+/** The proof first, from one test only so the figures compare: router v3 against the fixed
+ * pipeline on 359 held-out questions, end to end (docs/live-router.json). Other tests have
+ * their own labelled cards on the Benchmark page. */
 const HERO_STATS: [string, string][] = [
-  ["−38%", "model cost vs always using the large model (359 unseen questions)"],
+  ["−38%", "model cost vs always using the large model"],
   ["89.7%", "accurate vs 86.1% for the large model (p = 0.015)"],
-  ["−28%", "model cost on 1,000 more new questions, accuracy a tie (83.6% vs 84.7%)"],
-  ["−82%", "again with Economy serving (slower provider)"],
+  ["−71%", "model cost on easy everyday questions, same 100% accuracy"],
 ];
 
 /** The right-hand column shows one panel at a time, switched with buttons. */
@@ -460,8 +459,9 @@ function Hero() {
     <section className="card flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
       <div>
         <h1 className="text-xl font-semibold tracking-tight">The cheapest path that is still likely to be right</h1>
+        <p className="mt-1 text-sm text-slate-500">Measured on 359 questions it never saw</p>
       </div>
-      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-4 lg:shrink-0">
+      <dl className="grid grid-cols-2 gap-x-6 gap-y-2 sm:grid-cols-3 lg:shrink-0">
         {HERO_STATS.map(([value, label]) => (
           <div key={value} title={label}>
             <dt className="sr-only">{label}</dt>

@@ -150,6 +150,24 @@ export default function Traces() {
     }
   };
 
+  /** Delete this browser's traces after a confirmation: they cannot be brought back. */
+  const clearTraces = async () => {
+    if (!window.confirm("Delete all your traces from this browser? This cannot be undone.")) return;
+    setClearing(true);
+    setCleared(null);
+    try {
+      const r = await api.clearMyTraces();
+      setCleared(`Deleted ${r.deleted} trace${r.deleted === 1 ? "" : "s"}.`);
+      window.location.hash = "#/traces";
+      setSel(null);
+      await load();
+    } catch (e) {
+      setCleared(`Couldn't delete: ${(e as Error).message}`);
+    } finally {
+      setClearing(false);
+    }
+  };
+
   useEffect(() => {
     load();
     const t = setInterval(load, 5000);
@@ -182,15 +200,26 @@ export default function Traces() {
             </p>
           )}
         </div>
-        <button
-          type="button"
-          className="btn btn-ghost px-3 py-1.5"
-          disabled={clearing}
-          onClick={clearAndReload}
-          title="Remove the cached answers to the questions you asked, so asking them again is routed and answered afresh"
-        >
-          {clearing ? "Clearing…" : "Clear my cache & reload"}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className="btn btn-ghost px-3 py-1.5"
+            disabled={clearing}
+            onClick={clearAndReload}
+            title="Remove the cached answers to the questions you asked, so asking them again is routed and answered afresh"
+          >
+            {clearing ? "Working…" : "Clear my cache & reload"}
+          </button>
+          <button
+            type="button"
+            className="btn border border-rose-300 px-3 py-1.5 text-rose-700 hover:bg-rose-50"
+            disabled={clearing || rows.length === 0}
+            onClick={clearTraces}
+            title="Delete every trace from this browser"
+          >
+            Clear my traces
+          </button>
+        </div>
       </div>
       <div className="grid items-start gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className={`card p-0 ${sel ? "hidden lg:block" : ""}`}>

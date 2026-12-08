@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { json, stubFetch } from "../test/setup";
 import Traces from "./Traces";
 
@@ -107,5 +107,21 @@ describe("Traces", () => {
     const clear = f.mock.calls.find(([u]) => u === "/v1/cache/clear");
     expect(clear?.[1]?.method).toBe("POST");
     expect(f.mock.calls.filter(([u]) => String(u).startsWith("/v1/traces")).length).toBeGreaterThan(before);
+  });
+
+  it("deletes this browser's traces after a confirmation", async () => {
+    window.location.hash = "#/traces";
+    let rows = ROWS;
+    const f = stubFetch({
+      "/v1/traces": () => (f.mock.calls.some(([u, i]) => u === "/v1/traces" && i?.method === "DELETE") ? json([]) : json(rows)),
+    });
+    vi.stubGlobal("confirm", () => true);
+    render(<Traces />);
+    await screen.findByText("What is the capital of Australia?");
+    rows = [];
+    fireEvent.click(screen.getByRole("button", { name: "Clear my traces" }));
+    expect((await screen.findByTestId("cache-cleared")).textContent).toContain("Deleted");
+    expect(f.mock.calls.some(([u, i]) => u === "/v1/traces" && i?.method === "DELETE")).toBe(true);
+    expect(await screen.findByText("0 of 0")).toBeTruthy();
   });
 });

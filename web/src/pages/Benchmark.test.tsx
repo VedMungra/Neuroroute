@@ -45,7 +45,8 @@ describe("Benchmark page", () => {
     expect(card.textContent).toContain(`${(100 * a.accuracy).toFixed(1)}% accurate vs ${(100 * a.fixed_accuracy).toFixed(1)}%`);
     expect(card.textContent).toContain(`${a.cost_saving.saving_pct.toFixed(0)}% lower model cost`);
     expect(card.textContent).toContain("Easy everyday questions");
-    expect(screen.getByText(/First benchmark: router v1/)).toBeTruthy();
+    expect(screen.getByText(/Earlier benchmark: router v1/)).toBeTruthy();
+    expect(screen.getByTestId("first-benchmark").hasAttribute("open")).toBe(false); // folded away
   });
 
   it("explains how to create results when there are none yet", async () => {

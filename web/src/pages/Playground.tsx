@@ -1,7 +1,6 @@
 import { type ReactNode, useEffect, useRef, useState } from "react";
 import { ApiError, api, inr, ms, usd } from "../api";
 import RouteMap from "../components/RouteMap";
-import RouteTimeline from "../components/RouteTimeline";
 import { ConfidenceMeter, RouterProbs } from "../components/Widgets";
 import {
   COMPLEXITY_HELP,
@@ -21,30 +20,6 @@ import {
 import type { Answer, AppConfig, FeedbackResult, SimilarQuestion } from "../types";
 
 const MAX_CHARS = 4000;
-
-const DEMOS: { label: string; query: string }[] = [
-  { label: "Simple fact", query: "What is the capital of Australia?" },
-  {
-    label: "Math",
-    query:
-      "A bakery sells 48 muffins in the morning and three times as many in the afternoon. Each muffin costs $2.50. How much money did the bakery make?",
-  },
-  // A question about an indexed passage, so the router picks retrieval.
-  { label: "Document", query: "How did Genghis Khan observe the surrender terms after Samarkand fell?" },
-  { label: "Current events", query: "Who won the most recent Formula 1 drivers' championship?" },
-  {
-    label: "Hard",
-    query:
-      "If a train leaves at 14:35 and the trip takes 3 hours 50 minutes with a 25-minute delay, and the clocks go back one hour during the journey, what time does it arrive by the local clock?",
-  },
-];
-
-// The image example: a chart in web/public, read by the vision route.
-const IMAGE_DEMO = {
-  url: "/examples/revenue-chart.png",
-  name: "revenue-chart.png",
-  query: "Which quarter had the highest revenue, and how much was it?",
-};
 
 type Failure = { msg: string; status?: number };
 
@@ -457,11 +432,10 @@ const HERO_STATS: [string, string][] = [
 ];
 
 /** The right-hand column shows one panel at a time, switched with buttons. */
-type Panel = "map" | "estimate" | "steps" | "how";
+type Panel = "map" | "estimate" | "how";
 const PANELS: { id: Panel; label: string; needsAnswer: boolean }[] = [
   { id: "map", label: "Route map", needsAnswer: false },
   { id: "estimate", label: "Router estimate", needsAnswer: true },
-  { id: "steps", label: "Steps", needsAnswer: true },
   { id: "how", label: "How it works", needsAnswer: false },
 ];
 
@@ -590,17 +564,6 @@ export default function Playground() {
     setErr(null);
     setPdf(null);
     setImage(f);
-  }
-
-  async function loadImageDemo() {
-    try {
-      const blob = await (await fetch(IMAGE_DEMO.url)).blob();
-      attach(new File([blob], IMAGE_DEMO.name, { type: blob.type || "image/png" }));
-      setQuery(IMAGE_DEMO.query);
-      box.current?.focus();
-    } catch (e) {
-      setErr({ msg: `Couldn't load the example image: ${(e as Error).message}` });
-    }
   }
 
   async function run(fn: () => Promise<Answer>) {
@@ -810,14 +773,24 @@ export default function Playground() {
                 {busy ? "Answering…" : "Ask"}
               </button>
               <button
-                className={`btn border ${recording ? "border-rose-300 bg-rose-50 text-rose-700" : "border-white/12 bg-white/[0.04] hover:bg-white/[0.08]"}`}
+                className={`btn border px-3 ${recording ? "border-rose-300 bg-rose-50 text-rose-700" : "border-white/12 bg-white/[0.04] hover:bg-white/[0.08]"}`}
                 disabled={(busy && !recording) || !!image}
-                title={image ? "Remove the image to record a question" : undefined}
+                title={image ? "Remove the image to record a question" : recording ? "Stop and ask" : "Ask by voice"}
+                aria-label={recording ? "Stop and ask" : "Record"}
                 onClick={toggleRecord}
                 aria-pressed={recording}
               >
-                <span className={`h-2.5 w-2.5 rounded-full ${recording ? "animate-pulse bg-rose-600" : "bg-slate-400"}`} />
-                {recording ? `Stop & ask · 0:${String(recSecs).padStart(2, "0")}` : "Record"}
+                {recording ? (
+                  <>
+                    <span className="h-3 w-3 animate-pulse rounded-sm bg-rose-500" aria-hidden="true" />
+                    <span className="tabular-nums">0:{String(recSecs).padStart(2, "0")}</span>
+                  </>
+                ) : (
+                  <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+                    <rect x="9" y="3" width="6" height="11" rx="3" />
+                    <path d="M5 11a7 7 0 0 0 14 0M12 18v3" strokeLinecap="round" />
+                  </svg>
+                )}
               </button>
               {recording && (
                 <button type="button" className="btn btn-ghost" onClick={cancelRecord} title="Stop recording and send nothing">
@@ -880,25 +853,6 @@ export default function Playground() {
                 </span>
               </div>
             )}
-            <div className="flex flex-wrap items-center gap-1.5">
-              <span className="text-xs text-slate-500">Try an example:</span>
-              {DEMOS.map((d) => (
-                <button
-                  key={d.label}
-                  title={d.query}
-                  className="chip bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  onClick={() => {
-                    setQuery(d.query);
-                    box.current?.focus();
-                  }}
-                >
-                  {d.label}
-                </button>
-              ))}
-              <button title={IMAGE_DEMO.query} className="chip bg-violet-100 text-violet-800 hover:bg-violet-200" onClick={loadImageDemo}>
-                Image
-              </button>
-            </div>
           </div>
 
           <div aria-live="polite" className="space-y-4">
@@ -944,12 +898,6 @@ export default function Playground() {
           )}
           {panel === "estimate" && res && !res.router_probs && (
             <p className="card text-sm text-slate-600">No router estimate: this answer did not go through the router (forced route, image or cache).</p>
-          )}
-          {panel === "steps" && res && (
-            <div className="card">
-              <h3 className="mb-3 text-sm font-semibold">Every step it took</h3>
-              <RouteTimeline steps={res.steps} />
-            </div>
           )}
           {cfg && (
             <p className="text-xs text-slate-500">

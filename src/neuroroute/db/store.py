@@ -99,6 +99,16 @@ class TraceStore:
         async with self.session() as s, s.begin():
             await s.merge(FeedbackRow(trace_id=trace_id, correct=correct, comment=comment))
 
+    async def delete_session(self, session_id: str) -> int:
+        """Delete one browser session's traces, with their steps and verdicts. Returns how
+        many traces went."""
+        q = select(TraceRow).where(TraceRow.session_id == session_id)
+        async with self.session() as s, s.begin():
+            rows = list((await s.execute(q)).scalars())
+            for row in rows:
+                await s.delete(row)  # steps and feedback go with it (cascade)
+        return len(rows)
+
     async def labelled(self, limit: int = 5000) -> list[TraceRow]:
         """Traces with a verdict, newest first: the raw material for retraining the router."""
         q = (

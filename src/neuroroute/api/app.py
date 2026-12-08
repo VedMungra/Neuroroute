@@ -172,6 +172,12 @@ def create_app(components: Components | None = None) -> FastAPI:
         rows = await store(request).recent(min(max(limit, 1), 500), session_id=who)
         return [trace_to_dict(r, with_steps=False) for r in rows]
 
+    @app.delete("/v1/traces")
+    async def clear_my_traces(request: Request):
+        """Delete this browser's own traces (the Traces page starts empty again). Never
+        another visitor's: the session cookie decides."""
+        return {"deleted": await store(request).delete_session(request.state.session)}
+
     @app.get("/v1/traces/{trace_id}")
     async def trace(request: Request, trace_id: str):
         row = await store(request).get(trace_id)

@@ -102,3 +102,20 @@ def test_clearing_my_cache_drops_only_my_questions(api):
     api.cookies.clear()
     api.cookies.set("nr_session", other)
     assert ask(api, "What is the capital of Spain?")["cached"]  # the other visitor's stays
+
+
+def test_clearing_my_traces_deletes_only_mine(api):
+    ask(api, "What is the capital of France?")
+    mine = api.cookies.get("nr_session")
+    api.cookies.clear()
+    ask(api, "What is the capital of Spain?")
+    other = api.cookies.get("nr_session")
+    api.cookies.clear()
+    api.cookies.set("nr_session", mine)
+
+    r = api.delete("/v1/traces")
+    assert r.status_code == 200 and r.json() == {"deleted": 1}
+    assert api.get("/v1/traces").json() == []
+    api.cookies.clear()
+    api.cookies.set("nr_session", other)
+    assert len(api.get("/v1/traces").json()) == 1  # the other visitor's is untouched

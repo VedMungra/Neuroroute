@@ -24,9 +24,10 @@ const money = (x: number) => (x >= 100 ? `$${Math.round(x).toLocaleString("en-US
 
 /** Monthly cost at a chosen volume, from the measured per-question costs, and what the same
  * routing decisions would save with a pricier large model (experiments/pricing). */
-export function SavingsCard({ l, p, fee }: { l: LiveRouter; p?: Pricing; fee: number }) {
+export function SavingsCard({ l, p, fee, free }: { l: LiveRouter; p?: Pricing; fee: number; free: number }) {
   const [volume, setVolume] = useState(1_000_000);
-  const [mult, setMult] = useState(10);
+  // Start on the largest multiplier up to 10x the price, or today's price.
+  const [mult, setMult] = useState(() => Math.max(1, ...(p?.curve ?? []).map((c) => c.large_price_x).filter((x) => x <= 10)));
   const a = l.all;
   const nr = a.cost_usd * volume;
   const fx = a.fixed_cost_usd * volume;
@@ -70,15 +71,14 @@ export function SavingsCard({ l, p, fee }: { l: LiveRouter; p?: Pricing; fee: nu
       <p className="text-xs text-slate-500">
         Model tokens at today&apos;s prices, measured end to end on {a.n} held-out questions ({pct(a.accuracy, 1)} vs{" "}
         {pct(a.fixed_accuracy, 1)} accurate). Web search is extra: about {Math.round(searches).toLocaleString("en-US")}{" "}
-        searches ({pct(a.web_share, 1)} of questions), free up to 1,000 a month, then ${fee.toFixed(3)} each (
-        {money(Math.max(0, searches - 1000) * fee)}). They buy the news answers the fixed pipeline cannot give.
+        searches ({pct(a.web_share, 1)} of questions), free up to {free.toLocaleString("en-US")} a month, then ${fee.toFixed(3)} each (
+        {money(Math.max(0, searches - free) * fee)}). They buy the news answers the fixed pipeline cannot give.
       </p>
       {p && row && (
         <div className="border-t border-slate-200 pt-3" data-testid="pricier">
           <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Large model price">
             <span className="text-sm font-medium">With a pricier large model:</span>
             {p.curve
-              .filter((c) => [1, 5, 10, 20].includes(c.large_price_x))
               .map((c) => (
                 <button
                   key={c.large_price_x}
@@ -145,7 +145,7 @@ export function AccuracyDialCard({ d }: { d: AccuracyDial }) {
       </div>
       <p className="text-xs text-slate-500">
         Router only (one answer, no checks or escalation), so the numbers differ a little from the end-to-end headline.
-        Past 0.80, more caution costs more and buys almost nothing on these questions; that is why Balanced is the default.
+        Past Balanced, more caution costs more and buys little on these questions.
       </p>
     </div>
   );
@@ -321,19 +321,25 @@ export default function BenchmarkPage() {
       <div>
         <h1 className="text-lg font-semibold">Benchmark</h1>
         <p className="text-sm text-slate-600">
-          NeuroRoute vs a fixed pipeline (large model + documents) on questions it never saw.
+          NeuroRoute against a fixed pipeline (always the large model with documents), on questions it never saw.
         </p>
       </div>
       {b.live_router && <LiveRouterCard l={b.live_router} />}
       {b.live_router && (
-        <SavingsCard l={b.live_router} p={b.pricing} fee={b.breakdown?.web_search?.usd_per_search ?? 0.008} />
+        <SavingsCard
+          l={b.live_router}
+          p={b.pricing}
+          fee={b.breakdown?.web_search?.usd_per_search ?? 0}
+          free={b.breakdown?.web_search?.free_per_month ?? 0}
+        />
       )}
       {b.accuracy_dial && <AccuracyDialCard d={b.accuracy_dial} />}
-      {b.live_router && (
-        <h2 className="pt-2 text-base font-semibold">
-          First benchmark: router v1, {b.date}, {b.n_test} questions
-        </h2>
-      )}
+      <details open={!b.live_router} className="card" data-testid="first-benchmark">
+        <summary className="cursor-pointer text-base font-semibold">
+          Earlier benchmark: router v1, {b.date}, {b.n_test} questions
+          <span className="ml-2 text-sm font-normal text-slate-500">full tables, chart and significance tests</span>
+        </summary>
+        <div className="mt-4 space-y-6">
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="benchmark-summary">
         {[
           [gain != null ? `${gain >= 0 ? "+" : ""}${gain.toFixed(1)} pts` : "–", "more accurate than the fixed pipeline", `p = ${sig.mcnemar.p_value.toFixed(3)}`],
@@ -384,7 +390,7 @@ export default function BenchmarkPage() {
                     <td className="px-3 py-2">{LABELS[k]}</td>
                     <td className="px-3 py-2 text-right tabular-nums">{pct(s.accuracy, 1)}</td>
                     <td className="px-3 py-2 text-right font-mono text-xs">
-                      ${s.avg_cost_usd.toFixed(6)} <span className="text-slate-500">₹{(s.avg_cost_usd * 95).toFixed(4)}</span>
+                      ${s.avg_cost_usd.toFixed(6)}
                     </td>
                     <td className="px-3 py-2 text-right font-mono text-xs">{ms(s.p50_ms)}</td>
                     <td className="px-3 py-2 text-right font-mono text-xs">{ms(s.p95_ms)}</td>
@@ -450,6 +456,8 @@ export default function BenchmarkPage() {
             ))}
         </div>
       </div>
+        </div>
+      </details>
     </div>
   );
 }

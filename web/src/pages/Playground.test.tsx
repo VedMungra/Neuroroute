@@ -85,7 +85,8 @@ describe("Playground", () => {
     render(<Playground />);
     expect(await screen.findByText(/Router:/)).toHaveProperty("textContent", expect.stringContaining("knn"));
     expect(screen.getByTestId("how-it-works")).toBeTruthy(); // guidance before the first answer
-    expect(screen.getByRole("button", { name: "Steps" })).toHaveProperty("disabled", true); // needs an answer
+    expect(screen.queryByRole("button", { name: "Steps" })).toBeNull(); // no Steps tab: Traces has the steps
+    expect(screen.queryByText("Try an example:")).toBeNull();
 
     await ask("What is the capital of Australia?");
     expect(await screen.findByText("Canberra")).toBeTruthy();
@@ -95,7 +96,7 @@ describe("Playground", () => {
     expect(card.textContent).toContain("Answered by the small model. The router was confident");
     expect(card.textContent).toContain("Confidence 93%");
     expect(screen.getByText("no large model")).toBeTruthy();
-    expect(screen.getAllByText("$0.000047").length).toBeGreaterThan(0); // card and timeline
+    expect(screen.getAllByText("$0.000047").length).toBeGreaterThan(0);
     expect(screen.getAllByText("578 ms").length).toBeGreaterThan(0);
     expect(screen.getByText("abcdef12").getAttribute("href")).toBe("#/traces/abcdef12-3456-7890");
 
@@ -103,9 +104,6 @@ describe("Playground", () => {
     expect(screen.getByText("complexity: easy")).toBeTruthy();
     expect(screen.getByTestId("planned-path").textContent).toContain("small → large → top_rag_web");
     expect(screen.getByTestId("route-map")).toBeTruthy(); // the answer opens on its route map
-    fireEvent.click(screen.getByRole("button", { name: "Steps" }));
-    expect(screen.getByRole("button", { name: "Steps" }).getAttribute("aria-pressed")).toBe("true");
-    expect(screen.getByText(/sampling and verifier skipped \(router p 0\.90 ≥ 0\.80\) · answer check passed/)).toBeTruthy();
     expect(document.body.textContent).not.toContain("NaN");
 
     const call = f.mock.calls.find(([u]) => u === "/v1/answer");
@@ -228,11 +226,10 @@ describe("Playground", () => {
     expect(card.textContent).toContain("below the 75% bar");
   });
 
-  it("fills the box from a demo button and offers every mode from the config", async () => {
+  it("offers every mode from the config and a microphone button", async () => {
     stubFetch({ "/v1/config": () => json(CONFIG) });
     render(<Playground />);
-    fireEvent.click(screen.getByRole("button", { name: "Math" }));
-    expect((screen.getByLabelText("Your question") as HTMLTextAreaElement).value).toMatch(/muffins/);
+    expect(screen.getByRole("button", { name: "Record" }).querySelector("svg")).toBeTruthy();
     await waitFor(() => expect(screen.getAllByRole("option")).toHaveLength(CONFIG.modes.length));
   });
 

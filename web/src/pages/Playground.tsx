@@ -438,11 +438,12 @@ function ErrorBox({ err }: { err: Failure }) {
 }
 
 /** The proof first: router v3 against the fixed pipeline on 359 held-out questions, end to end
- * (docs/live-router.json, experiments/router_v3), and the Economy serving profile. */
+ * (docs/live-router.json), the later 1,000-question test (docs/thousand.json), and the Economy
+ * serving profile. */
 const HERO_STATS: [string, string][] = [
   ["−38%", "model cost vs always using the large model (359 unseen questions)"],
   ["89.7%", "accurate vs 86.1% for the large model (p = 0.015)"],
-  ["−71%", "cost on easy everyday questions, same 100% accuracy"],
+  ["−28%", "model cost on 1,000 more new questions, accuracy a tie (83.6% vs 84.7%)"],
   ["−82%", "again with Economy serving (slower provider)"],
 ];
 

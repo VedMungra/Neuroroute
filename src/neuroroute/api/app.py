@@ -207,6 +207,23 @@ def create_app(components: Components | None = None) -> FastAPI:
             "router_label": label is not None,
         }
 
+    @app.post("/v1/cache/clear")
+    async def clear_my_cache(request: Request):
+        """Drop the cached answers to the questions this browser asked, so asking them again
+        routes and answers afresh. Only this visitor's own questions: one visitor cannot
+        empty the cache for everyone. Image and PDF answers are keyed by the file's hash,
+        which traces do not keep, so they stay."""
+        rows = await store(request).recent(500, session_id=request.state.session)
+        seen: set[tuple[str, str, str]] = set()
+        cleared = 0
+        for row in rows:
+            key = (row.query, row.mode, trace_profile(row))
+            if row.input_kind in ("image", "pdf") or not row.query or key in seen:
+                continue
+            seen.add(key)
+            cleared += int(await c(request).engine.forget(*key))
+        return {"questions": len(seen), "cleared": cleared}
+
     @app.get("/v1/feedback")
     async def feedback_export(request: Request, limit: int = 1000):
         """Every verdict with its question and route, for retraining (admin only: it holds

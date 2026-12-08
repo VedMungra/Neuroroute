@@ -106,7 +106,7 @@ const ROUTE_IDS = ["small", "small_math", "small_rag", "small_web", "large", "la
 export function WhyThisRoute({ similar, chosen }: { similar: SimilarQuestion[]; chosen: string | null }) {
   const hits = chosen ? similar.filter((s) => s.right.includes(chosen)).length : 0;
   return (
-    <details open className="rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm" data-testid="why-this-route">
+    <details open className="rounded-lg border border-slate-200 bg-[#0e0f11] p-3 text-sm" data-testid="why-this-route">
       <summary className="cursor-pointer font-medium">
         Why this route?{" "}
         <span className="font-normal text-slate-500">· the closest questions it learned from</span>
@@ -122,21 +122,21 @@ export function WhyThisRoute({ similar, chosen }: { similar: SimilarQuestion[]; 
       </p>
       <ul className="mt-2 space-y-2">
         {similar.map((s) => (
-          <li key={s.question} className="rounded-md bg-white p-2 text-xs" data-testid="similar-question">
+          <li key={s.question} className="rounded-md border border-slate-200 bg-slate-100 p-2.5 text-xs" data-testid="similar-question">
             <div className="flex items-start justify-between gap-2">
-              <span className="text-slate-800">“{s.question}”</span>
-              <span className="shrink-0 font-mono text-slate-400" title="Similarity of meaning (1 = same)">
+              <span className="text-sm text-slate-900">“{s.question}”</span>
+              <span className="shrink-0 font-mono text-slate-500" title="Similarity of meaning (1 = same)">
                 {s.similarity.toFixed(2)}
               </span>
             </div>
-            <div className="mt-1.5 flex flex-wrap gap-1">
+            <div className="mt-2 flex flex-wrap gap-1">
               {ROUTE_IDS.map((r) => {
                 const ok = s.right.includes(r);
                 return (
                   <span
                     key={r}
                     title={`${routeName(r)}: ${ok ? "right" : "wrong"} on this question`}
-                    className={`chip ${ok ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-400 line-through"} ${
+                    className={`chip ${ok ? "bg-emerald-200 text-emerald-900" : "border border-slate-300 text-slate-500"} ${
                       r === chosen ? "ring-2 ring-blue-500" : ""
                     }`}
                   >
@@ -391,14 +391,35 @@ function FeedbackBar({ traceId }: { traceId: string }) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm" data-testid="feedback">
       <span className="text-slate-600">Was this right?</span>
-      <button type="button" className="btn-ghost px-3 py-1" disabled={busy} aria-pressed={done?.correct === true} onClick={() => send(true)}>
-        Right
+      <button
+        type="button"
+        className={`rounded-lg border px-3 py-1 font-medium transition disabled:opacity-60 ${
+          done?.correct === true
+            ? "border-emerald-500 bg-emerald-600 text-white"
+            : "border-slate-300 text-slate-800 hover:bg-slate-100"
+        }`}
+        disabled={busy}
+        aria-pressed={done?.correct === true}
+        onClick={() => send(true)}
+      >
+        {done?.correct === true ? "✓ Right" : "Right"}
       </button>
-      <button type="button" className="btn-ghost px-3 py-1" disabled={busy} aria-pressed={done?.correct === false} onClick={() => send(false)}>
-        Wrong
+      <button
+        type="button"
+        className={`rounded-lg border px-3 py-1 font-medium transition disabled:opacity-60 ${
+          done?.correct === false
+            ? "border-rose-500 bg-rose-600 text-white"
+            : "border-slate-300 text-slate-800 hover:bg-slate-100"
+        }`}
+        disabled={busy}
+        aria-pressed={done?.correct === false}
+        onClick={() => send(false)}
+      >
+        {done?.correct === false ? "✗ Wrong" : "Wrong"}
       </button>
+      {busy && <span className="text-xs text-slate-500">Saving…</span>}
       {note && (
-        <span className="text-xs text-slate-500" role="status">
+        <span className={`text-xs ${done?.correct ? "text-emerald-800" : "text-rose-800"}`} role="status">
           {note}
           {done?.router_label ? " It also becomes a training label for the router." : ""}
         </span>
@@ -515,6 +536,7 @@ export default function Playground() {
   const [recording, setRecording] = useState(false);
   const [recSecs, setRecSecs] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
+  const cancelled = useRef(false);
   const chunks = useRef<Blob[]>([]);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
@@ -626,6 +648,11 @@ export default function Playground() {
     }
   };
 
+  function cancelRecord() {
+    cancelled.current = true;
+    rec.current?.stop();
+  }
+
   async function toggleRecord() {
     if (recording) {
       rec.current?.stop();
@@ -636,9 +663,11 @@ export default function Playground() {
       const r = new MediaRecorder(stream);
       chunks.current = [];
       r.ondataavailable = (e) => chunks.current.push(e.data);
+      cancelled.current = false;
       r.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
+        if (cancelled.current) return; // Cancel: throw the recording away, send nothing
         const blob = new Blob(chunks.current, { type: r.mimeType || "audio/webm" });
         run(() => api.answerAudio(blob, mode, undefined, profile, level));
       };
@@ -700,7 +729,11 @@ export default function Playground() {
                 }}
                 rows={4}
                 placeholder={
-                  image ? "Ask about the image (optional)…" : "Type a question, press Record, or add an image…"
+                  image
+                    ? "Ask about the image (optional)…"
+                    : pdf
+                      ? "Ask about the PDF (optional)…"
+                      : "Type a question, press Record, or add an image or PDF…"
                 }
                 className={`field w-full resize-y p-3 text-sm outline-none focus:ring-2 ${
                   tooLong ? "border-rose-400 focus:ring-rose-100" : "focus:border-blue-500 focus:ring-blue-500/20"
@@ -784,14 +817,20 @@ export default function Playground() {
                 aria-pressed={recording}
               >
                 <span className={`h-2.5 w-2.5 rounded-full ${recording ? "animate-pulse bg-rose-600" : "bg-slate-400"}`} />
-                {recording ? `Stop · 0:${String(recSecs).padStart(2, "0")}` : "Record"}
+                {recording ? `Stop & ask · 0:${String(recSecs).padStart(2, "0")}` : "Record"}
               </button>
+              {recording && (
+                <button type="button" className="btn btn-ghost" onClick={cancelRecord} title="Stop recording and send nothing">
+                  Cancel
+                </button>
+              )}
               <button
                 className="btn btn-ghost"
                 disabled={busy || recording}
                 onClick={() => picker.current?.click()}
+                title="Attach an image (PNG, JPEG, WebP, GIF up to 5 MB) or a PDF (up to 10 MB)"
               >
-                {image ? "Change image" : "Add image"}
+                {image || pdf ? "Change file" : "Add image or PDF"}
               </button>
             </div>
             <p className="text-xs text-slate-500">

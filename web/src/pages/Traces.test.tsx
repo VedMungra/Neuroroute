@@ -92,4 +92,20 @@ describe("Traces", () => {
     expect(screen.getByText("← All traces").getAttribute("href")).toBe("#/traces");
     expect(screen.getByText("Every step it took")).toBeTruthy();
   });
+
+  it("clears this browser's cached answers and reloads the list", async () => {
+    window.location.hash = "#/traces";
+    const f = stubFetch({
+      "/v1/traces": () => json(ROWS),
+      "/v1/cache/clear": () => json({ questions: 2, cleared: 2 }),
+    });
+    render(<Traces />);
+    await screen.findByText("What is the capital of Australia?");
+    const before = f.mock.calls.filter(([u]) => String(u).startsWith("/v1/traces")).length;
+    fireEvent.click(screen.getByRole("button", { name: "Clear my cache & reload" }));
+    expect((await screen.findByTestId("cache-cleared")).textContent).toContain("Cleared 2 cached answers");
+    const clear = f.mock.calls.find(([u]) => u === "/v1/cache/clear");
+    expect(clear?.[1]?.method).toBe("POST");
+    expect(f.mock.calls.filter(([u]) => String(u).startsWith("/v1/traces")).length).toBeGreaterThan(before);
+  });
 });

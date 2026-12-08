@@ -21,6 +21,7 @@ def test_routes_and_methods_are_the_published_contract(api):
         ("/v1/models", "get"),
         ("/v1/feedback", "post"),  # the asker's right/wrong verdict
         ("/v1/feedback", "get"),  # admin export for retraining
+        ("/v1/cache/clear", "post"),  # drop the cached answers to this visitor's questions
         ("/v1/traces", "get"),
         ("/v1/traces/{trace_id}", "get"),
         ("/v1/metrics", "get"),

@@ -119,16 +119,38 @@ export default function Traces() {
   const [sel, setSel] = useState<string | null>(selectedId());
   const [detail, setDetail] = useState<TraceSummary | null>(null);
   const [filter, setFilter] = useState("");
+  const [clearing, setClearing] = useState(false);
+  const [cleared, setCleared] = useState<string | null>(null);
+
+  const load = () =>
+    api
+      .traces(100)
+      .then((r) => {
+        setRows(r);
+        setErr(null);
+      })
+      .catch((e) => setErr(e.message));
+
+  /** Drop the cached answers to this browser's own questions, then reload the list. */
+  const clearAndReload = async () => {
+    setClearing(true);
+    setCleared(null);
+    try {
+      const r = await api.clearMyCache();
+      setCleared(
+        r.cleared
+          ? `Cleared ${r.cleared} cached answer${r.cleared === 1 ? "" : "s"}: asking again routes afresh.`
+          : "Nothing cached for your questions.",
+      );
+      await load();
+    } catch (e) {
+      setCleared(`Couldn't clear: ${(e as Error).message}`);
+    } finally {
+      setClearing(false);
+    }
+  };
 
   useEffect(() => {
-    const load = () =>
-      api
-        .traces(100)
-        .then((r) => {
-          setRows(r);
-          setErr(null);
-        })
-        .catch((e) => setErr(e.message));
     load();
     const t = setInterval(load, 5000);
     const on = () => setSel(selectedId());
@@ -148,11 +170,27 @@ export default function Traces() {
 
   return (
     <div className="space-y-4">
-      <div className={sel ? "hidden lg:block" : ""}>
-        <h1 className="text-lg font-semibold">Traces</h1>
-        <p className="text-sm text-slate-600">
-          Your questions from this browser, newest first. Select one to see its steps.
-        </p>
+      <div className={`flex flex-wrap items-start justify-between gap-3 ${sel ? "hidden lg:flex" : ""}`}>
+        <div>
+          <h1 className="text-lg font-semibold">Traces</h1>
+          <p className="text-sm text-slate-600">
+            Your questions from this browser, newest first. Select one to see its steps.
+          </p>
+          {cleared && (
+            <p className="mt-1 text-xs text-emerald-800" role="status" data-testid="cache-cleared">
+              {cleared}
+            </p>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-ghost px-3 py-1.5"
+          disabled={clearing}
+          onClick={clearAndReload}
+          title="Remove the cached answers to the questions you asked, so asking them again is routed and answered afresh"
+        >
+          {clearing ? "Clearing…" : "Clear my cache & reload"}
+        </button>
       </div>
       <div className="grid items-start gap-6 grid-cols-1 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)]">
         <div className={`card p-0 ${sel ? "hidden lg:block" : ""}`}>

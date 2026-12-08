@@ -84,3 +84,21 @@ def test_metrics_count_verdicts_and_the_operator_can_export_them(api, admin):
     assert {r["trace_id"] for r in rows} == {a["trace_id"], b["trace_id"]}
     label = next(r for r in rows if r["trace_id"] == b["trace_id"])["router_label"]
     assert label["route"] == "small" and label["correct"] is False
+
+
+def test_clearing_my_cache_drops_only_my_questions(api):
+    ask(api, "What is the capital of France?")
+    assert ask(api, "What is the capital of France?")["cached"]
+    mine = api.cookies.get("nr_session")
+    api.cookies.clear()  # another visitor asks something else
+    ask(api, "What is the capital of Spain?")
+    other = api.cookies.get("nr_session")
+    api.cookies.clear()
+    api.cookies.set("nr_session", mine)
+
+    r = api.post("/v1/cache/clear")
+    assert r.status_code == 200 and r.json() == {"questions": 1, "cleared": 1}
+    assert not ask(api, "What is the capital of France?")["cached"]  # routed afresh
+    api.cookies.clear()
+    api.cookies.set("nr_session", other)
+    assert ask(api, "What is the capital of Spain?")["cached"]  # the other visitor's stays

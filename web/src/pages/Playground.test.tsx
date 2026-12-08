@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { json, stubFetch } from "../test/setup";
 import type { Answer, AppConfig } from "../types";
 import Playground from "./Playground";
@@ -174,6 +174,11 @@ describe("Playground", () => {
       "textContent",
       "Marked wrong: removed from the cache, so the next ask is answered afresh. It also becomes a training label for the router.",
     );
+    // The choice stays visible on the button itself.
+    const wrong = screen.getByRole("button", { name: "✗ Wrong" });
+    expect(wrong.getAttribute("aria-pressed")).toBe("true");
+    expect(wrong.className).toContain("bg-rose-600");
+    expect(screen.getByRole("button", { name: "Right" }).getAttribute("aria-pressed")).toBe("false");
     const call = f.mock.calls.find(([url]) => url === "/v1/feedback");
     expect(JSON.parse(String(call?.[1]?.body))).toEqual({ trace_id: ANSWER.trace_id, correct: false });
   });
@@ -316,6 +321,31 @@ describe("Playground", () => {
     expect(why.textContent).toContain("Small model + web search got 2 of 2 right");
     expect(screen.getAllByTestId("similar-question")[0].textContent).toContain("Who won the 2026 F1 title?");
     expect(screen.getByText("accuracy: Careful")).toBeTruthy();
+  });
+
+  it("cancels a recording without sending it", async () => {
+    const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(ANSWER) });
+    class FakeRecorder {
+      mimeType = "audio/webm";
+      ondataavailable: ((e: { data: Blob }) => void) | null = null;
+      onstop: (() => void) | null = null;
+      start() {}
+      stop() {
+        this.ondataavailable?.({ data: new Blob(["x"]) });
+        this.onstop?.();
+      }
+    }
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
+    });
+    render(<Playground />);
+    fireEvent.click(await screen.findByRole("button", { name: "Record" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
+    expect(await screen.findByRole("button", { name: "Record" })).toBeTruthy();
+    expect(f.mock.calls.some(([u]) => u === "/v1/answer")).toBe(false);
+    expect(screen.getByRole("button", { name: "Add image or PDF" })).toBeTruthy();
   });
 
   it("turns the accuracy dial off outside auto mode", async () => {

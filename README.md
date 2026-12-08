@@ -393,8 +393,10 @@ build on every push, with actions pinned to commit SHAs.
 | Item | Use | Licence or terms |
 | --- | --- | --- |
 | openai/gpt-oss-20b, openai/gpt-oss-120b via Groq | Small and large rungs | Apache 2.0 weights; Groq API terms |
+| openai/gpt-oss-20b, openai/gpt-oss-120b via DeepInfra (bf16, through OpenRouter) | Economy serving profile | Apache 2.0 weights; OpenRouter and DeepInfra terms |
 | anthropic/claude-haiku-5.5 via OpenRouter | Top rung, verifier, vision route, fallback | OpenRouter and Anthropic terms |
 | Tavily Search API | Web search route | Tavily terms; free plan 1,000 searches a month |
+| Wikipedia API (MediaWiki) | Free fallback search when the Tavily limit is reached or Tavily fails | Wikimedia API terms; article text CC BY-SA 4.0 |
 | whisper-large-v3-turbo via Groq | Audio transcription | MIT weights; Groq API terms |
 | BAAI/bge-small-en-v1.5 via fastembed | Embeddings for retrieval and router features | MIT |
 | TriviaQA | Fact questions | Check the dataset card (listed as Apache 2.0) |
@@ -405,9 +407,11 @@ build on every push, with actions pinned to commit SHAs.
 
 - Third-party libraries: FastAPI, Uvicorn, Pydantic, structlog, the Groq and Anthropic SDKs, httpx (OpenRouter API),
   tenacity, qdrant-client, fastembed, scikit-learn, XGBoost, NumPy, pandas, joblib, redis-py,
-  SQLAlchemy, asyncpg, Alembic, Typer, Hugging Face datasets, statsmodels, SciPy, matplotlib,
-  React, Vite, Tailwind CSS, Recharts, Caddy. Versions are pinned in `uv.lock` and
-  `web/package-lock.json`.
+  SQLAlchemy, asyncpg, Alembic, Typer, pypdf, Hugging Face datasets, statsmodels, SciPy,
+  matplotlib, the OpenAI Python SDK (tests of the OpenAI-compatible API), React, Vite,
+  Tailwind CSS, Recharts, Caddy. Versions are pinned in `uv.lock` and `web/package-lock.json`.
+- Hosting: the live demo runs on one AWS EC2 server (Sydney), with HTTPS from Caddy and a
+  sslip.io hostname.
 - Related work, cited and not used as dependencies: RouteLLM, vLLM Semantic Router, aurelio
   semantic-router, cascadeflow, LLMRouter.
 - AI assistance: parts of this codebase were written with an AI coding assistant (Claude Code).

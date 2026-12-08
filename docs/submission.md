@@ -24,6 +24,10 @@ search, a tool, a second model to check the answer, or a stronger model. A fixed
 tell these cases apart, so it is either expensive for everything or unreliable on the hard
 cases.
 
+**Who it is for:** teams and developers who run an AI feature and pay per token, such as a
+support chatbot, an internal assistant or a search box. Through the OpenAI-compatible endpoint,
+an app that already calls OpenAI can use NeuroRoute by changing one base URL.
+
 ## Solution overview
 
 NeuroRoute designs a computational path for each input:
@@ -56,8 +60,19 @@ NeuroRoute designs a computational path for each input:
   every training question went through every route.
 - Calibrated confidence (expected calibration error 0.044 on held-out data) and automatic
   escalation within a per-request budget with a hard latency cap.
-- Text, audio (Whisper, with a guard against silence being "heard" as a question) and image
-  input (a vision route).
+- Text, audio (Whisper, with a guard against silence being "heard" as a question), image
+  input (a vision route) and PDF input (the passages that bear on the question are found
+  locally and answered from, with page numbers as sources).
+- **High-stakes requests handled more carefully:** personal medical, legal, financial or
+  security advice skips the small model, always gets the full check, needs 0.90 confidence
+  instead of 0.75, and says it is general information, not professional advice.
+- **Reworded repeats are free:** a semantic cache reuses an answer when two questions are at
+  least 0.94 similar and share their numbers and negation, so "capital of Austria" never gets
+  the answer for "capital of Australia".
+- **A feedback loop:** Right/Wrong buttons under each answer. "Wrong" removes the answer from
+  the cache and becomes a training label; the router is retrained and replaced only if it does
+  no worse on held-out questions.
+- **Ablations:** what each part contributes, measured by switching one off at a time.
 - Cost and latency on every step of every request: tokens, model cost, web search fees,
   milliseconds. A live Metrics page and a Benchmark page.
 - Reliability: retries, a circuit breaker per model, fallback to another model tier (chaos test:
@@ -124,8 +139,10 @@ commit before any model answered them.
 - **Backend:** Python 3.12, FastAPI, Pydantic, httpx, tenacity, SQLAlchemy and Alembic
   (Postgres 16), redis-py (Redis 7), qdrant-client (Qdrant), fastembed (bge-small-en-v1.5),
   scikit-learn, structlog.
-- **Models:** gpt-oss-20b and gpt-oss-120b (on Groq, through OpenRouter), Claude Haiku 5.5
-  (OpenRouter: top rung, verifier, vision), Whisper large-v3-turbo (Groq). Tavily web search.
+- **Models:** gpt-oss-20b and gpt-oss-120b (on Groq through OpenRouter; on DeepInfra for the
+  economy profile), Claude Haiku 5.5 (OpenRouter: top rung, verifier, vision), Whisper
+  large-v3-turbo (Groq). Tavily web search, with the Wikipedia API as a free fallback. pypdf for
+  PDF text.
 - **Evaluation:** Hugging Face datasets, statsmodels and SciPy (McNemar, bootstrap), matplotlib.
 - **Frontend:** React 19, Vite, Tailwind CSS, Recharts.
 - **Infrastructure:** Docker Compose, Caddy (automatic HTTPS, security headers), GitHub Actions
@@ -169,7 +186,9 @@ decision is traced and shown on the dashboard."
 | Did the confidence checks help? | Not on the fresh test: they changed no answer and added 46% to the cost. On development data they did. We report that instead of hiding it; the next step is to check less, chosen by cross-validation. |
 | Isn't the gain just web search? | Mostly, and we say so: without current events NeuroRoute is as accurate and 38% cheaper. Choosing web search only when needed is the point of routing. |
 | What about web search fees? | Free up to 1,000 searches a month; at the paid rate NeuroRoute costs more per question. Shown on the Benchmark page and counted in live traces. |
-| How do images and audio work? | Audio is transcribed and then routed as text. An image goes to the vision route by rule, since the router was trained on text. |
+| How do images, audio and PDFs work? | Audio is transcribed and then routed as text. An image goes to the vision route by rule, since the router was trained on text. A PDF's text is read on the server, the four most relevant passages go to the small model, and an unsure answer climbs to stronger models with the same passages. |
+| What about medical or legal questions? | A rule spots personal medical, legal, financial and security advice: those skip the small model, get the full check and a higher bar, and say they are not professional advice. It caught 14 of 14 on a small hand-written set with no false alarms on 14 look-alikes; real-world recall will be lower. |
+| How does feedback improve it? | A "Wrong" click removes the answer from the cache and stores a label. Retraining uses those labels and keeps the new router only if held-out accuracy is no lower and cost no more than 5% higher. |
 | What if a provider goes down? | If a model fails, its circuit breaker opens and another model tier answers; the chaos test answered 5 of 5 with the large model blocked. All tiers currently go through OpenRouter, so an OpenRouter outage would stop answers: a second provider (a Groq key) is the next step. |
 | What if Redis goes down? | Answers continue from in-memory state on each server and switch back when Redis returns; tested by freezing the real Redis. |
 | How do you stop runaway cost? | $0.01 and 20 seconds per question, a daily cap that serves only cached answers once reached, and a shared rate limit. |

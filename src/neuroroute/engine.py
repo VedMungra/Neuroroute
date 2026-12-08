@@ -761,7 +761,12 @@ class Engine:
         # Confident router: one answer, no sampling or verifier. Those cost extra samples, a
         # verifier call and sometimes escalation, and paid off only when the router was
         # unsure. The answer still gets a free check: a non-answer escalates.
-        if conf_cfg.skip_above is not None and p >= conf_cfg.skip_above and not risk:
+        # Never below the request's own bar: on "careful", a route that missed the bar must get
+        # the full check, not the shortcut meant for confident routes.
+        skip_bar = (
+            None if conf_cfg.skip_above is None else max(conf_cfg.skip_above, self.current_tau)
+        )
+        if skip_bar is not None and p >= skip_bar and not risk:
             attempt = await self.executor.run(rungs[0], query, trace, rung=0, samples=1)
             problem = attempt.tool_problem or answer_problem(query, attempt.answer)
             trace.add(
@@ -771,12 +776,12 @@ class Engine:
                     detail={
                         "skipped": True,
                         "router_p": round(p, 3),
-                        "skip_above": conf_cfg.skip_above,
+                        "skip_above": skip_bar,
                         "answer_check": problem or "ok",
                     },
                 )
             )
-            skipped = f"checks skipped (router p {p:.2f} ≥ {conf_cfg.skip_above:.2f})"
+            skipped = f"checks skipped (router p {p:.2f} ≥ {skip_bar:.2f})"
             if problem is None:
                 reason = f"{why}; {skipped}, answer check passed"
                 return self._result(

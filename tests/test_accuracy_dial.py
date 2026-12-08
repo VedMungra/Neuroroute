@@ -81,3 +81,17 @@ def test_the_openai_endpoint_takes_the_level_as_an_extra_field(api):
         },
     )
     assert r.status_code == 200 and r.json()["neuroroute"]["accuracy"] == "cheapest"
+
+
+@pytest.mark.parametrize(
+    ("level", "skipped"), [("cheapest", True), ("balanced", True), ("careful", False)]
+)
+async def test_the_full_check_is_only_skipped_above_the_requests_own_bar(
+    cfg, gateway, level, skipped
+):
+    cfg.routing.confidence.skip_above = 0.80  # as live
+    probs = dict.fromkeys(cfg.route_names, 0.0) | {"large_rag": 0.86}
+    eng = make_engine(cfg, gateway, probs=probs)
+    res = await eng.answer("Who painted the Night Watch?", "auto", accuracy=level)
+    conf = next(s for s in res.steps if s["kind"] == "confidence")
+    assert bool(conf["detail"].get("skipped")) is skipped

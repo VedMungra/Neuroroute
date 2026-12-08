@@ -320,8 +320,12 @@ describe("Playground", () => {
     expect(screen.getByText("accuracy: Careful")).toBeTruthy();
   });
 
-  it("cancels a recording without sending it", async () => {
-    const f = stubFetch({ "/v1/config": () => json(CONFIG), "/v1/answer": () => json(ANSWER) });
+  it("types a recording into the box and asks nothing until Ask is pressed", async () => {
+    const f = stubFetch({
+      "/v1/config": () => json(CONFIG),
+      "/v1/transcribe": () => json({ text: "what is the capital of france" }),
+      "/v1/answer": () => json(ANSWER),
+    });
     class FakeRecorder {
       mimeType = "audio/webm";
       ondataavailable: ((e: { data: Blob }) => void) | null = null;
@@ -338,10 +342,20 @@ describe("Playground", () => {
       value: { getUserMedia: async () => ({ getTracks: () => [{ stop() {} }] }) },
     });
     render(<Playground />);
+    const box = screen.getByLabelText("Your question") as HTMLTextAreaElement;
+    fireEvent.click(await screen.findByRole("button", { name: "Record" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Stop recording" }));
+    await waitFor(() => expect(box.value).toBe("what is the capital of france"));
+    expect(f.mock.calls.some(([u]) => u === "/v1/answer")).toBe(false); // nothing asked yet
+
+    // Cancel throws a recording away and leaves the box as it was.
     fireEvent.click(await screen.findByRole("button", { name: "Record" }));
     fireEvent.click(await screen.findByRole("button", { name: "Cancel" }));
-    expect(await screen.findByRole("button", { name: "Record" })).toBeTruthy();
-    expect(f.mock.calls.some(([u]) => u === "/v1/answer")).toBe(false);
+    expect(box.value).toBe("what is the capital of france");
+    expect(f.mock.calls.filter(([u]) => u === "/v1/transcribe")).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole("button", { name: "Ask" }));
+    await screen.findByText("Canberra");
     expect(screen.getByRole("button", { name: "Add image or PDF" })).toBeTruthy();
   });
 

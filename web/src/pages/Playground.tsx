@@ -23,6 +23,21 @@ const MAX_CHARS = 4000;
 
 type Failure = { msg: string; status?: number };
 
+// The browser's speech recognition (Chrome and Edge), typed loosely: not in TypeScript's DOM lib.
+type SpeechResultEvent = { results: ArrayLike<ArrayLike<{ transcript: string }>> };
+interface SpeechRecognitionLike {
+  lang: string;
+  continuous: boolean;
+  interimResults: boolean;
+  onresult: ((e: SpeechResultEvent) => void) | null;
+  onerror: ((e: { error: string }) => void) | null;
+  onend: (() => void) | null;
+  start(): void;
+  stop(): void;
+  abort(): void;
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
 const MAX_PDF_BYTES = 10 * 1024 * 1024;
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -511,6 +526,9 @@ export default function Playground() {
   const [recSecs, setRecSecs] = useState(0);
   const rec = useRef<MediaRecorder | null>(null);
   const cancelled = useRef(false);
+  const speech = useRef<SpeechRecognitionLike | null>(null);
+  const before = useRef(""); // the box's text when the microphone started
+  const [transcribing, setTranscribing] = useState(false);
   const chunks = useRef<Blob[]>([]);
   const box = useRef<HTMLTextAreaElement | null>(null);
   const picker = useRef<HTMLInputElement | null>(null);
@@ -611,28 +629,71 @@ export default function Playground() {
     }
   };
 
+  /** The microphone types the question into the box; nothing is asked until Ask is pressed.
+   * Chrome and Edge type live (the browser's speech recognition); elsewhere the recording is
+   * transcribed by Whisper when it stops. Cancel puts the box back as it was. */
   function cancelRecord() {
     cancelled.current = true;
-    rec.current?.stop();
+    if (speech.current) speech.current.abort();
+    else rec.current?.stop();
+    setQuery(before.current);
   }
 
-  async function toggleRecord() {
-    if (recording) {
-      rec.current?.stop();
-      return;
-    }
+  const joinText = (base: string, said: string) => [base.trim(), said.trim()].filter(Boolean).join(" ");
+
+  function startLiveTyping(Recognition: SpeechRecognitionCtor): void {
+    const s = new Recognition();
+    s.lang = "en-US";
+    s.continuous = true;
+    s.interimResults = true;
+    s.onresult = (e: SpeechResultEvent) => {
+      let said = "";
+      for (let i = 0; i < e.results.length; i++) said += e.results[i][0].transcript;
+      setQuery(joinText(before.current, said));
+    };
+    s.onerror = (e: { error: string }) => {
+      if (e.error === "aborted") return;
+      // Live typing unavailable here (no network to the speech service, or blocked): record
+      // and transcribe on the server instead.
+      speech.current = null;
+      setRecording(false);
+      if (e.error === "network" || e.error === "service-not-allowed") void startRecording();
+      else if (e.error === "not-allowed") setErr({ msg: "Microphone not allowed: allow it in the browser to speak a question." });
+      else if (e.error !== "no-speech") setErr({ msg: `Speech recognition failed: ${e.error}` });
+    };
+    s.onend = () => {
+      if (speech.current === s) {
+        speech.current = null;
+        setRecording(false);
+        box.current?.focus();
+      }
+    };
+    speech.current = s;
+    s.start();
+    setRecording(true);
+  }
+
+  async function startRecording() {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const r = new MediaRecorder(stream);
       chunks.current = [];
       r.ondataavailable = (e) => chunks.current.push(e.data);
-      cancelled.current = false;
-      r.onstop = () => {
+      r.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         setRecording(false);
-        if (cancelled.current) return; // Cancel: throw the recording away, send nothing
+        if (cancelled.current) return; // Cancel: throw the recording away
         const blob = new Blob(chunks.current, { type: r.mimeType || "audio/webm" });
-        run(() => api.answerAudio(blob, mode, undefined, profile, level));
+        setTranscribing(true);
+        try {
+          const { text } = await api.transcribe(blob);
+          setQuery(joinText(before.current, text));
+          box.current?.focus();
+        } catch (e) {
+          setErr({ msg: (e as Error).message, status: e instanceof ApiError ? e.status : undefined });
+        } finally {
+          setTranscribing(false);
+        }
       };
       rec.current = r;
       r.start();
@@ -640,6 +701,21 @@ export default function Playground() {
     } catch (e) {
       setErr({ msg: `Microphone not available: ${(e as Error).message}` });
     }
+  }
+
+  async function toggleRecord() {
+    if (recording) {
+      if (speech.current) speech.current.stop();
+      else rec.current?.stop();
+      return;
+    }
+    cancelled.current = false;
+    before.current = query;
+    setErr(null);
+    const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor };
+    const Recognition = w.SpeechRecognition ?? w.webkitSpeechRecognition;
+    if (Recognition) startLiveTyping(Recognition);
+    else await startRecording();
   }
 
   const accept = cfg?.accept ?? 0.75;
@@ -774,9 +850,9 @@ export default function Playground() {
               </button>
               <button
                 className={`btn border px-3 ${recording ? "border-rose-300 bg-rose-50 text-rose-700" : "border-white/12 bg-white/[0.04] hover:bg-white/[0.08]"}`}
-                disabled={(busy && !recording) || !!image}
-                title={image ? "Remove the image to record a question" : recording ? "Stop and ask" : "Ask by voice"}
-                aria-label={recording ? "Stop and ask" : "Record"}
+                disabled={(busy && !recording) || !!image || transcribing}
+                title={image ? "Remove the image to speak a question" : recording ? "Stop: the text stays in the box" : "Speak your question: it is typed into the box"}
+                aria-label={recording ? "Stop recording" : "Record"}
                 onClick={toggleRecord}
                 aria-pressed={recording}
               >
@@ -807,9 +883,13 @@ export default function Playground() {
               </button>
             </div>
             <p className="text-xs text-slate-500">
-              {image
-                ? "Image attached: read by the vision model."
-                : modeHelp(mode)}
+              {recording
+                ? "Listening: your words go into the box. Stop, check the text, then press Ask."
+                : transcribing
+                  ? "Turning your recording into text…"
+                  : image
+                    ? "Image attached: read by the vision model."
+                    : modeHelp(mode)}
             </p>
             {profiles.length > 1 && (
               <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Serving profile">

@@ -172,6 +172,36 @@ def create_app(components: Components | None = None) -> FastAPI:
         rows = await store(request).recent(min(max(limit, 1), 500), session_id=who)
         return [trace_to_dict(r, with_steps=False) for r in rows]
 
+    @app.post("/v1/transcribe")
+    async def transcribe(request: Request):
+        """Multipart `audio`: the spoken question as text, for the question box. Nothing is
+        answered; the asker edits the text and presses Ask."""
+        if not request.headers.get("content-type", "").startswith("multipart/form-data"):
+            raise HTTPException(415, "send the recording as multipart/form-data with `audio`")
+        form = await request.form()
+        try:
+            f = form.get("audio")
+            if f is None or not hasattr(f, "read"):
+                raise HTTPException(422, "send the recording as `audio`")
+            if (getattr(f, "size", None) or 0) > MAX_AUDIO_BYTES:
+                raise HTTPException(413, "audio file is larger than 15 MB")
+            filename = _audio_filename(f.filename or "", getattr(f, "content_type", None))
+            audio = await f.read()
+        finally:
+            await form.close()
+        if len(audio) > MAX_AUDIO_BYTES:
+            raise HTTPException(413, "audio file is larger than 15 MB")
+        try:
+            text = await c(request).engine.transcribe(audio, filename, _client_id(request))
+        except BadRequest as e:
+            raise HTTPException(400, str(e)) from e
+        except RateLimited as e:
+            raise HTTPException(429, str(e)) from e
+        except ProviderError as e:
+            log.warning("transcription_failed", status=e.status, error=str(e))
+            raise HTTPException(503, "transcription is unavailable; type the question") from e
+        return {"text": text}
+
     @app.delete("/v1/traces")
     async def clear_my_traces(request: Request):
         """Delete this browser's own traces (the Traces page starts empty again). Never

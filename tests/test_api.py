@@ -99,3 +99,10 @@ def test_live_router_result_is_served_next_to_the_first_benchmark(client):
     assert b["headline"]  # the first benchmark is still there
     client.post("/v1/answer", json={"query": "What is the capital of France?"})
     assert client.get("/v1/metrics").json()["router_headline"].startswith("Router v3")
+
+
+def test_transcribe_returns_the_text_and_answers_nothing(api):
+    r = api.post("/v1/transcribe", files={"audio": ("q.webm", b"bytes", "audio/webm")})
+    assert r.status_code == 200 and r.json() == {"text": "what is the capital of france"}
+    assert api.get("/v1/traces").json() == []  # nothing was routed or answered
+    assert api.post("/v1/transcribe", json={}).status_code == 415

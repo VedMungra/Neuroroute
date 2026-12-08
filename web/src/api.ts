@@ -59,6 +59,11 @@ export const api = {
     if (query.trim()) fd.append("query", query.trim());
     return req<Answer>("/v1/answer", { method: "POST", body: fd });
   },
+  transcribe: (audio: Blob) => {
+    const fd = new FormData();
+    fd.append("audio", audio, "question.webm");
+    return req<{ text: string }>("/v1/transcribe", { method: "POST", body: fd });
+  },
   clearMyTraces: () => req<{ deleted: number }>("/v1/traces", { method: "DELETE" }),
   clearMyCache: () => req<{ questions: number; cleared: number }>("/v1/cache/clear", { method: "POST" }),
   traces: (limit = 50) => req<TraceSummary[]>(`/v1/traces?limit=${limit}`),

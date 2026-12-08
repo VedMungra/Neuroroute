@@ -473,6 +473,36 @@ class Engine:
                 await asyncio.to_thread(self.semantic.add, query, cache_mode)
         return res
 
+    async def transcribe(
+        self, audio: bytes, filename: str = "audio.webm", client: str | None = None
+    ) -> str:
+        """Speech to text only, for the question box: the asker reads and edits the text, then
+        asks. Same rate limits and spending caps as an answer; nothing is routed."""
+        if self.audio is None:
+            raise BadRequest("audio input is not configured")
+        if self.bucket is not None and not await self.bucket.acquire():
+            raise RateLimited("too many requests; try again shortly")
+        if (
+            client is not None
+            and self.client_bucket is not None
+            and not await self.client_bucket.acquire(f"client:{client}")
+        ):
+            raise RateLimited("you are sending questions too quickly; wait a few seconds")
+        await self._check_daily(client)
+        text, cost = await self.audio.transcribe(audio, filename, self.cfg.models.audio)
+        if self.daily is not None and cost > 0:
+            await self.daily.add(cost)
+            if client is not None and self.daily_per_client_usd is not None:
+                await self.daily.add(cost, client)
+        if heard_nothing(text):
+            heard = text.strip()[:60]
+            raise BadRequest(
+                "No question heard in the recording"
+                + (f' (it sounded like "{heard}")' if heard else "")
+                + ". Try again, a little closer to the microphone."
+            )
+        return text.strip()
+
     async def forget(self, query: str, mode: str, profile: str = DEFAULT_PROFILE) -> bool:
         """Drop a cached answer (and its last-good copy) the asker marked wrong. Image answers
         are cached under the image's content hash, which traces do not keep: not dropped."""

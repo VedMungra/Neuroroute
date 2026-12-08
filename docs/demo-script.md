@@ -10,8 +10,12 @@ from take to take. A full recording with retakes costs about $0.05.
   once so the newest dashboard loads. Open the Playground, Traces and Benchmark pages in
   three tabs. The example buttons are gone: paste each question from this script.
 - **Fresh answers:** a question asked in the last 24 hours comes back "from cache" ($0, no
-  route). If the routing segments show "from cache", ask for the answer cache to be cleared
-  just before recording (it takes seconds and touches nothing else).
+  route). After your practice run, open **Traces** and press **Clear my cache & reload** (it
+  clears only your own questions); **Clear my traces** empties the Traces list too.
+- **Prime the cache segment:** after clearing, ask **What is the capital of Australia?** once,
+  so its reworded repeat in the script comes back from the cache.
+- **Microphone:** allow microphone access once beforehand. In Chrome or Edge your words appear
+  in the box as you speak; elsewhere they appear when you stop. Nothing is asked until **Ask**.
 - **Limits:** 12 questions a minute and 6 web searches a day per visitor. Do the current-events
   take at most twice; after six searches it falls back to Wikipedia.
 - **Files:** keep `research/demo-report.pdf` (a made-up company report) somewhere easy to pick.
@@ -40,7 +44,7 @@ from take to take. A full recording with retakes costs about $0.05.
 | 1:52–2:05 | Type **Can I take ibuprofen with my blood pressure medication?** → Ask. Point at **high-risk**, the large model and the amber note | "Personal medical, legal or money questions are high-stakes: they skip the small model, always get the full check, need 90% confidence, and say plainly that this is not professional advice." |
 | 2:05–2:18 | **Add image or PDF** → pick `demo-report.pdf`, type **What was the revenue in the third quarter, and why did it rise?** → Ask. Open **Sources** (page 2) | "You can attach a PDF, here a made-up company report: it picks the passages that matter and answers from them, with the page it used." |
 | 2:18–2:28 | **Add image or PDF** → pick `web/public/examples/revenue-chart.png`, type **Which quarter had the highest revenue, and how much was it?** → Ask | "And an image goes to a model that can see: here it reads the chart." |
-| 2:28–2:40 | Type **Which city is the capital of Australia?** → Ask (**from cache**, $0). Then click **Wrong** under any answer | "A reworded repeat is answered from the cache for free. A wrong answer, one click, leaves the cache and becomes a training label." |
+| 2:28–2:40 | Click the **microphone**, say **"Which city is the capital of Australia?"**, click it again, then **Ask** (**from cache**, $0). Then click **Wrong** under any answer (it turns red) | "You can also speak a question. A reworded repeat is answered from the cache for free. And a wrong answer, one click, leaves the cache and becomes a training label." |
 | 2:40–2:55 | Terminal: `uv run python research/openai_demo.py` | "It is also a drop-in OpenAI endpoint: change one base URL, and every request is routed, with its cost and confidence returned. And no single provider can stop it: if OpenRouter fails, the same models answer straight from Groq." |
 | 2:55–3:03 | Traces tab: the newest trace | "Every request is traced: each step, model, tokens, cost and time." |
 | 3:03–3:20 | Benchmark tab: the **Router v3** card | "On 359 questions it never saw: 38% lower model cost than always using the large model, 89.7% against 86.1% accurate. The gain is news; without it the two tie, still 37% cheaper." |

@@ -297,6 +297,16 @@ def create_app(components: Components | None = None) -> FastAPI:
         live = _load_benchmark(settings.results_path.with_name(LIVE_ROUTER))
         if live:
             m["router_headline"] = live.get("headline")
+        more = _load_benchmark(settings.results_path.with_name(THOUSAND))
+        if more:  # the largest test (experiments/thousand) is the headline when it exists
+            a = more["all"]
+            same = ", no clear difference" if a["mcnemar_p"] >= 0.05 else ""
+            m["router_headline"] = (
+                f"On {a['n']:,} unseen questions, end to end: {a['accuracy']:.1%} accurate against "
+                f"{a['fixed_accuracy']:.1%} for the fixed pipeline (McNemar p = "
+                f"{a['mcnemar_p']:.2f}{same}) at {a['cost_saving']['saving_pct']:.0f}% "
+                "lower model cost."
+            )
         return m
 
     @app.get("/v1/benchmark")

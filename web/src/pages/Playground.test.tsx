@@ -87,9 +87,9 @@ describe("Playground", () => {
     expect(screen.getByTestId("how-it-works")).toBeTruthy(); // guidance before the first answer
     expect(screen.queryByRole("button", { name: "Steps" })).toBeNull(); // no Steps tab: Traces has the steps
     expect(screen.queryByText("Try an example:")).toBeNull();
-    expect(screen.getByText("Measured on 359 questions it never saw")).toBeTruthy(); // one test only
-    expect(screen.getByText("−38%")).toBeTruthy();
-    expect(screen.queryByText("−28%")).toBeNull();
+    expect(screen.getByText("Measured on 1,000 questions it never saw")).toBeTruthy(); // one test only
+    expect(screen.getByText("−28%")).toBeTruthy();
+    expect(screen.queryByText("−38%")).toBeNull();
 
     await ask("What is the capital of Australia?");
     expect(await screen.findByText("Canberra")).toBeTruthy();

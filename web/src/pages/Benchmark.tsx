@@ -215,7 +215,7 @@ export function ThousandCard({ t }: { t: Thousand }) {
     <div className="card space-y-3" data-testid="thousand">
       <div>
         <div className="text-xs uppercase tracking-wide text-blue-700">
-          A larger test · {a.n.toLocaleString("en-US")} more unseen questions, end to end
+          Largest test · {a.n.toLocaleString("en-US")} unseen questions, end to end
         </div>
         <div className="mt-1 text-lg font-semibold">
           {a.cost_saving.saving_pct.toFixed(0)}% lower model cost, accuracy a tie: {pct(a.accuracy, 1)} vs{" "}
@@ -387,8 +387,8 @@ export default function BenchmarkPage() {
           NeuroRoute against a fixed pipeline (always the large model with documents), on questions it never saw.
         </p>
       </div>
-      {b.live_router && <LiveRouterCard l={b.live_router} />}
       {b.thousand && <ThousandCard t={b.thousand} />}
+      {b.live_router && <LiveRouterCard l={b.live_router} />}
       {b.live_router && (
         <SavingsCard
           l={b.live_router}

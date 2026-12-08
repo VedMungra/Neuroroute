@@ -52,7 +52,7 @@ from take to take. A full recording with retakes costs about $0.05.
 | 3:25–3:40 | Terminal: `uv run python research/openai_demo.py` | "It is also a drop-in OpenAI endpoint: change one base URL, and every request is routed, with its cost and confidence returned. And no single provider can stop it: if OpenRouter fails, the same models answer straight from Groq." |
 | 3:40–3:48 | Traces tab: the newest trace | "Every request is traced: each step, model, tokens, cost and time." |
 | 3:48–4:05 | Benchmark tab: the **Router v3** card | "On 359 questions it never saw: 38% lower model cost than always using the large model, 89.7% against 86.1% accurate. The gain is news; without it the two tie, still 37% cheaper." |
-| 4:05–4:15 | Scroll to **A larger test · 1,000 more unseen questions** | "On a thousand more new questions, with no news or easy ones, accuracy was a tie and model cost 28% lower. On hard document questions it actually cost more, and we show that too." |
+| 4:05–4:15 | Point at **Largest test · 1,000 unseen questions** (the first card) | "On a thousand more new questions, with no news or easy ones, accuracy was a tie and model cost 28% lower. On hard document questions it actually cost more, and we show that too." |
 | 4:15–4:37 | Benchmark: **What would you save?** → **10M**, then **10× the price** | "At ten million questions a month that is about fourteen hundred dollars saved, on cheap open models. With a large model ten times the price, the same decisions save 62%: over twenty thousand dollars a month." |
 | 4:37–4:45 | **Slide 5**, closing card | "NeuroRoute: the cheapest path that is still likely to be right." |
 

@@ -4,8 +4,7 @@ the small model's kept. Offline: router v3's decisions on the 358 held-out quest
 live cost-aware policy, tau 0.80, router only: one answer, no checks or escalation) and the
 stored token counts of each answer, re-priced. No model or search calls.
 
-    uv run python experiments/pricing/reprice.py      # writes results.json here and
-                                                      # docs/pricing.json for the dashboard
+    uv run python experiments/pricing/reprice.py      # writes results.json here
 
 Accuracy is measured only with today's models; a different large model would answer
 differently. This shows cost, not accuracy, and model tokens only (search fees apart).
@@ -95,7 +94,6 @@ def main() -> None:
     }
     text = json.dumps(report, indent=2) + "\n"
     (HERE / "results.json").write_text(text)
-    Path("docs/pricing.json").write_text(text)
     print(f"{len(items)} held-out questions; large model on {report['large_share']:.0%} of them")
     for c in curve:
         print(

@@ -1,0 +1,45 @@
+{
+  "n": 1000,
+  "basis": "the live system end to end on the 1,000-question test; model tokens re-priced",
+  "large_model": "openai/gpt-oss-120b",
+  "large_share": 0.523,
+  "web_share": 0.063,
+  "curve": [
+    {
+      "large_price_x": 1,
+      "neuroroute_usd": 0.00026938323000000005,
+      "fixed_usd": 0.00037380005,
+      "saving": 0.2793386999279426
+    },
+    {
+      "large_price_x": 2,
+      "neuroroute_usd": 0.00044862028,
+      "fixed_usd": 0.0007476001,
+      "saving": 0.3999194489139314
+    },
+    {
+      "large_price_x": 5,
+      "neuroroute_usd": 0.0009863314300000002,
+      "fixed_usd": 0.0018690002499999999,
+      "saving": 0.4722678983055244
+    },
+    {
+      "large_price_x": 10,
+      "neuroroute_usd": 0.0018825166800000004,
+      "fixed_usd": 0.0037380004999999997,
+      "saving": 0.4963840481027222
+    },
+    {
+      "large_price_x": 20,
+      "neuroroute_usd": 0.0036748871800000005,
+      "fixed_usd": 0.0074760009999999995,
+      "saving": 0.5084421230013211
+    },
+    {
+      "large_price_x": 50,
+      "neuroroute_usd": 0.009051998680000001,
+      "fixed_usd": 0.0186900025,
+      "saving": 0.5156769679404805
+    }
+  ]
+}

@@ -78,6 +78,11 @@ export interface ThousandResult {
   fixed_cost_usd: number;
   mcnemar_p: number;
   cost_saving: { saving_pct: number; ci95: number[] };
+  large_share: number;
+  escalation_rate: number;
+  p50_ms: number;
+  p95_ms: number;
+  fixed_p95_ms: number;
 }
 export interface Thousand {
   all: ThousandResult;
@@ -91,6 +96,7 @@ export interface Pricing {
   basis: string;
   large_model: string;
   large_share: number;
+  web_share?: number;
   curve: { large_price_x: number; neuroroute_usd: number; fixed_usd: number; saving: number }[];
 }
 

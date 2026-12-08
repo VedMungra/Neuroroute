@@ -37,6 +37,23 @@ Routers such as RouteLLM pick one of two models. NeuroRoute:
 
 ## Results
 
+### The largest test: 1,000 unseen questions (8 December)
+
+Equal thirds of new TriviaQA, GSM8K and SQuAD questions that no split had used, through the
+live system and the fixed pipeline ([experiments/thousand](experiments/thousand/README.md)):
+
+| Questions | NeuroRoute | Fixed pipeline | Model cost |
+| --- | --- | --- | --- |
+| Trivia (333) | 82.6% | 82.6% | 17% lower |
+| Maths (333) | 94.3% | 96.1% | 86% lower |
+| Documents (334) | 74.0% | 75.4% | 24% higher |
+| **All 1,000** | **83.6%** | **84.7%** | **28% lower** (95% CI 23% to 33%) |
+
+Accuracy is a tie (McNemar p = 0.14), as on the earlier sets without news. There are no news or
+easy everyday questions here, where NeuroRoute gains most. It costs more on document questions:
+large + documents is the fixed pipeline's own call, and the extra checks on unsure questions
+added cost for 2 more right answers.
+
 ### The router now live (router v3, 7 December)
 
 End to end (router, answer checks, escalation) on **359 held-out questions** that no router
@@ -102,29 +119,12 @@ scripts: [experiments/router_v3](experiments/router_v3/README.md).
   cheapest 84.4% right at 72% lower model cost than the fixed pipeline (84.9%); balanced
   88.5% at 48% lower; careful 88.8% at 37% lower. Past 0.80 more caution buys almost nothing,
   which is why balanced is the default.
-- **What it saves at scale:** $222 against $360 of model cost per million questions at
-  today's prices (end to end). The same routing decisions re-priced with a pricier large
-  model save more, because the router keeps 59% of questions off it: 60% lower at 5× the
-  price, 62% at 10× (router only, model tokens;
-  [experiments/pricing](experiments/pricing/reprice.py)). Accuracy was measured only with
-  today's models. The Benchmark page has a calculator for any monthly volume.
-
-### A larger test: 1,000 more unseen questions (8 December)
-
-Equal thirds of new TriviaQA, GSM8K and SQuAD questions that no split had used, through the
-live system and the fixed pipeline ([experiments/thousand](experiments/thousand/README.md)):
-
-| Questions | NeuroRoute | Fixed pipeline | Model cost |
-| --- | --- | --- | --- |
-| Trivia (333) | 82.6% | 82.6% | 17% lower |
-| Maths (333) | 94.3% | 96.1% | 86% lower |
-| Documents (334) | 74.0% | 75.4% | 24% higher |
-| **All 1,000** | **83.6%** | **84.7%** | **28% lower** (95% CI 23% to 33%) |
-
-Accuracy is a tie (McNemar p = 0.14), as on the earlier sets without news. There are no news or
-easy everyday questions here, where NeuroRoute gains most. It costs more on document questions:
-large + documents is the fixed pipeline's own call, and the extra checks on unsure questions
-added cost for 2 more right answers.
+- **What it saves at scale:** $269 against $374 of model cost per million questions at
+  today's prices (the 1,000-question test, end to end). The same routing re-priced with a
+  pricier large model saves more, because 48% of questions never reach it: 47% lower at 5×
+  the price, 50% at 10× (model tokens; [experiments/thousand](experiments/thousand/reprice.py)).
+  Accuracy was measured only with today's models. The Benchmark page has a calculator for any
+  monthly volume.
 
 ### First benchmark (router v1, 2 December)
 

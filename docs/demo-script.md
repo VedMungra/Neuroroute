@@ -1,4 +1,4 @@
-# Demo video script (about 4 minutes 45 seconds)
+# Demo video script (about 4 minutes 35 seconds)
 
 Recorded on the live site, https://54-66-76-20.sslip.io. Every question below was checked
 against the live router (v3) beforehand, so its route is known; model answers vary a little
@@ -51,10 +51,9 @@ from take to take. A full recording with retakes costs about $0.05.
 | 3:13–3:25 | Click the **microphone**, say **"Which city is the capital of Australia?"**, click it again, then **Ask** (**from cache**, $0). Then click **Wrong** under any answer (it turns red) | "You can also speak a question. A reworded repeat is answered from the cache for free. And a wrong answer, one click, leaves the cache and becomes a training label." |
 | 3:25–3:40 | Terminal: `uv run python research/openai_demo.py` | "It is also a drop-in OpenAI endpoint: change one base URL, and every request is routed, with its cost and confidence returned. And no single provider can stop it: if OpenRouter fails, the same models answer straight from Groq." |
 | 3:40–3:48 | Traces tab: the newest trace | "Every request is traced: each step, model, tokens, cost and time." |
-| 3:48–4:05 | Benchmark tab: the **Router v3** card | "On 359 questions it never saw: 38% lower model cost than always using the large model, 89.7% against 86.1% accurate. The gain is news; without it the two tie, still 37% cheaper." |
-| 4:05–4:15 | Point at **Largest test · 1,000 unseen questions** (the first card) | "On a thousand more new questions, with no news or easy ones, accuracy was a tie and model cost 28% lower. On hard document questions it actually cost more, and we show that too." |
-| 4:15–4:37 | Benchmark: **What would you save?** → **10M**, then **10× the price** | "At ten million questions a month that is about fourteen hundred dollars saved, on cheap open models. With a large model ten times the price, the same decisions save 62%: over twenty thousand dollars a month." |
-| 4:37–4:45 | **Slide 5**, closing card | "NeuroRoute: the cheapest path that is still likely to be right." |
+| 3:48–4:03 | **Benchmark** tab: the **1,000 unseen questions** card | "On a thousand questions it never saw: 28% lower model cost than always using the large model, and accuracy was a tie. On hard document questions it actually cost more, and we show that too." |
+| 4:03–4:25 | Benchmark: **What would you save?** → **10M**, then **10× the price** | "At ten million questions a month that is about a thousand dollars saved, on cheap open models. With a large model ten times the price, the same routing saves 50%: over eighteen thousand dollars a month." |
+| 4:25–4:33 | **Slide 5**, closing card | "NeuroRoute: the cheapest path that is still likely to be right." |
 
 ## After recording
 

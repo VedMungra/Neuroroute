@@ -80,7 +80,7 @@ NeuroRoute designs a computational path for each input:
   endpoint), with each setting's accuracy and cost measured on 358 held-out questions:
   cheapest matches the fixed pipeline's accuracy (84.4% against 84.9%) at 72% lower model cost.
 - **Savings at scale:** a calculator on the Benchmark page turns the measured costs into a
-  monthly bill for any volume, and shows the saving growing to 62% with a large model 10× the
+  monthly bill for any volume, and shows the saving growing to 50% with a large model 10× the
   price.
 - **No single provider to lose:** if OpenRouter fails, the small and large models answer from
   Groq's own API before any other model is tried.
@@ -95,6 +95,11 @@ NeuroRoute designs a computational path for each input:
   tests, and the caveats stated next to the headline.
 
 ## Results
+
+**The largest test (8 December):** 1,000 unseen questions, equal thirds trivia, maths and
+documents: 83.6% against 84.7% for the fixed pipeline (a tie, McNemar p = 0.14) at **28% lower
+model cost** (95% CI 23% to 33%). Document questions cost 24% more: the checks on unsure ones
+add cost for little gain. Details: [experiments/thousand](../experiments/thousand/README.md).
 
 **Router now live (router v3, 7 December):** end to end on 359 held-out questions that no
 router saw, against the fixed pipeline (always the large model with documents):
@@ -116,11 +121,6 @@ router saw, against the fixed pipeline (always the large model with documents):
   600 characters, and limited to 30 searches a day (6 per visitor). 8.4% of the held-out
   questions searched. Details: [experiments/router_v3](../experiments/router_v3/README.md),
   [experiments/web_policy](../experiments/web_policy/README.md).
-
-**A larger test (8 December):** 1,000 more unseen questions, equal thirds trivia, maths and
-documents: 83.6% against 84.7% for the fixed pipeline (a tie, McNemar p = 0.14) at **28% lower
-model cost** (95% CI 23% to 33%). Document questions cost 24% more: the checks on unsure ones
-add cost for little gain. Details: [experiments/thousand](../experiments/thousand/README.md).
 
 **First benchmark (router v1, 2 December):** fresh test split of 158 questions (40 TriviaQA, 50
 GSM8K, 50 SQuAD, 18 current events) that no part of the design saw; the design was frozen in a
@@ -186,11 +186,10 @@ Full diagrams: [architecture.md](architecture.md). Design reasoning:
 
 "Most AI apps send every question to their biggest model. NeuroRoute estimates how hard each
 question is, takes the cheapest model-and-tool path likely to get it right, checks the answer,
-and calls a stronger model only when it has to, within a budget. On 359 questions it had never
-seen, it cost 38% less than always using the large model and was 3.6 points more accurate, with
-p = 0.015. The gain comes from sending news questions to web search; without them it is just as
-accurate and still 37% cheaper, and easy everyday questions cost 71% less. Every step, cost and
-decision is traced and shown on the dashboard."
+and calls a stronger model only when it has to, within a budget. On 1,000 questions it had never
+seen, it cost 28% less than always using the large model, with accuracy a statistical tie (83.6%
+against 84.7%). Where there is news, which a fixed pipeline cannot search for, it is also more
+accurate. Every step, cost and decision is traced and shown on the dashboard."
 
 ## Likely questions, short answers
 
@@ -207,7 +206,7 @@ decision is traced and shown on the dashboard."
 | How does feedback improve it? | A "Wrong" click removes the answer from the cache and stores a label. Retraining uses those labels and keeps the new router only if held-out accuracy is no lower and cost no more than 5% higher. |
 | What if a provider goes down? | If a model fails, its circuit breaker opens and the next tier in its fallback chain answers; the chaos test answered 5 of 5 with the large model blocked. Small and large go through OpenRouter, and if OpenRouter fails the same model answers from Groq's own API before any other model is tried, so an OpenRouter outage does not stop text answers. |
 | Isn't this just RouteLLM? | RouteLLM picks one of two models. NeuroRoute picks among six model-and-tool paths by their real cost (search fees included), learned from an oracle run where every practice question went through every path; it then checks the answer and escalates only when unsure, shows the closest practice questions behind each decision, and lets each request choose the trade-off. |
-| The saving is a fraction of a cent. So what? | Per million questions: $222 against $360 of model cost. With a pricier large model, the same decisions save more (62% at 10× the price, router only), because 59% of questions never reach it. The Benchmark page has a calculator. |
+| The saving is a fraction of a cent. So what? | Per million questions: $269 against $374 of model cost (1,000-question test). With a pricier large model, the same routing saves more (50% at 10× the price), because 48% of questions never reach it. The Benchmark page has a calculator. |
 | Why is "careful" barely better than "balanced"? | Measured, not assumed: past a bar of 0.80 more caution buys almost nothing on the held-out questions (88.5% to 88.8%) and costs more, which is why balanced is the default. |
 | What if Redis goes down? | Answers continue from in-memory state on each server and switch back when Redis returns; tested by freezing the real Redis. |
 | How do you stop runaway cost? | $0.01 and 20 seconds per question, a daily cap that serves only cached answers once reached, and a shared rate limit. |

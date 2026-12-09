@@ -31,3 +31,17 @@ dev.db
 .coverage
 coverage.xml
 .hypothesis/
+
+# logs, OS and editor leftovers
+*.log
+*.sqlite
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+**/node_modules/
+
+# kept on the author's computer, not part of the app: project pages and the demo image
+/site/
+/landing/
+/web/public/examples/
